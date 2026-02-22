@@ -84,12 +84,14 @@ export default function HomeScreen() {
           />
         }
       >
-        <View style={[styles.header, { paddingTop: topPadding + 12 }]}>
-          <Image
-            source={require('@/assets/images/logo.png')}
-            style={styles.headerLogo}
-            contentFit="contain"
-          />
+        <View style={[styles.header, { paddingTop: topPadding + 16 }]}>
+          <View style={styles.headerLogoWrap}>
+            <Image
+              source={require('@/assets/images/logo.png')}
+              style={styles.headerLogo}
+              contentFit="contain"
+            />
+          </View>
           <Pressable
             onPress={() => router.push('/(tabs)/search')}
             style={styles.searchBtn}
@@ -233,12 +235,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingBottom: 12,
+    paddingHorizontal: 16,
+    paddingBottom: 16,
+  },
+  headerLogoWrap: {
+    flex: 1,
   },
   headerLogo: {
-    height: 36,
-    width: 200,
+    height: 32,
+    width: 180,
   },
   searchBtn: {
     width: 40,
