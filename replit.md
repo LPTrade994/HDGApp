@@ -31,8 +31,14 @@ app/
     _layout.tsx         - Auth modal flow
     login.tsx           - Email login
     register.tsx        - Registration
-  orders.tsx            - Order history
-  checkout.tsx          - Checkout flow with order creation
+  orders.tsx            - Order history (navigates to order-detail)
+  order-detail.tsx      - Full order detail (products, totals, addresses, status)
+  checkout.tsx          - Checkout flow with order creation (pre-fills WC addresses)
+  edit-profile.tsx      - Edit customer name
+  addresses.tsx         - Manage billing/shipping addresses (synced with WooCommerce)
+  notifications.tsx     - Push notification preferences (expo-notifications)
+  support.tsx           - Customer support contacts and FAQ
+  about.tsx             - About HDGaming.it page
   
 contexts/
   AuthContext.tsx        - Customer auth state (WooCommerce customer)
@@ -60,9 +66,21 @@ server/
 - POST /api/auth/login - Customer login by email
 - POST /api/auth/register - Customer registration
 - GET /api/orders - Customer orders
+- GET /api/orders/:id - Single order detail
 - POST /api/orders - Create order
+- GET /api/customers/:id - Get customer data
+- PUT /api/customers/:id - Update customer profile/addresses
 
 ## Recent Changes
+- 2026-02-22: Added complete profile management and account features
+  - Edit profile (name) synced to WooCommerce
+  - Billing & shipping address management with WooCommerce sync
+  - Order detail page with products, totals, addresses, status
+  - Notifications preferences with expo-notifications
+  - Support page with contacts and FAQ
+  - About HDGaming.it page
+  - Checkout pre-fills addresses from WooCommerce customer data
+  - AuthContext syncs customer data from WooCommerce on login
 - 2026-02-22: Initial build - Full e-commerce app with WooCommerce integration
   - 5-tab navigation (Home, Search, Cart, Wishlist, Profile)
   - Product browsing with categories, search, and filters
