@@ -1,0 +1,359 @@
+import type { Express, Request, Response, NextFunction } from "express";
+import bcrypt from "bcryptjs";
+import { pool } from "./db";
+import { Expo, type ExpoPushMessage } from "expo-server-sdk";
+
+const expo = new Expo();
+
+const sessions: Map<string, { username: string; expires: number }> = new Map();
+
+function generateSessionId(): string {
+  const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+  let result = '';
+  for (let i = 0; i < 64; i++) {
+    result += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return result;
+}
+
+function requireAdmin(req: Request, res: Response, next: NextFunction) {
+  const sessionId = req.headers['x-admin-session'] as string || 
+    (req.query as any).session as string;
+  
+  if (!sessionId) {
+    return res.status(401).json({ error: 'Non autenticato' });
+  }
+  
+  const session = sessions.get(sessionId);
+  if (!session || session.expires < Date.now()) {
+    sessions.delete(sessionId);
+    return res.status(401).json({ error: 'Sessione scaduta' });
+  }
+  
+  session.expires = Date.now() + 24 * 60 * 60 * 1000;
+  next();
+}
+
+export function registerAdminRoutes(app: Express) {
+  app.post('/api/admin/login', async (req: Request, res: Response) => {
+    try {
+      const { username, password } = req.body;
+      if (!username || !password) {
+        return res.status(400).json({ error: 'Credenziali mancanti' });
+      }
+      
+      const result = await pool.query('SELECT * FROM admin_users WHERE username = $1', [username]);
+      if (result.rows.length === 0) {
+        return res.status(401).json({ error: 'Credenziali non valide' });
+      }
+      
+      const valid = await bcrypt.compare(password, result.rows[0].password_hash);
+      if (!valid) {
+        return res.status(401).json({ error: 'Credenziali non valide' });
+      }
+      
+      const sessionId = generateSessionId();
+      sessions.set(sessionId, {
+        username,
+        expires: Date.now() + 24 * 60 * 60 * 1000,
+      });
+      
+      res.json({ session: sessionId, username });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post('/api/admin/change-password', requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const { current_password, new_password } = req.body;
+      const sessionId = req.headers['x-admin-session'] as string;
+      const session = sessions.get(sessionId);
+      if (!session) return res.status(401).json({ error: 'Non autenticato' });
+
+      const result = await pool.query('SELECT * FROM admin_users WHERE username = $1', [session.username]);
+      const valid = await bcrypt.compare(current_password, result.rows[0].password_hash);
+      if (!valid) return res.status(400).json({ error: 'Password attuale non corretta' });
+
+      const hash = await bcrypt.hash(new_password, 10);
+      await pool.query('UPDATE admin_users SET password_hash = $1 WHERE username = $2', [hash, session.username]);
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // ---- SLIDER BANNERS ----
+  app.get('/api/admin/banners', requireAdmin, async (_req: Request, res: Response) => {
+    try {
+      const result = await pool.query('SELECT * FROM slider_banners ORDER BY sort_order ASC');
+      res.json(result.rows);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post('/api/admin/banners', requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const { title, subtitle, image_url, link_type, link_value, button_text, sort_order, active } = req.body;
+      const result = await pool.query(
+        `INSERT INTO slider_banners (title, subtitle, image_url, link_type, link_value, button_text, sort_order, active)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
+        [title || '', subtitle || '', image_url || '', link_type || 'search', link_value || '', button_text || 'Scopri', sort_order || 0, active !== false]
+      );
+      res.json(result.rows[0]);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.put('/api/admin/banners/:id', requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const { title, subtitle, image_url, link_type, link_value, button_text, sort_order, active } = req.body;
+      const result = await pool.query(
+        `UPDATE slider_banners SET title=$1, subtitle=$2, image_url=$3, link_type=$4, link_value=$5, 
+         button_text=$6, sort_order=$7, active=$8 WHERE id=$9 RETURNING *`,
+        [title, subtitle, image_url, link_type, link_value, button_text, sort_order, active, req.params.id]
+      );
+      res.json(result.rows[0]);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.delete('/api/admin/banners/:id', requireAdmin, async (req: Request, res: Response) => {
+    try {
+      await pool.query('DELETE FROM slider_banners WHERE id = $1', [req.params.id]);
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // ---- FEATURED CATEGORIES ----
+  app.get('/api/admin/featured-categories', requireAdmin, async (_req: Request, res: Response) => {
+    try {
+      const result = await pool.query('SELECT * FROM featured_categories ORDER BY sort_order ASC');
+      res.json(result.rows);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post('/api/admin/featured-categories', requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const { wc_category_id, category_name, icon, sort_order, active } = req.body;
+      const result = await pool.query(
+        `INSERT INTO featured_categories (wc_category_id, category_name, icon, sort_order, active)
+         VALUES ($1, $2, $3, $4, $5) RETURNING *`,
+        [wc_category_id, category_name || '', icon || 'grid-outline', sort_order || 0, active !== false]
+      );
+      res.json(result.rows[0]);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.put('/api/admin/featured-categories/:id', requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const { wc_category_id, category_name, icon, sort_order, active } = req.body;
+      const result = await pool.query(
+        `UPDATE featured_categories SET wc_category_id=$1, category_name=$2, icon=$3, sort_order=$4, active=$5 WHERE id=$6 RETURNING *`,
+        [wc_category_id, category_name, icon, sort_order, active, req.params.id]
+      );
+      res.json(result.rows[0]);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.delete('/api/admin/featured-categories/:id', requireAdmin, async (req: Request, res: Response) => {
+    try {
+      await pool.query('DELETE FROM featured_categories WHERE id = $1', [req.params.id]);
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // ---- FAQ ----
+  app.get('/api/admin/faq', requireAdmin, async (_req: Request, res: Response) => {
+    try {
+      const result = await pool.query('SELECT * FROM faq_items ORDER BY sort_order ASC');
+      res.json(result.rows);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post('/api/admin/faq', requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const { question, answer, sort_order, active } = req.body;
+      const result = await pool.query(
+        `INSERT INTO faq_items (question, answer, sort_order, active) VALUES ($1, $2, $3, $4) RETURNING *`,
+        [question, answer, sort_order || 0, active !== false]
+      );
+      res.json(result.rows[0]);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.put('/api/admin/faq/:id', requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const { question, answer, sort_order, active } = req.body;
+      const result = await pool.query(
+        `UPDATE faq_items SET question=$1, answer=$2, sort_order=$3, active=$4 WHERE id=$5 RETURNING *`,
+        [question, answer, sort_order, active, req.params.id]
+      );
+      res.json(result.rows[0]);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.delete('/api/admin/faq/:id', requireAdmin, async (req: Request, res: Response) => {
+    try {
+      await pool.query('DELETE FROM faq_items WHERE id = $1', [req.params.id]);
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // ---- SETTINGS ----
+  app.get('/api/admin/settings', requireAdmin, async (_req: Request, res: Response) => {
+    try {
+      const result = await pool.query('SELECT * FROM app_settings');
+      const settings: Record<string, any> = {};
+      result.rows.forEach(row => { settings[row.key] = row.value; });
+      res.json(settings);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.put('/api/admin/settings/:key', requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const result = await pool.query(
+        `INSERT INTO app_settings (key, value, updated_at) VALUES ($1, $2, NOW())
+         ON CONFLICT (key) DO UPDATE SET value = $2, updated_at = NOW() RETURNING *`,
+        [req.params.key, JSON.stringify(req.body)]
+      );
+      res.json(result.rows[0]);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // ---- PUSH NOTIFICATIONS ----
+  app.get('/api/admin/notifications', requireAdmin, async (_req: Request, res: Response) => {
+    try {
+      const result = await pool.query('SELECT * FROM push_notifications_log ORDER BY created_at DESC LIMIT 50');
+      const tokenCount = await pool.query('SELECT COUNT(*) FROM push_tokens');
+      res.json({ notifications: result.rows, subscriberCount: parseInt(tokenCount.rows[0].count) });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post('/api/admin/notifications/send', requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const { title, body, data } = req.body;
+      if (!title || !body) {
+        return res.status(400).json({ error: 'Titolo e messaggio sono obbligatori' });
+      }
+
+      const tokensResult = await pool.query('SELECT token FROM push_tokens');
+      const tokens = tokensResult.rows.map(r => r.token).filter(t => Expo.isExpoPushToken(t));
+
+      const messages: ExpoPushMessage[] = tokens.map(token => ({
+        to: token,
+        sound: 'default' as const,
+        title,
+        body,
+        data: data || {},
+      }));
+
+      let sentCount = 0;
+      const chunks = expo.chunkPushNotifications(messages);
+      for (const chunk of chunks) {
+        try {
+          const receipts = await expo.sendPushNotificationsAsync(chunk);
+          sentCount += receipts.length;
+        } catch (e) {
+          console.error('Push notification chunk error:', e);
+        }
+      }
+
+      await pool.query(
+        `INSERT INTO push_notifications_log (title, body, data, sent_count) VALUES ($1, $2, $3, $4)`,
+        [title, body, JSON.stringify(data || {}), sentCount]
+      );
+
+      res.json({ success: true, sent: sentCount, total: tokens.length });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // ---- PUBLIC APP CONFIG ENDPOINTS ----
+  app.get('/api/app-config', async (_req: Request, res: Response) => {
+    try {
+      const [banners, settings, faq, featuredCats] = await Promise.all([
+        pool.query('SELECT * FROM slider_banners WHERE active = true ORDER BY sort_order ASC'),
+        pool.query('SELECT * FROM app_settings'),
+        pool.query('SELECT * FROM faq_items WHERE active = true ORDER BY sort_order ASC'),
+        pool.query('SELECT * FROM featured_categories WHERE active = true ORDER BY sort_order ASC'),
+      ]);
+
+      const settingsMap: Record<string, any> = {};
+      settings.rows.forEach(row => { settingsMap[row.key] = row.value; });
+
+      res.json({
+        banners: banners.rows,
+        settings: settingsMap,
+        faq: faq.rows,
+        featured_categories: featuredCats.rows,
+      });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post('/api/push-token', async (req: Request, res: Response) => {
+    try {
+      const { token, platform, customer_id } = req.body;
+      if (!token) return res.status(400).json({ error: 'Token mancante' });
+
+      await pool.query(
+        `INSERT INTO push_tokens (token, platform, customer_id) VALUES ($1, $2, $3)
+         ON CONFLICT (token) DO UPDATE SET platform = $2, customer_id = $3`,
+        [token, platform || null, customer_id || null]
+      );
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // ---- STATS ----
+  app.get('/api/admin/stats', requireAdmin, async (_req: Request, res: Response) => {
+    try {
+      const [tokenCount, notifCount, bannerCount, faqCount] = await Promise.all([
+        pool.query('SELECT COUNT(*) FROM push_tokens'),
+        pool.query('SELECT COUNT(*) FROM push_notifications_log'),
+        pool.query('SELECT COUNT(*) FROM slider_banners WHERE active = true'),
+        pool.query('SELECT COUNT(*) FROM faq_items WHERE active = true'),
+      ]);
+      res.json({
+        subscribers: parseInt(tokenCount.rows[0].count),
+        notifications_sent: parseInt(notifCount.rows[0].count),
+        active_banners: parseInt(bannerCount.rows[0].count),
+        active_faq: parseInt(faqCount.rows[0].count),
+      });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+}

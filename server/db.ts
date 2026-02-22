@@ -1,0 +1,142 @@
+import pg from 'pg';
+
+const pool = new pg.Pool({
+  connectionString: process.env.DATABASE_URL,
+});
+
+export async function initDatabase() {
+  const client = await pool.connect();
+  try {
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS admin_users (
+        id SERIAL PRIMARY KEY,
+        username TEXT UNIQUE NOT NULL,
+        password_hash TEXT NOT NULL,
+        created_at TIMESTAMP DEFAULT NOW()
+      );
+
+      CREATE TABLE IF NOT EXISTS app_settings (
+        key TEXT PRIMARY KEY,
+        value JSONB NOT NULL,
+        updated_at TIMESTAMP DEFAULT NOW()
+      );
+
+      CREATE TABLE IF NOT EXISTS slider_banners (
+        id SERIAL PRIMARY KEY,
+        title TEXT NOT NULL DEFAULT '',
+        subtitle TEXT NOT NULL DEFAULT '',
+        image_url TEXT NOT NULL DEFAULT '',
+        link_type TEXT NOT NULL DEFAULT 'search',
+        link_value TEXT NOT NULL DEFAULT '',
+        button_text TEXT NOT NULL DEFAULT 'Scopri',
+        sort_order INT NOT NULL DEFAULT 0,
+        active BOOLEAN NOT NULL DEFAULT true,
+        created_at TIMESTAMP DEFAULT NOW()
+      );
+
+      CREATE TABLE IF NOT EXISTS featured_categories (
+        id SERIAL PRIMARY KEY,
+        wc_category_id INT NOT NULL,
+        category_name TEXT NOT NULL DEFAULT '',
+        icon TEXT NOT NULL DEFAULT 'grid-outline',
+        sort_order INT NOT NULL DEFAULT 0,
+        active BOOLEAN NOT NULL DEFAULT true
+      );
+
+      CREATE TABLE IF NOT EXISTS faq_items (
+        id SERIAL PRIMARY KEY,
+        question TEXT NOT NULL,
+        answer TEXT NOT NULL,
+        sort_order INT NOT NULL DEFAULT 0,
+        active BOOLEAN NOT NULL DEFAULT true
+      );
+
+      CREATE TABLE IF NOT EXISTS push_notifications_log (
+        id SERIAL PRIMARY KEY,
+        title TEXT NOT NULL,
+        body TEXT NOT NULL,
+        data JSONB,
+        sent_count INT DEFAULT 0,
+        created_at TIMESTAMP DEFAULT NOW()
+      );
+
+      CREATE TABLE IF NOT EXISTS push_tokens (
+        id SERIAL PRIMARY KEY,
+        token TEXT UNIQUE NOT NULL,
+        platform TEXT,
+        customer_id INT,
+        created_at TIMESTAMP DEFAULT NOW()
+      );
+    `);
+
+    const adminCheck = await client.query('SELECT COUNT(*) FROM admin_users');
+    if (parseInt(adminCheck.rows[0].count) === 0) {
+      const bcrypt = await import('bcryptjs');
+      const hash = await bcrypt.hash('admin', 10);
+      await client.query(
+        'INSERT INTO admin_users (username, password_hash) VALUES ($1, $2)',
+        ['admin', hash]
+      );
+      console.log('Default admin created: admin / admin');
+    }
+
+    const settingsDefaults: Record<string, any> = {
+      free_shipping_threshold: { value: 39.99 },
+      about_text: { 
+        title: 'HDGaming.it',
+        subtitle: 'Il tuo negozio di gaming di fiducia',
+        description: 'HDGaming.it è il punto di riferimento per tutti gli appassionati di gaming in Italia. Offriamo una vasta selezione di videogiochi, console, accessori, carte collezionabili e molto altro, con prezzi competitivi e un servizio clienti dedicato.',
+        description2: 'La nostra missione è rendere il gaming accessibile a tutti, offrendo prodotti originali e garantiti, spedizioni rapide e un\'esperienza d\'acquisto semplice e sicura.'
+      },
+      contact_info: {
+        email: 'info@hdgaming.it',
+        website: 'https://hdgaming.it',
+        whatsapp: '',
+        phone: '',
+      },
+      social_links: {
+        instagram: 'https://instagram.com/hdgaming.it',
+        facebook: 'https://facebook.com/hdgaming.it',
+        tiktok: 'https://tiktok.com/@hdgaming.it',
+      },
+      promo_banner: {
+        enabled: false,
+        text: '',
+        link: '',
+      },
+    };
+
+    for (const [key, value] of Object.entries(settingsDefaults)) {
+      await client.query(
+        `INSERT INTO app_settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO NOTHING`,
+        [key, JSON.stringify(value)]
+      );
+    }
+
+    const bannerCheck = await client.query('SELECT COUNT(*) FROM slider_banners');
+    if (parseInt(bannerCheck.rows[0].count) === 0) {
+      await client.query(
+        `INSERT INTO slider_banners (title, subtitle, button_text, link_type, link_value, sort_order) VALUES
+          ('SPEDIZIONE GRATUITA', 'Per ordini oltre 39,99 €', 'Acquista ora', 'search', '', 0),
+          ('NUOVI ARRIVI', 'Scopri le ultime novità', 'Scopri', 'search', 'date', 1)`
+      );
+    }
+
+    const faqCheck = await client.query('SELECT COUNT(*) FROM faq_items');
+    if (parseInt(faqCheck.rows[0].count) === 0) {
+      await client.query(
+        `INSERT INTO faq_items (question, answer, sort_order) VALUES
+          ('Come posso tracciare il mio ordine?', 'Puoi controllare lo stato del tuo ordine nella sezione "I miei ordini" del tuo profilo. Riceverai anche notifiche sugli aggiornamenti.', 0),
+          ('Quali sono i tempi di spedizione?', 'I prodotti disponibili vengono spediti in 1-3 giorni lavorativi. Per i pre-ordini, la spedizione avviene dopo la data di rilascio ufficiale.', 1),
+          ('Come posso effettuare un reso?', 'Hai 14 giorni dalla ricezione del prodotto per richiedere un reso. Contattaci via email per avviare la procedura.', 2),
+          ('La spedizione è gratuita?', 'Sì, la spedizione è gratuita per ordini superiori a 39,99€. Per ordini inferiori, il costo è di 5,99€.', 3)`
+      );
+    }
+
+    console.log('Database initialized successfully');
+  } finally {
+    client.release();
+  }
+}
+
+export { pool };

@@ -1,6 +1,8 @@
 import express from "express";
 import type { Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
+import { registerAdminRoutes } from "./admin-routes";
+import { initDatabase } from "./db";
 import * as fs from "fs";
 import * as path from "path";
 
@@ -177,6 +179,10 @@ function configureExpoAndLanding(app: express.Application) {
       return next();
     }
 
+    if (req.path.startsWith("/admin")) {
+      return next();
+    }
+
     if (req.path !== "/" && req.path !== "/manifest") {
       return next();
     }
@@ -196,6 +202,13 @@ function configureExpoAndLanding(app: express.Application) {
     }
 
     next();
+  });
+
+  const adminTemplatePath = path.resolve(process.cwd(), "server", "templates", "admin.html");
+  const adminHtml = fs.readFileSync(adminTemplatePath, "utf-8");
+  app.get("/admin", (_req: Request, res: Response) => {
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    res.status(200).send(adminHtml);
   });
 
   app.use("/assets", express.static(path.resolve(process.cwd(), "assets")));
@@ -226,12 +239,15 @@ function setupErrorHandler(app: express.Application) {
 }
 
 (async () => {
+  await initDatabase();
+
   setupCors(app);
   setupBodyParsing(app);
   setupRequestLogging(app);
 
   configureExpoAndLanding(app);
 
+  registerAdminRoutes(app);
   const server = await registerRoutes(app);
 
   setupErrorHandler(app);
