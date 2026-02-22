@@ -43,6 +43,22 @@ async function wcPost(endpoint: string, body: any) {
   return await res.json();
 }
 
+async function wcPut(endpoint: string, body: any) {
+  const url = new URL(`${WC_BASE_URL}${endpoint}`);
+  url.searchParams.set("consumer_key", WC_KEY);
+  url.searchParams.set("consumer_secret", WC_SECRET);
+  const res = await fetch(url.toString(), {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`WC API ${res.status}: ${text}`);
+  }
+  return await res.json();
+}
+
 export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/products", async (req: Request, res: Response) => {
     try {
@@ -131,6 +147,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(data);
     } catch (error: any) {
       console.error("Customer error:", error.message);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.put("/api/customers/:id", async (req: Request, res: Response) => {
+    try {
+      const data = await wcPut(`/customers/${req.params.id}`, req.body);
+      res.json(data);
+    } catch (error: any) {
+      console.error("Update customer error:", error.message);
       res.status(500).json({ error: error.message });
     }
   });
