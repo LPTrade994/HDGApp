@@ -68,7 +68,10 @@ export default function OrdersScreen() {
             const status = STATUS_MAP[item.status] || { label: item.status, color: Colors.dark.textSecondary };
             const itemCount = (item.line_items || []).reduce((sum: number, li: any) => sum + (li.quantity || 1), 0);
             return (
-              <View style={styles.orderCard}>
+              <Pressable
+                style={styles.orderCard}
+                onPress={() => router.push({ pathname: '/order-detail', params: { id: String(item.id) } })}
+              >
                 <View style={styles.orderHeader}>
                   <View>
                     <Text style={styles.orderId}>Ordine #{item.id}</Text>
@@ -81,9 +84,12 @@ export default function OrdersScreen() {
                 </View>
                 <View style={styles.orderFooter}>
                   <Text style={styles.orderItemCount}>{itemCount} articoli</Text>
-                  <Text style={styles.orderTotal}>{parseFloat(item.total || '0').toFixed(2)} &euro;</Text>
+                  <View style={styles.orderFooterRight}>
+                    <Text style={styles.orderTotal}>{parseFloat(item.total || '0').toFixed(2)} &euro;</Text>
+                    <Ionicons name="chevron-forward" size={16} color={Colors.dark.textTertiary} />
+                  </View>
                 </View>
-              </View>
+              </Pressable>
             );
           }}
           contentContainerStyle={styles.listContent}
@@ -204,5 +210,10 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontFamily: 'Inter_700Bold',
     color: Colors.dark.text,
+  },
+  orderFooterRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
 });

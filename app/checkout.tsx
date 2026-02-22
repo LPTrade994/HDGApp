@@ -19,14 +19,14 @@ export default function CheckoutScreen() {
   const [orderId, setOrderId] = useState<number | null>(null);
 
   const [billing, setBilling] = useState({
-    first_name: customer?.first_name || '',
-    last_name: customer?.last_name || '',
-    email: customer?.email || '',
-    phone: '',
-    address_1: '',
-    city: '',
-    postcode: '',
-    country: 'IT',
+    first_name: customer?.billing?.first_name || customer?.first_name || '',
+    last_name: customer?.billing?.last_name || customer?.last_name || '',
+    email: customer?.billing?.email || customer?.email || '',
+    phone: customer?.billing?.phone || '',
+    address_1: customer?.billing?.address_1 || '',
+    city: customer?.billing?.city || '',
+    postcode: customer?.billing?.postcode || '',
+    country: customer?.billing?.country || 'IT',
   });
 
   const shipping = total >= 39.99 ? 0 : 5.99;

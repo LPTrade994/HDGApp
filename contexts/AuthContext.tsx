@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, useMemo, ReactNode } from 'react';
+import { createContext, useContext, useState, useEffect, useMemo, useCallback, ReactNode } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { apiRequest } from '@/lib/query-client';
 
@@ -8,8 +8,30 @@ interface Customer {
   first_name: string;
   last_name: string;
   avatar_url: string;
-  billing: any;
-  shipping: any;
+  billing: {
+    first_name: string;
+    last_name: string;
+    company: string;
+    address_1: string;
+    address_2: string;
+    city: string;
+    state: string;
+    postcode: string;
+    country: string;
+    email: string;
+    phone: string;
+  };
+  shipping: {
+    first_name: string;
+    last_name: string;
+    company: string;
+    address_1: string;
+    address_2: string;
+    city: string;
+    state: string;
+    postcode: string;
+    country: string;
+  };
 }
 
 interface AuthContextValue {
@@ -19,6 +41,8 @@ interface AuthContextValue {
   login: (email: string) => Promise<void>;
   register: (email: string, firstName: string, lastName: string) => Promise<void>;
   logout: () => Promise<void>;
+  updateCustomer: (data: Partial<Customer>) => Promise<void>;
+  refreshCustomer: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -35,7 +59,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const stored = await AsyncStorage.getItem('hdg_customer');
       if (stored) {
-        setCustomer(JSON.parse(stored));
+        const parsed = JSON.parse(stored);
+        setCustomer(parsed);
+        syncFromWooCommerce(parsed.id);
       }
     } catch (e) {
       console.error('Failed to load customer:', e);
@@ -44,9 +70,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  async function syncFromWooCommerce(customerId: number) {
+    try {
+      const res = await apiRequest('GET', `/api/customers/${customerId}`);
+      const data = await res.json();
+      if (data && data.id) {
+        setCustomer(data);
+        await AsyncStorage.setItem('hdg_customer', JSON.stringify(data));
+      }
+    } catch (e) {
+      console.error('Failed to sync customer:', e);
+    }
+  }
+
   async function login(email: string) {
     const res = await apiRequest('POST', '/api/auth/login', { email });
     const data = await res.json();
+    if (res.status === 404) throw new Error('Account non trovato');
+    if (!res.ok) throw new Error(data.error || 'Errore di login');
     setCustomer(data);
     await AsyncStorage.setItem('hdg_customer', JSON.stringify(data));
   }
@@ -67,6 +108,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await AsyncStorage.removeItem('hdg_customer');
   }
 
+  const updateCustomer = useCallback(async (data: Partial<Customer>) => {
+    if (!customer) return;
+    const res = await apiRequest('PUT', `/api/customers/${customer.id}`, data);
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error || 'Errore aggiornamento');
+    }
+    const updated = await res.json();
+    setCustomer(updated);
+    await AsyncStorage.setItem('hdg_customer', JSON.stringify(updated));
+  }, [customer]);
+
+  const refreshCustomer = useCallback(async () => {
+    if (!customer) return;
+    await syncFromWooCommerce(customer.id);
+  }, [customer]);
+
   const value = useMemo(() => ({
     customer,
     isLoading,
@@ -74,7 +132,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     login,
     register,
     logout,
-  }), [customer, isLoading]);
+    updateCustomer,
+    refreshCustomer,
+  }), [customer, isLoading, updateCustomer, refreshCustomer]);
 
   return (
     <AuthContext.Provider value={value}>

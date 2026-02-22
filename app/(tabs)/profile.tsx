@@ -37,12 +37,27 @@ export default function ProfileScreen() {
 
   const initials = `${(customer?.first_name || '')[0] || ''}${(customer?.last_name || '')[0] || ''}`.toUpperCase() || '?';
 
-  const menuItems = [
-    { icon: 'receipt-outline' as const, label: 'I miei ordini', route: '/orders' },
-    { icon: 'location-outline' as const, label: 'Indirizzi', route: null },
-    { icon: 'notifications-outline' as const, label: 'Notifiche', route: null },
-    { icon: 'help-circle-outline' as const, label: 'Assistenza', route: null },
-    { icon: 'information-circle-outline' as const, label: 'Chi siamo', route: null },
+  const menuSections = [
+    {
+      title: 'Acquisti',
+      items: [
+        { icon: 'receipt-outline' as const, label: 'I miei ordini', route: '/orders' },
+        { icon: 'location-outline' as const, label: 'Indirizzi', route: '/addresses' },
+      ],
+    },
+    {
+      title: 'Impostazioni',
+      items: [
+        { icon: 'notifications-outline' as const, label: 'Notifiche', route: '/notifications' },
+      ],
+    },
+    {
+      title: 'Informazioni',
+      items: [
+        { icon: 'help-circle-outline' as const, label: 'Assistenza', route: '/support' },
+        { icon: 'information-circle-outline' as const, label: 'Chi siamo', route: '/about' },
+      ],
+    },
   ];
 
   return (
@@ -56,7 +71,7 @@ export default function ProfileScreen() {
           <Text style={styles.headerTitle}>Profilo</Text>
         </View>
 
-        <View style={styles.profileCard}>
+        <Pressable style={styles.profileCard} onPress={() => router.push('/edit-profile' as any)}>
           <View style={styles.avatar}>
             <Text style={styles.avatarText}>{initials}</Text>
           </View>
@@ -66,27 +81,33 @@ export default function ProfileScreen() {
             </Text>
             <Text style={styles.profileEmail}>{customer?.email}</Text>
           </View>
-        </View>
+          <Ionicons name="chevron-forward" size={20} color={Colors.dark.textTertiary} />
+        </Pressable>
 
-        <View style={styles.menuSection}>
-          {menuItems.map((item, index) => (
-            <Pressable
-              key={index}
-              style={styles.menuItem}
-              onPress={() => {
-                if (item.route) router.push(item.route as any);
-              }}
-            >
-              <View style={styles.menuItemLeft}>
-                <View style={styles.menuIconWrap}>
-                  <Ionicons name={item.icon} size={20} color={Colors.dark.accent} />
-                </View>
-                <Text style={styles.menuItemLabel}>{item.label}</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={18} color={Colors.dark.textTertiary} />
-            </Pressable>
-          ))}
-        </View>
+        {menuSections.map((section, sIdx) => (
+          <View key={sIdx} style={styles.menuBlock}>
+            <Text style={styles.menuSectionTitle}>{section.title}</Text>
+            <View style={styles.menuSection}>
+              {section.items.map((item, index) => (
+                <Pressable
+                  key={index}
+                  style={[styles.menuItem, index < section.items.length - 1 && styles.menuItemBorder]}
+                  onPress={() => {
+                    if (item.route) router.push(item.route as any);
+                  }}
+                >
+                  <View style={styles.menuItemLeft}>
+                    <View style={styles.menuIconWrap}>
+                      <Ionicons name={item.icon} size={20} color={Colors.dark.accent} />
+                    </View>
+                    <Text style={styles.menuItemLabel}>{item.label}</Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={18} color={Colors.dark.textTertiary} />
+                </Pressable>
+              ))}
+            </View>
+          </View>
+        ))}
 
         <Pressable style={styles.logoutBtn} onPress={logout}>
           <Ionicons name="log-out-outline" size={20} color={Colors.dark.accent} />
@@ -194,17 +215,32 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter_400Regular',
     color: Colors.dark.textSecondary,
   },
+  menuBlock: {
+    marginBottom: 8,
+  },
+  menuSectionTitle: {
+    fontSize: 12,
+    fontFamily: 'Inter_500Medium',
+    color: Colors.dark.textTertiary,
+    textTransform: 'uppercase',
+    letterSpacing: 1,
+    paddingHorizontal: 20,
+    marginBottom: 8,
+  },
   menuSection: {
     marginHorizontal: 20,
     backgroundColor: Colors.dark.card,
     borderRadius: 16,
     overflow: 'hidden',
+    marginBottom: 8,
   },
   menuItem: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     padding: 16,
+  },
+  menuItemBorder: {
     borderBottomWidth: 1,
     borderBottomColor: Colors.dark.border,
   },
@@ -232,7 +268,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
     marginHorizontal: 20,
-    marginTop: 24,
+    marginTop: 16,
     paddingVertical: 14,
     borderRadius: 14,
     backgroundColor: Colors.dark.accentLight,
