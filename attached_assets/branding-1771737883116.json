@@ -1,0 +1,148 @@
+{
+  "colorScheme": "light",
+  "fonts": [
+    {
+      "family": "Open Sans",
+      "role": "body"
+    },
+    {
+      "family": "Google Sans",
+      "role": "heading"
+    },
+    {
+      "family": "Poppins",
+      "role": "unknown"
+    }
+  ],
+  "colors": {
+    "primary": "#EE3124",
+    "accent": "#E81E25",
+    "background": "#FFFFFF",
+    "textPrimary": "#E81E25",
+    "link": "#E81E25"
+  },
+  "typography": {
+    "fontFamilies": {
+      "primary": "Open Sans",
+      "heading": "Google Sans"
+    },
+    "fontStacks": {
+      "heading": [
+        "Poppins",
+        "sans-serif"
+      ],
+      "body": [
+        "Open Sans",
+        "sans-serif"
+      ],
+      "paragraph": [
+        "Open Sans",
+        "sans-serif"
+      ]
+    },
+    "fontSizes": {
+      "h1": "40px",
+      "h2": "15px",
+      "body": "12px"
+    }
+  },
+  "spacing": {
+    "baseUnit": 4,
+    "borderRadius": "4px"
+  },
+  "components": {
+    "input": {
+      "background": "transparent",
+      "textColor": "#000000",
+      "borderColor": null,
+      "borderRadius": "0px",
+      "borderRadiusCorners": {
+        "topLeft": "0px",
+        "topRight": "0px",
+        "bottomRight": "0px",
+        "bottomLeft": "0px"
+      },
+      "shadow": "none"
+    },
+    "buttonPrimary": {
+      "background": "#E81E25",
+      "textColor": "#FFFFFF",
+      "borderRadius": "111px",
+      "borderRadiusCorners": {
+        "topLeft": "111px",
+        "topRight": "111px",
+        "bottomRight": "111px",
+        "bottomLeft": "111px"
+      },
+      "shadow": "none"
+    },
+    "buttonSecondary": {
+      "background": "#F9F9F9",
+      "textColor": "#222222",
+      "borderColor": "#F2F2F2",
+      "borderRadius": "6px",
+      "borderRadiusCorners": {
+        "topLeft": "6px",
+        "topRight": "6px",
+        "bottomRight": "6px",
+        "bottomLeft": "6px"
+      },
+      "shadow": "none"
+    }
+  },
+  "images": {
+    "logo": "https://hdgaming.it/wp-content/uploads/2023/06/Logo-HDGAMING-font-2.png",
+    "favicon": "https://hdgaming.it/wp-content/uploads/2024/05/cropped-hdgaming-32x32.jpg",
+    "ogImage": "https://hdgaming.it/wp-content/uploads/2024/07/logo-quadrato-jpg.webp",
+    "logoHref": "https://hdgaming.it"
+  },
+  "__llm_logo_reasoning": {
+    "selectedIndex": 0,
+    "reasoning": "Selected #0 because it is visible, located in the header, links to the homepage, and matches the brand name 'HDGaming.it'.",
+    "confidence": 0.95,
+    "source": "llm"
+  },
+  "__llm_button_reasoning": {
+    "primary": {
+      "index": 0,
+      "text": "Buy Now",
+      "reasoning": "Button #0 ('Buy Now') is the primary CTA due to its vibrant brand color (#E81E25) and action-oriented text, making it the most prominent call-to-action on the page."
+    },
+    "secondary": {
+      "index": 2,
+      "text": "Deny",
+      "reasoning": "Button #2 ('Deny') is selected as the secondary button because it has a different background color (#F9F9F9) and is less prominent, serving a secondary function in the consent management context."
+    },
+    "confidence": 0.95
+  },
+  "personality": {
+    "tone": "bold",
+    "energy": "high",
+    "targetAudience": "gamers and tech enthusiasts"
+  },
+  "designSystem": {
+    "framework": "bootstrap",
+    "componentLibrary": ""
+  },
+  "confidence": {
+    "buttons": 0.95,
+    "colors": 0.9,
+    "overall": 0.925
+  },
+  "__llm_metadata": {
+    "logoSelection": {
+      "llmCalled": true,
+      "llmSucceeded": true,
+      "finalSource": "llm",
+      "rawLogoSelection": {
+        "selectedLogoIndex": 0,
+        "selectedLogoReasoning": "Selected #0 because it is visible, located in the header, links to the homepage, and matches the brand name 'HDGaming.it'.",
+        "confidence": 0.95
+      }
+    },
+    "buttonClassification": {
+      "llmCalled": true,
+      "llmSucceeded": true
+    }
+  }
+}
