@@ -1,52 +1,68 @@
 import { StyleSheet, Text, View, ScrollView, Pressable, Linking, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import Colors from '@/constants/colors';
+import { getQueryFn } from '@/lib/query-client';
 
 export default function SupportScreen() {
   const insets = useSafeAreaInsets();
   const topPadding = Platform.OS === 'web' ? 67 : insets.top;
 
+  const appConfigQuery = useQuery<any>({
+    queryKey: ['/api/app-config'],
+    queryFn: getQueryFn({ on401: 'throw' }),
+  });
+
+  const contact = appConfigQuery.data?.settings?.contact_info || {};
+  const faqItems = appConfigQuery.data?.faq || [];
+
   const contactItems = [
-    {
+    ...(contact.email ? [{
+      icon: 'mail-outline' as const,
+      title: 'Email',
+      subtitle: contact.email,
+      action: () => Linking.openURL(`mailto:${contact.email}`),
+    }] : [{
       icon: 'mail-outline' as const,
       title: 'Email',
       subtitle: 'info@hdgaming.it',
       action: () => Linking.openURL('mailto:info@hdgaming.it'),
-    },
-    {
+    }]),
+    ...(contact.website ? [{
+      icon: 'globe-outline' as const,
+      title: 'Sito Web',
+      subtitle: contact.website.replace('https://', ''),
+      action: () => Linking.openURL(contact.website),
+    }] : [{
       icon: 'globe-outline' as const,
       title: 'Sito Web',
       subtitle: 'hdgaming.it',
       action: () => Linking.openURL('https://hdgaming.it'),
-    },
-    {
+    }]),
+    ...(contact.whatsapp ? [{
       icon: 'logo-whatsapp' as const,
       title: 'WhatsApp',
       subtitle: 'Chatta con noi',
-      action: () => Linking.openURL('https://wa.me/+39'),
-    },
+      action: () => Linking.openURL(`https://wa.me/${contact.whatsapp.replace(/[^0-9+]/g, '')}`),
+    }] : []),
+    ...(contact.phone ? [{
+      icon: 'call-outline' as const,
+      title: 'Telefono',
+      subtitle: contact.phone,
+      action: () => Linking.openURL(`tel:${contact.phone}`),
+    }] : []),
   ];
 
-  const faqItems = [
-    {
-      q: 'Come posso tracciare il mio ordine?',
-      a: 'Puoi controllare lo stato del tuo ordine nella sezione "I miei ordini" del tuo profilo. Riceverai anche notifiche sugli aggiornamenti.',
-    },
-    {
-      q: 'Quali sono i tempi di spedizione?',
-      a: 'I prodotti disponibili vengono spediti in 1-3 giorni lavorativi. Per i pre-ordini, la spedizione avviene dopo la data di rilascio ufficiale.',
-    },
-    {
-      q: 'Come posso effettuare un reso?',
-      a: 'Hai 14 giorni dalla ricezione del prodotto per richiedere un reso. Contattaci via email per avviare la procedura.',
-    },
-    {
-      q: 'La spedizione è gratuita?',
-      a: 'Sì, la spedizione è gratuita per ordini superiori a 39,99€. Per ordini inferiori, il costo è di 5,99€.',
-    },
+  const defaultFaq = [
+    { question: 'Come posso tracciare il mio ordine?', answer: 'Puoi controllare lo stato del tuo ordine nella sezione "I miei ordini" del tuo profilo.' },
+    { question: 'Quali sono i tempi di spedizione?', answer: 'I prodotti disponibili vengono spediti in 1-3 giorni lavorativi.' },
+    { question: 'Come posso effettuare un reso?', answer: 'Hai 14 giorni dalla ricezione del prodotto per richiedere un reso. Contattaci via email.' },
+    { question: 'La spedizione è gratuita?', answer: 'Sì, la spedizione è gratuita per ordini superiori a 39,99€.' },
   ];
+
+  const displayFaq = faqItems.length > 0 ? faqItems : defaultFaq;
 
   return (
     <View style={styles.container}>
@@ -78,10 +94,10 @@ export default function SupportScreen() {
 
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Domande frequenti</Text>
-          {faqItems.map((item, i) => (
+          {displayFaq.map((item: any, i: number) => (
             <View key={i} style={styles.faqCard}>
-              <Text style={styles.faqQuestion}>{item.q}</Text>
-              <Text style={styles.faqAnswer}>{item.a}</Text>
+              <Text style={styles.faqQuestion}>{item.question || item.q}</Text>
+              <Text style={styles.faqAnswer}>{item.answer || item.a}</Text>
             </View>
           ))}
         </View>

@@ -1,5 +1,5 @@
-import { useCallback, useState } from 'react';
-import { StyleSheet, Text, View, ScrollView, FlatList, Pressable, RefreshControl, Platform } from 'react-native';
+import { useCallback, useState, useRef, useEffect } from 'react';
+import { StyleSheet, Text, View, ScrollView, FlatList, Pressable, RefreshControl, Platform, Dimensions } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
@@ -10,6 +10,9 @@ import Colors from '@/constants/colors';
 import ProductCard from '@/components/ProductCard';
 import { ProductCardSkeleton } from '@/components/SkeletonLoader';
 import { getQueryFn } from '@/lib/query-client';
+
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
+const BANNER_WIDTH = SCREEN_WIDTH - 40;
 
 const CATEGORIES_ICONS: Record<string, string> = {
   'ps5': 'game-controller',
@@ -32,7 +35,14 @@ function getCategoryIcon(slug: string): string {
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const [refreshing, setRefreshing] = useState(false);
+  const [activeBanner, setActiveBanner] = useState(0);
+  const bannerScrollRef = useRef<ScrollView>(null);
   const topPadding = Platform.OS === 'web' ? 67 : insets.top;
+
+  const appConfigQuery = useQuery<any>({
+    queryKey: ['/api/app-config'],
+    queryFn: getQueryFn({ on401: 'throw' }),
+  });
 
   const categoriesQuery = useQuery<any[]>({
     queryKey: ['/api/categories'],
@@ -57,6 +67,7 @@ export default function HomeScreen() {
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     await Promise.all([
+      appConfigQuery.refetch(),
       categoriesQuery.refetch(),
       newProductsQuery.refetch(),
       saleProductsQuery.refetch(),
@@ -65,10 +76,48 @@ export default function HomeScreen() {
     setRefreshing(false);
   }, []);
 
-  const categories = (categoriesQuery.data || []).filter((c: any) => c.parent === 0).slice(0, 8);
+  const banners = appConfigQuery.data?.banners || [];
+  const featuredCategories = appConfigQuery.data?.featured_categories || [];
+  const allCategories = (categoriesQuery.data || []).filter((c: any) => c.parent === 0);
+  const categories = featuredCategories.length > 0
+    ? featuredCategories.map((fc: any) => {
+        const wc = allCategories.find((c: any) => c.id === fc.wc_category_id);
+        return wc ? { ...wc, customIcon: fc.icon } : null;
+      }).filter(Boolean)
+    : allCategories.slice(0, 8);
+
   const newProducts = newProductsQuery.data?.products || [];
   const saleProducts = saleProductsQuery.data?.products || [];
   const popularProducts = popularQuery.data?.products || [];
+
+  const shippingThreshold = appConfigQuery.data?.settings?.free_shipping_threshold?.value || 39.99;
+
+  useEffect(() => {
+    if (banners.length <= 1) return;
+    const interval = setInterval(() => {
+      setActiveBanner(prev => {
+        const next = (prev + 1) % banners.length;
+        bannerScrollRef.current?.scrollTo({ x: next * BANNER_WIDTH, animated: true });
+        return next;
+      });
+    }, 5000);
+    return () => clearInterval(interval);
+  }, [banners.length]);
+
+  const handleBannerPress = (banner: any) => {
+    if (banner.link_type === 'category') {
+      router.push({ pathname: '/(tabs)/search', params: { categoryId: banner.link_value } });
+    } else if (banner.link_type === 'product') {
+      router.push({ pathname: '/product/[id]', params: { id: banner.link_value } });
+    } else {
+      router.push({ pathname: '/(tabs)/search', params: banner.link_value ? { sort: banner.link_value } : {} });
+    }
+  };
+
+  const defaultBanners = [
+    { id: 'default', title: 'SPEDIZIONE GRATUITA', subtitle: `Per ordini\noltre ${shippingThreshold} €`, button_text: 'Acquista ora' }
+  ];
+  const displayBanners = banners.length > 0 ? banners : defaultBanners;
 
   return (
     <View style={styles.container}>
@@ -101,24 +150,65 @@ export default function HomeScreen() {
         </View>
 
         <View style={styles.heroBanner}>
-          <LinearGradient
-            colors={[Colors.dark.accent, Colors.dark.accentDark, '#000']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.heroGradient}
+          <ScrollView
+            ref={bannerScrollRef}
+            horizontal
+            pagingEnabled
+            showsHorizontalScrollIndicator={false}
+            onMomentumScrollEnd={(e) => {
+              const index = Math.round(e.nativeEvent.contentOffset.x / BANNER_WIDTH);
+              setActiveBanner(index);
+            }}
+            scrollEventThrottle={16}
           >
-            <View style={styles.heroContent}>
-              <Text style={styles.heroTag}>SPEDIZIONE GRATUITA</Text>
-              <Text style={styles.heroTitle}>Per ordini{'\n'}oltre 39,99 &euro;</Text>
+            {displayBanners.map((banner: any, i: number) => (
               <Pressable
-                style={styles.heroBtn}
-                onPress={() => router.push('/(tabs)/search')}
+                key={banner.id || i}
+                style={{ width: BANNER_WIDTH }}
+                onPress={() => banner.id !== 'default' ? handleBannerPress(banner) : router.push('/(tabs)/search')}
               >
-                <Text style={styles.heroBtnText}>Acquista ora</Text>
-                <Ionicons name="arrow-forward" size={16} color="#000" />
+                {banner.image_url ? (
+                  <View style={styles.heroImageWrap}>
+                    <Image source={{ uri: banner.image_url }} style={styles.heroImage} contentFit="cover" />
+                    <LinearGradient
+                      colors={['transparent', 'rgba(0,0,0,0.8)']}
+                      style={styles.heroImageOverlay}
+                    >
+                      <Text style={styles.heroTag}>{banner.title}</Text>
+                      <Text style={styles.heroTitle}>{banner.subtitle}</Text>
+                      <View style={styles.heroBtn}>
+                        <Text style={styles.heroBtnText}>{banner.button_text || 'Scopri'}</Text>
+                        <Ionicons name="arrow-forward" size={16} color="#000" />
+                      </View>
+                    </LinearGradient>
+                  </View>
+                ) : (
+                  <LinearGradient
+                    colors={[Colors.dark.accent, Colors.dark.accentDark, '#000']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={styles.heroGradient}
+                  >
+                    <View style={styles.heroContent}>
+                      <Text style={styles.heroTag}>{banner.title}</Text>
+                      <Text style={styles.heroTitle}>{banner.subtitle}</Text>
+                      <View style={styles.heroBtn}>
+                        <Text style={styles.heroBtnText}>{banner.button_text || 'Scopri'}</Text>
+                        <Ionicons name="arrow-forward" size={16} color="#000" />
+                      </View>
+                    </View>
+                  </LinearGradient>
+                )}
               </Pressable>
+            ))}
+          </ScrollView>
+          {displayBanners.length > 1 && (
+            <View style={styles.dotsContainer}>
+              {displayBanners.map((_: any, i: number) => (
+                <View key={i} style={[styles.dot, activeBanner === i && styles.dotActive]} />
+              ))}
             </View>
-          </LinearGradient>
+          )}
         </View>
 
         <View style={styles.section}>
@@ -139,7 +229,7 @@ export default function HomeScreen() {
                   onPress={() => router.push({ pathname: '/(tabs)/search', params: { categoryId: String(cat.id), categoryName: cat.name } })}
                 >
                   <View style={styles.categoryIconWrap}>
-                    <Ionicons name={getCategoryIcon(cat.slug) as any} size={22} color={Colors.dark.accent} />
+                    <Ionicons name={(cat.customIcon || getCategoryIcon(cat.slug)) as any} size={22} color={Colors.dark.accent} />
                   </View>
                   <Text style={styles.categoryLabel} numberOfLines={1}>{cat.name}</Text>
                 </Pressable>
@@ -150,7 +240,7 @@ export default function HomeScreen() {
 
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Novit&agrave;</Text>
+            <Text style={styles.sectionTitle}>Novità</Text>
             <Pressable onPress={() => router.push({ pathname: '/(tabs)/search', params: { sort: 'date' } })}>
               <Text style={styles.seeAll}>Vedi tutto</Text>
             </Pressable>
@@ -201,7 +291,7 @@ export default function HomeScreen() {
         {popularProducts.length > 0 && (
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>Pi&ugrave; venduti</Text>
+              <Text style={styles.sectionTitle}>Più venduti</Text>
               <Pressable onPress={() => router.push({ pathname: '/(tabs)/search', params: { sort: 'popularity' } })}>
                 <Text style={styles.seeAll}>Vedi tutto</Text>
               </Pressable>
@@ -266,6 +356,22 @@ const styles = StyleSheet.create({
   heroContent: {
     gap: 8,
   },
+  heroImageWrap: {
+    height: 180,
+    position: 'relative',
+  },
+  heroImage: {
+    width: '100%',
+    height: '100%',
+  },
+  heroImageOverlay: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    padding: 20,
+    gap: 6,
+  },
   heroTag: {
     fontSize: 11,
     fontFamily: 'Inter_600SemiBold',
@@ -293,6 +399,26 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontFamily: 'Inter_600SemiBold',
     color: '#000',
+  },
+  dotsContainer: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 10,
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+  },
+  dot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: 'rgba(255,255,255,0.3)',
+  },
+  dotActive: {
+    backgroundColor: '#fff',
+    width: 18,
   },
   section: {
     marginBottom: 28,

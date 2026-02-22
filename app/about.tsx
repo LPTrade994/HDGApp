@@ -2,12 +2,35 @@ import { StyleSheet, Text, View, ScrollView, Pressable, Linking, Platform } from
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import Colors from '@/constants/colors';
+import { getQueryFn } from '@/lib/query-client';
 
 export default function AboutScreen() {
   const insets = useSafeAreaInsets();
   const topPadding = Platform.OS === 'web' ? 67 : insets.top;
+
+  const appConfigQuery = useQuery<any>({
+    queryKey: ['/api/app-config'],
+    queryFn: getQueryFn({ on401: 'throw' }),
+  });
+
+  const about = appConfigQuery.data?.settings?.about_text || {};
+  const social = appConfigQuery.data?.settings?.social_links || {};
+  const contact = appConfigQuery.data?.settings?.contact_info || {};
+
+  const title = about.title || 'HDGaming.it';
+  const subtitle = about.subtitle || 'Il tuo negozio di gaming di fiducia';
+  const description = about.description || 'HDGaming.it è il punto di riferimento per tutti gli appassionati di gaming in Italia. Offriamo una vasta selezione di videogiochi, console, accessori, carte collezionabili e molto altro, con prezzi competitivi e un servizio clienti dedicato.';
+  const description2 = about.description2 || 'La nostra missione è rendere il gaming accessibile a tutti, offrendo prodotti originali e garantiti, spedizioni rapide e un\'esperienza d\'acquisto semplice e sicura.';
+  const websiteUrl = contact.website || 'https://hdgaming.it';
+
+  const socialLinks = [
+    ...(social.instagram ? [{ icon: 'logo-instagram', url: social.instagram }] : []),
+    ...(social.facebook ? [{ icon: 'logo-facebook', url: social.facebook }] : []),
+    ...(social.tiktok ? [{ icon: 'logo-tiktok', url: social.tiktok }] : []),
+  ];
 
   return (
     <View style={styles.container}>
@@ -29,17 +52,10 @@ export default function AboutScreen() {
         </View>
 
         <View style={styles.section}>
-          <Text style={styles.title}>HDGaming.it</Text>
-          <Text style={styles.subtitle}>Il tuo negozio di gaming di fiducia</Text>
-          <Text style={styles.paragraph}>
-            HDGaming.it è il punto di riferimento per tutti gli appassionati di gaming in Italia.
-            Offriamo una vasta selezione di videogiochi, console, accessori, carte collezionabili
-            e molto altro, con prezzi competitivi e un servizio clienti dedicato.
-          </Text>
-          <Text style={styles.paragraph}>
-            La nostra missione è rendere il gaming accessibile a tutti, offrendo prodotti
-            originali e garantiti, spedizioni rapide e un'esperienza d'acquisto semplice e sicura.
-          </Text>
+          <Text style={styles.title}>{title}</Text>
+          <Text style={styles.subtitle}>{subtitle}</Text>
+          <Text style={styles.paragraph}>{description}</Text>
+          {description2 ? <Text style={styles.paragraph}>{description2}</Text> : null}
         </View>
 
         <View style={styles.section}>
@@ -61,25 +77,23 @@ export default function AboutScreen() {
           ))}
         </View>
 
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Seguici</Text>
-          <View style={styles.socialRow}>
-            {[
-              { icon: 'logo-instagram', url: 'https://instagram.com/hdgaming.it' },
-              { icon: 'logo-facebook', url: 'https://facebook.com/hdgaming.it' },
-              { icon: 'logo-tiktok', url: 'https://tiktok.com/@hdgaming.it' },
-            ].map((item, i) => (
-              <Pressable key={i} style={styles.socialBtn} onPress={() => Linking.openURL(item.url)}>
-                <Ionicons name={item.icon as any} size={24} color={Colors.dark.text} />
-              </Pressable>
-            ))}
+        {socialLinks.length > 0 && (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Seguici</Text>
+            <View style={styles.socialRow}>
+              {socialLinks.map((item, i) => (
+                <Pressable key={i} style={styles.socialBtn} onPress={() => Linking.openURL(item.url)}>
+                  <Ionicons name={item.icon as any} size={24} color={Colors.dark.text} />
+                </Pressable>
+              ))}
+            </View>
           </View>
-        </View>
+        )}
 
         <View style={styles.section}>
-          <Pressable style={styles.websiteBtn} onPress={() => Linking.openURL('https://hdgaming.it')}>
+          <Pressable style={styles.websiteBtn} onPress={() => Linking.openURL(websiteUrl)}>
             <Ionicons name="globe-outline" size={20} color="#fff" />
-            <Text style={styles.websiteBtnText}>Visita hdgaming.it</Text>
+            <Text style={styles.websiteBtnText}>Visita {websiteUrl.replace('https://', '')}</Text>
           </Pressable>
         </View>
 
