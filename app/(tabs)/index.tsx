@@ -237,8 +237,8 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
   },
   headerLogo: {
-    height: 28,
-    width: 160,
+    height: 36,
+    width: 200,
   },
   searchBtn: {
     width: 40,
