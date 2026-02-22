@@ -51,8 +51,27 @@ components/
 
 server/
   routes.ts             - WooCommerce API proxy routes
+  admin-routes.ts       - Admin panel API routes (CRUD banners, categories, FAQ, settings, notifications)
+  db.ts                 - PostgreSQL database connection and initialization
   index.ts              - Express server setup
+  templates/
+    admin.html          - Admin panel web interface (single-page app)
+    landing-page.html   - Expo landing page
 ```
+
+## Admin Panel
+- **URL**: /admin on port 5000
+- **Default credentials**: admin / admin (changeable from settings)
+- **Database**: PostgreSQL with tables: admin_users, app_settings, slider_banners, featured_categories, faq_items, push_notifications_log, push_tokens
+- **Features**:
+  - Dashboard with stats overview
+  - Slider/banner management (create, edit, delete, reorder)
+  - Featured categories selector (link to WooCommerce category IDs)
+  - FAQ editor (create, edit, delete, reorder)
+  - Push notification sender via Expo Push Notification service
+  - Settings: about text, contact info, social links, shipping threshold, password change
+- **Public API**: GET /api/app-config returns all dynamic content for the mobile app
+- **Mobile integration**: Homepage banners, support FAQ, about page, and contact info are loaded dynamically from the admin panel
 
 ## Key Environment Variables
 - `WC_CONSUMER_KEY` - WooCommerce API consumer key (secret)
@@ -70,8 +89,29 @@ server/
 - POST /api/orders - Create order
 - GET /api/customers/:id - Get customer data
 - PUT /api/customers/:id - Update customer profile/addresses
+- GET /api/app-config - Public dynamic config (banners, FAQ, settings, featured categories)
+- POST /api/push-token - Register push notification token
+- POST /api/admin/login - Admin login
+- GET/POST/PUT/DELETE /api/admin/banners - Banner CRUD (auth required)
+- GET/POST/PUT/DELETE /api/admin/featured-categories - Featured categories CRUD (auth required)
+- GET/POST/PUT/DELETE /api/admin/faq - FAQ CRUD (auth required)
+- GET/PUT /api/admin/settings/:key - Settings read/write (auth required)
+- GET /api/admin/notifications - Notification history (auth required)
+- POST /api/admin/notifications/send - Send push notification (auth required)
+- POST /api/admin/change-password - Change admin password (auth required)
+- GET /api/admin/stats - Dashboard stats (auth required)
 
 ## Recent Changes
+- 2026-02-22: Added web admin panel for managing dynamic app content
+  - Admin panel at /admin with dark theme matching app design
+  - PostgreSQL database for storing app configuration
+  - Slider/banner management (dynamic homepage carousel)
+  - Featured categories management (link to WooCommerce categories)
+  - FAQ management (dynamic support page content)
+  - Push notification sending via Expo Push Notifications
+  - Settings: about text, contacts, social links, shipping threshold
+  - Mobile app now loads banners, FAQ, about text, contacts dynamically
+  - Admin authentication with session management
 - 2026-02-22: Added complete profile management and account features
   - Edit profile (name) synced to WooCommerce
   - Billing & shipping address management with WooCommerce sync
