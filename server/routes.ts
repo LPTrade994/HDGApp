@@ -1,11 +1,175 @@
-import type { Express } from "express";
+import type { Express, Request, Response } from "express";
 import { createServer, type Server } from "node:http";
 
+const WC_BASE_URL = (process.env.WC_STORE_URL || "https://hdgaming.it") + "/wp-json/wc/v3";
+const WC_KEY = process.env.WC_CONSUMER_KEY || "";
+const WC_SECRET = process.env.WC_CONSUMER_SECRET || "";
+
+async function wcFetch(endpoint: string, params: Record<string, string> = {}) {
+  const url = new URL(`${WC_BASE_URL}${endpoint}`);
+  url.searchParams.set("consumer_key", WC_KEY);
+  url.searchParams.set("consumer_secret", WC_SECRET);
+  for (const [key, value] of Object.entries(params)) {
+    url.searchParams.set(key, value);
+  }
+  const res = await fetch(url.toString());
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`WC API ${res.status}: ${text}`);
+  }
+  const totalPages = res.headers.get("x-wp-totalpages");
+  const total = res.headers.get("x-wp-total");
+  const data = await res.json();
+  return {
+    data,
+    totalPages: totalPages ? parseInt(totalPages) : null,
+    total: total ? parseInt(total) : null,
+  };
+}
+
+async function wcPost(endpoint: string, body: any) {
+  const url = new URL(`${WC_BASE_URL}${endpoint}`);
+  url.searchParams.set("consumer_key", WC_KEY);
+  url.searchParams.set("consumer_secret", WC_SECRET);
+  const res = await fetch(url.toString(), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`WC API ${res.status}: ${text}`);
+  }
+  return await res.json();
+}
+
 export async function registerRoutes(app: Express): Promise<Server> {
-  // put application routes here
-  // prefix all routes with /api
+  app.get("/api/products", async (req: Request, res: Response) => {
+    try {
+      const params: Record<string, string> = {
+        per_page: (req.query.per_page as string) || "20",
+        page: (req.query.page as string) || "1",
+        status: "publish",
+      };
+      if (req.query.search) params.search = req.query.search as string;
+      if (req.query.category) params.category = req.query.category as string;
+      if (req.query.orderby) params.orderby = req.query.orderby as string;
+      if (req.query.order) params.order = req.query.order as string;
+      if (req.query.on_sale) params.on_sale = req.query.on_sale as string;
+      if (req.query.featured) params.featured = req.query.featured as string;
+      if (req.query.min_price) params.min_price = req.query.min_price as string;
+      if (req.query.max_price) params.max_price = req.query.max_price as string;
+      const result = await wcFetch("/products", params);
+      res.json({ products: result.data, totalPages: result.totalPages, total: result.total });
+    } catch (error: any) {
+      console.error("Products error:", error.message);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/products/:id", async (req: Request, res: Response) => {
+    try {
+      const { data } = await wcFetch(`/products/${req.params.id}`);
+      res.json(data);
+    } catch (error: any) {
+      console.error("Product detail error:", error.message);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/categories", async (req: Request, res: Response) => {
+    try {
+      const params: Record<string, string> = {
+        per_page: "100",
+        hide_empty: "true",
+        orderby: "count",
+        order: "desc",
+      };
+      if (req.query.parent) params.parent = req.query.parent as string;
+      const { data } = await wcFetch("/products/categories", params);
+      res.json(data);
+    } catch (error: any) {
+      console.error("Categories error:", error.message);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/auth/login", async (req: Request, res: Response) => {
+    try {
+      const { email } = req.body;
+      if (!email) return res.status(400).json({ error: "Email obbligatoria" });
+      const { data } = await wcFetch("/customers", { email, per_page: "1" });
+      if (!Array.isArray(data) || data.length === 0) {
+        return res.status(404).json({ error: "Account non trovato" });
+      }
+      res.json(data[0]);
+    } catch (error: any) {
+      console.error("Login error:", error.message);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/auth/register", async (req: Request, res: Response) => {
+    try {
+      const { email, first_name, last_name } = req.body;
+      if (!email) return res.status(400).json({ error: "Email obbligatoria" });
+      const customer = await wcPost("/customers", {
+        email,
+        first_name: first_name || "",
+        last_name: last_name || "",
+      });
+      res.json(customer);
+    } catch (error: any) {
+      console.error("Register error:", error.message);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/customers/:id", async (req: Request, res: Response) => {
+    try {
+      const { data } = await wcFetch(`/customers/${req.params.id}`);
+      res.json(data);
+    } catch (error: any) {
+      console.error("Customer error:", error.message);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/orders", async (req: Request, res: Response) => {
+    try {
+      const params: Record<string, string> = {
+        per_page: (req.query.per_page as string) || "20",
+        page: (req.query.page as string) || "1",
+      };
+      if (req.query.customer) params.customer = req.query.customer as string;
+      const result = await wcFetch("/orders", params);
+      res.json({ orders: result.data, totalPages: result.totalPages, total: result.total });
+    } catch (error: any) {
+      console.error("Orders error:", error.message);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/orders/:id", async (req: Request, res: Response) => {
+    try {
+      const { data } = await wcFetch(`/orders/${req.params.id}`);
+      res.json(data);
+    } catch (error: any) {
+      console.error("Order detail error:", error.message);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/orders", async (req: Request, res: Response) => {
+    try {
+      const order = await wcPost("/orders", req.body);
+      res.json(order);
+    } catch (error: any) {
+      console.error("Create order error:", error.message);
+      res.status(500).json({ error: error.message });
+    }
+  });
 
   const httpServer = createServer(app);
-
   return httpServer;
 }

@@ -1,0 +1,245 @@
+import { StyleSheet, Text, View, Pressable, ScrollView, Platform } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { router } from 'expo-router';
+import Colors from '@/constants/colors';
+import { useAuth } from '@/contexts/AuthContext';
+
+export default function ProfileScreen() {
+  const insets = useSafeAreaInsets();
+  const { customer, isLoggedIn, logout } = useAuth();
+  const topPadding = Platform.OS === 'web' ? 67 : insets.top;
+
+  if (!isLoggedIn) {
+    return (
+      <View style={styles.container}>
+        <View style={[styles.header, { paddingTop: topPadding + 12 }]}>
+          <Text style={styles.headerTitle}>Profilo</Text>
+        </View>
+        <View style={styles.loginPrompt}>
+          <View style={styles.avatarPlaceholder}>
+            <Ionicons name="person-outline" size={48} color={Colors.dark.textTertiary} />
+          </View>
+          <Text style={styles.loginTitle}>Accedi al tuo account</Text>
+          <Text style={styles.loginSubtitle}>
+            Visualizza i tuoi ordini e gestisci il tuo profilo
+          </Text>
+          <Pressable style={styles.loginBtn} onPress={() => router.push('/(auth)/login')}>
+            <Text style={styles.loginBtnText}>Accedi</Text>
+          </Pressable>
+          <Pressable onPress={() => router.push('/(auth)/register')}>
+            <Text style={styles.registerLink}>Non hai un account? Registrati</Text>
+          </Pressable>
+        </View>
+      </View>
+    );
+  }
+
+  const initials = `${(customer?.first_name || '')[0] || ''}${(customer?.last_name || '')[0] || ''}`.toUpperCase() || '?';
+
+  const menuItems = [
+    { icon: 'receipt-outline' as const, label: 'I miei ordini', route: '/orders' },
+    { icon: 'location-outline' as const, label: 'Indirizzi', route: null },
+    { icon: 'notifications-outline' as const, label: 'Notifiche', route: null },
+    { icon: 'help-circle-outline' as const, label: 'Assistenza', route: null },
+    { icon: 'information-circle-outline' as const, label: 'Chi siamo', route: null },
+  ];
+
+  return (
+    <View style={styles.container}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={{ paddingBottom: 100 }}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={[styles.header, { paddingTop: topPadding + 12 }]}>
+          <Text style={styles.headerTitle}>Profilo</Text>
+        </View>
+
+        <View style={styles.profileCard}>
+          <View style={styles.avatar}>
+            <Text style={styles.avatarText}>{initials}</Text>
+          </View>
+          <View style={styles.profileInfo}>
+            <Text style={styles.profileName}>
+              {customer?.first_name} {customer?.last_name}
+            </Text>
+            <Text style={styles.profileEmail}>{customer?.email}</Text>
+          </View>
+        </View>
+
+        <View style={styles.menuSection}>
+          {menuItems.map((item, index) => (
+            <Pressable
+              key={index}
+              style={styles.menuItem}
+              onPress={() => {
+                if (item.route) router.push(item.route as any);
+              }}
+            >
+              <View style={styles.menuItemLeft}>
+                <View style={styles.menuIconWrap}>
+                  <Ionicons name={item.icon} size={20} color={Colors.dark.accent} />
+                </View>
+                <Text style={styles.menuItemLabel}>{item.label}</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={Colors.dark.textTertiary} />
+            </Pressable>
+          ))}
+        </View>
+
+        <Pressable style={styles.logoutBtn} onPress={logout}>
+          <Ionicons name="log-out-outline" size={20} color={Colors.dark.accent} />
+          <Text style={styles.logoutText}>Esci</Text>
+        </Pressable>
+      </ScrollView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: Colors.dark.background,
+  },
+  scroll: {
+    flex: 1,
+  },
+  header: {
+    paddingHorizontal: 20,
+    paddingBottom: 16,
+  },
+  headerTitle: {
+    fontSize: 28,
+    fontFamily: 'Inter_700Bold',
+    color: Colors.dark.text,
+  },
+  loginPrompt: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+    paddingBottom: 100,
+  },
+  avatarPlaceholder: {
+    width: 96,
+    height: 96,
+    borderRadius: 48,
+    backgroundColor: Colors.dark.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 8,
+  },
+  loginTitle: {
+    fontSize: 22,
+    fontFamily: 'Inter_700Bold',
+    color: Colors.dark.text,
+  },
+  loginSubtitle: {
+    fontSize: 14,
+    fontFamily: 'Inter_400Regular',
+    color: Colors.dark.textSecondary,
+    textAlign: 'center',
+    paddingHorizontal: 40,
+  },
+  loginBtn: {
+    backgroundColor: Colors.dark.accent,
+    paddingHorizontal: 40,
+    paddingVertical: 14,
+    borderRadius: 28,
+    marginTop: 8,
+  },
+  loginBtnText: {
+    fontSize: 16,
+    fontFamily: 'Inter_600SemiBold',
+    color: '#fff',
+  },
+  registerLink: {
+    fontSize: 14,
+    fontFamily: 'Inter_500Medium',
+    color: Colors.dark.accent,
+    marginTop: 4,
+  },
+  profileCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+    paddingHorizontal: 20,
+    paddingBottom: 24,
+  },
+  avatar: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: Colors.dark.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarText: {
+    fontSize: 22,
+    fontFamily: 'Inter_700Bold',
+    color: '#fff',
+  },
+  profileInfo: {
+    flex: 1,
+    gap: 2,
+  },
+  profileName: {
+    fontSize: 20,
+    fontFamily: 'Inter_700Bold',
+    color: Colors.dark.text,
+  },
+  profileEmail: {
+    fontSize: 14,
+    fontFamily: 'Inter_400Regular',
+    color: Colors.dark.textSecondary,
+  },
+  menuSection: {
+    marginHorizontal: 20,
+    backgroundColor: Colors.dark.card,
+    borderRadius: 16,
+    overflow: 'hidden',
+  },
+  menuItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.dark.border,
+  },
+  menuItemLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+  },
+  menuIconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: Colors.dark.accentLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  menuItemLabel: {
+    fontSize: 15,
+    fontFamily: 'Inter_500Medium',
+    color: Colors.dark.text,
+  },
+  logoutBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginHorizontal: 20,
+    marginTop: 24,
+    paddingVertical: 14,
+    borderRadius: 14,
+    backgroundColor: Colors.dark.accentLight,
+  },
+  logoutText: {
+    fontSize: 15,
+    fontFamily: 'Inter_600SemiBold',
+    color: Colors.dark.accent,
+  },
+});

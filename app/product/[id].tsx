@@ -1,0 +1,461 @@
+import { useState } from 'react';
+import { StyleSheet, Text, View, ScrollView, Pressable, ActivityIndicator, Dimensions, Platform } from 'react-native';
+import { Image } from 'expo-image';
+import { Ionicons } from '@expo/vector-icons';
+import { useQuery } from '@tanstack/react-query';
+import { useLocalSearchParams, router } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import * as Haptics from 'expo-haptics';
+import Colors from '@/constants/colors';
+import { useCart } from '@/contexts/CartContext';
+import { useWishlist } from '@/contexts/WishlistContext';
+import { getQueryFn } from '@/lib/query-client';
+
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
+
+function decodeHtml(html: string): string {
+  return html
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#039;/g, "'")
+    .replace(/&#8211;/g, '\u2013')
+    .replace(/&#8217;/g, '\u2019')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/p>/gi, '\n\n')
+    .replace(/<[^>]*>/g, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+export default function ProductDetailScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const insets = useSafeAreaInsets();
+  const topPadding = Platform.OS === 'web' ? 67 : insets.top;
+  const bottomPadding = Platform.OS === 'web' ? 34 : insets.bottom;
+  const { addItem, isInCart } = useCart();
+  const { isInWishlist, toggleItem } = useWishlist();
+  const [currentImageIndex, setCurrentImageIndex] = useState(0);
+  const [quantity, setQuantity] = useState(1);
+  const [addedToCart, setAddedToCart] = useState(false);
+
+  const productQuery = useQuery<any>({
+    queryKey: [`/api/products/${id}`],
+    queryFn: getQueryFn({ on401: 'throw' }),
+    enabled: !!id,
+  });
+
+  const product = productQuery.data;
+  const wishlisted = product ? isInWishlist(product.id) : false;
+
+  if (productQuery.isLoading) {
+    return (
+      <View style={[styles.container, styles.centered]}>
+        <ActivityIndicator size="large" color={Colors.dark.accent} />
+      </View>
+    );
+  }
+
+  if (!product) {
+    return (
+      <View style={[styles.container, styles.centered]}>
+        <Ionicons name="alert-circle-outline" size={48} color={Colors.dark.textTertiary} />
+        <Text style={styles.errorText}>Prodotto non trovato</Text>
+        <Pressable style={styles.backBtnLarge} onPress={() => router.back()}>
+          <Text style={styles.backBtnLargeText}>Torna indietro</Text>
+        </Pressable>
+      </View>
+    );
+  }
+
+  const images = product.images || [];
+  const onSale = product.on_sale;
+  const regularPrice = parseFloat(product.regular_price || '0');
+  const salePrice = parseFloat(product.sale_price || product.price || '0');
+  const price = parseFloat(product.price || '0');
+  const discount = regularPrice > 0 ? Math.round((1 - salePrice / regularPrice) * 100) : 0;
+  const inStock = product.stock_status === 'instock';
+  const description = decodeHtml(product.description || product.short_description || '');
+  const categories = (product.categories || []).map((c: any) => c.name).join(', ');
+
+  const handleAddToCart = () => {
+    if (Platform.OS !== 'web') {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    }
+    addItem(product, quantity);
+    setAddedToCart(true);
+    setTimeout(() => setAddedToCart(false), 2000);
+  };
+
+  return (
+    <View style={styles.container}>
+      <View style={[styles.topBar, { paddingTop: topPadding + 4 }]}>
+        <Pressable style={styles.topBarBtn} onPress={() => router.back()}>
+          <Ionicons name="arrow-back" size={22} color={Colors.dark.text} />
+        </Pressable>
+        <View style={styles.topBarRight}>
+          <Pressable style={styles.topBarBtn} onPress={() => toggleItem(product)}>
+            <Ionicons
+              name={wishlisted ? 'heart' : 'heart-outline'}
+              size={22}
+              color={wishlisted ? Colors.dark.accent : Colors.dark.text}
+            />
+          </Pressable>
+        </View>
+      </View>
+
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={{ paddingBottom: 120 + bottomPadding }}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.imageGallery}>
+          <ScrollView
+            horizontal
+            pagingEnabled
+            showsHorizontalScrollIndicator={false}
+            onMomentumScrollEnd={(e) => {
+              const idx = Math.round(e.nativeEvent.contentOffset.x / SCREEN_WIDTH);
+              setCurrentImageIndex(idx);
+            }}
+          >
+            {images.length > 0 ? images.map((img: any, i: number) => (
+              <View key={i} style={styles.imageSlide}>
+                <Image
+                  source={{ uri: img.src }}
+                  style={styles.productImage}
+                  contentFit="contain"
+                  transition={200}
+                />
+              </View>
+            )) : (
+              <View style={[styles.imageSlide, styles.imagePlaceholder]}>
+                <Ionicons name="image-outline" size={64} color={Colors.dark.textTertiary} />
+              </View>
+            )}
+          </ScrollView>
+          {images.length > 1 && (
+            <View style={styles.dotsRow}>
+              {images.map((_: any, i: number) => (
+                <View
+                  key={i}
+                  style={[styles.dot, currentImageIndex === i && styles.dotActive]}
+                />
+              ))}
+            </View>
+          )}
+        </View>
+
+        <View style={styles.details}>
+          {categories ? (
+            <Text style={styles.categoryText}>{categories}</Text>
+          ) : null}
+          <Text style={styles.productName}>{decodeHtml(product.name)}</Text>
+
+          <View style={styles.priceSection}>
+            {onSale ? (
+              <View style={styles.priceRow}>
+                <Text style={styles.currentPrice}>{salePrice.toFixed(2)} &euro;</Text>
+                <Text style={styles.originalPrice}>{regularPrice.toFixed(2)} &euro;</Text>
+                <View style={styles.discountBadge}>
+                  <Text style={styles.discountText}>-{discount}%</Text>
+                </View>
+              </View>
+            ) : (
+              <Text style={styles.currentPrice}>{price.toFixed(2)} &euro;</Text>
+            )}
+            <View style={styles.stockRow}>
+              <Ionicons
+                name={inStock ? 'checkmark-circle' : 'close-circle'}
+                size={16}
+                color={inStock ? Colors.dark.success : Colors.dark.error}
+              />
+              <Text style={[styles.stockText, { color: inStock ? Colors.dark.success : Colors.dark.error }]}>
+                {inStock ? 'Disponibile' : 'Non disponibile'}
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.shippingInfo}>
+            <Ionicons name="car-outline" size={18} color={Colors.dark.textSecondary} />
+            <Text style={styles.shippingText}>
+              Spedizione gratuita per ordini oltre 39,99 &euro;
+            </Text>
+          </View>
+
+          {description ? (
+            <View style={styles.descriptionSection}>
+              <Text style={styles.sectionLabel}>Descrizione</Text>
+              <Text style={styles.descriptionText}>{description}</Text>
+            </View>
+          ) : null}
+        </View>
+      </ScrollView>
+
+      <View style={[styles.bottomBar, { paddingBottom: bottomPadding + 12 }]}>
+        <View style={styles.quantityControls}>
+          <Pressable
+            style={styles.qtyBtn}
+            onPress={() => setQuantity(q => Math.max(1, q - 1))}
+          >
+            <Ionicons name="remove" size={18} color={Colors.dark.text} />
+          </Pressable>
+          <Text style={styles.qtyValue}>{quantity}</Text>
+          <Pressable
+            style={styles.qtyBtn}
+            onPress={() => setQuantity(q => q + 1)}
+          >
+            <Ionicons name="add" size={18} color={Colors.dark.text} />
+          </Pressable>
+        </View>
+        <Pressable
+          style={[styles.addToCartBtn, !inStock && styles.addToCartBtnDisabled]}
+          onPress={handleAddToCart}
+          disabled={!inStock}
+        >
+          <Ionicons
+            name={addedToCart ? 'checkmark' : 'cart-outline'}
+            size={20}
+            color="#fff"
+          />
+          <Text style={styles.addToCartText}>
+            {addedToCart ? 'Aggiunto!' : `Aggiungi \u2022 ${(price * quantity).toFixed(2)} \u20AC`}
+          </Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: Colors.dark.background,
+  },
+  centered: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+  },
+  errorText: {
+    fontSize: 16,
+    fontFamily: 'Inter_500Medium',
+    color: Colors.dark.textSecondary,
+  },
+  backBtnLarge: {
+    backgroundColor: Colors.dark.card,
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    borderRadius: 12,
+  },
+  backBtnLargeText: {
+    fontSize: 14,
+    fontFamily: 'Inter_500Medium',
+    color: Colors.dark.text,
+  },
+  topBar: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 10,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingBottom: 8,
+  },
+  topBarBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  topBarRight: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  scroll: {
+    flex: 1,
+  },
+  imageGallery: {
+    width: SCREEN_WIDTH,
+    height: SCREEN_WIDTH * 0.85,
+    backgroundColor: '#0A0A0A',
+  },
+  imageSlide: {
+    width: SCREEN_WIDTH,
+    height: SCREEN_WIDTH * 0.85,
+  },
+  productImage: {
+    width: '100%',
+    height: '100%',
+  },
+  imagePlaceholder: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dotsRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 6,
+    position: 'absolute',
+    bottom: 12,
+    left: 0,
+    right: 0,
+  },
+  dot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: 'rgba(255,255,255,0.3)',
+  },
+  dotActive: {
+    backgroundColor: '#fff',
+    width: 20,
+  },
+  details: {
+    padding: 20,
+    gap: 16,
+  },
+  categoryText: {
+    fontSize: 12,
+    fontFamily: 'Inter_500Medium',
+    color: Colors.dark.accent,
+    textTransform: 'uppercase',
+    letterSpacing: 1,
+  },
+  productName: {
+    fontSize: 24,
+    fontFamily: 'Inter_700Bold',
+    color: Colors.dark.text,
+    lineHeight: 30,
+  },
+  priceSection: {
+    gap: 8,
+  },
+  priceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  currentPrice: {
+    fontSize: 28,
+    fontFamily: 'Inter_700Bold',
+    color: Colors.dark.text,
+  },
+  originalPrice: {
+    fontSize: 18,
+    fontFamily: 'Inter_400Regular',
+    color: Colors.dark.textTertiary,
+    textDecorationLine: 'line-through',
+  },
+  discountBadge: {
+    backgroundColor: Colors.dark.accent,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  discountText: {
+    color: '#fff',
+    fontSize: 13,
+    fontFamily: 'Inter_700Bold',
+  },
+  stockRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  stockText: {
+    fontSize: 13,
+    fontFamily: 'Inter_500Medium',
+  },
+  shippingInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: Colors.dark.card,
+    padding: 14,
+    borderRadius: 12,
+  },
+  shippingText: {
+    fontSize: 13,
+    fontFamily: 'Inter_400Regular',
+    color: Colors.dark.textSecondary,
+    flex: 1,
+  },
+  descriptionSection: {
+    gap: 8,
+  },
+  sectionLabel: {
+    fontSize: 16,
+    fontFamily: 'Inter_600SemiBold',
+    color: Colors.dark.text,
+  },
+  descriptionText: {
+    fontSize: 14,
+    fontFamily: 'Inter_400Regular',
+    color: Colors.dark.textSecondary,
+    lineHeight: 22,
+  },
+  bottomBar: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    paddingHorizontal: 20,
+    paddingTop: 14,
+    backgroundColor: Colors.dark.background,
+    borderTopWidth: 1,
+    borderTopColor: Colors.dark.border,
+  },
+  quantityControls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: Colors.dark.card,
+    borderRadius: 12,
+    paddingHorizontal: 6,
+    paddingVertical: 6,
+  },
+  qtyBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 8,
+    backgroundColor: Colors.dark.cardElevated,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  qtyValue: {
+    fontSize: 16,
+    fontFamily: 'Inter_600SemiBold',
+    color: Colors.dark.text,
+    minWidth: 24,
+    textAlign: 'center',
+  },
+  addToCartBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: Colors.dark.accent,
+    paddingVertical: 14,
+    borderRadius: 14,
+  },
+  addToCartBtnDisabled: {
+    backgroundColor: Colors.dark.textTertiary,
+    opacity: 0.5,
+  },
+  addToCartText: {
+    fontSize: 15,
+    fontFamily: 'Inter_600SemiBold',
+    color: '#fff',
+  },
+});
