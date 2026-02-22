@@ -189,16 +189,17 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter_400Regular',
   },
   filtersContainer: {
-    maxHeight: 44,
+    maxHeight: 48,
     marginBottom: 8,
   },
   filtersScroll: {
     paddingHorizontal: 20,
     gap: 8,
+    alignItems: 'center',
   },
   filterChip: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
     borderRadius: 20,
     backgroundColor: Colors.dark.card,
     borderWidth: 1,
@@ -212,6 +213,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontFamily: 'Inter_500Medium',
     color: Colors.dark.textSecondary,
+    textTransform: 'capitalize',
   },
   filterChipTextActive: {
     color: Colors.dark.accent,
