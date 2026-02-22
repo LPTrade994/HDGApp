@@ -85,10 +85,11 @@ export default function HomeScreen() {
         }
       >
         <View style={[styles.header, { paddingTop: topPadding + 12 }]}>
-          <View style={styles.headerLeft}>
-            <Text style={styles.logo}>HD</Text>
-            <Text style={styles.logoSuffix}>GAMING</Text>
-          </View>
+          <Image
+            source={require('@/assets/images/logo.png')}
+            style={styles.headerLogo}
+            contentFit="contain"
+          />
           <Pressable
             onPress={() => router.push('/(tabs)/search')}
             style={styles.searchBtn}
@@ -235,19 +236,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingBottom: 12,
   },
-  headerLeft: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-  },
-  logo: {
-    fontSize: 28,
-    fontFamily: 'Inter_700Bold',
-    color: Colors.dark.accent,
-  },
-  logoSuffix: {
-    fontSize: 28,
-    fontFamily: 'Inter_700Bold',
-    color: Colors.dark.text,
+  headerLogo: {
+    height: 28,
+    width: 160,
   },
   searchBtn: {
     width: 40,
