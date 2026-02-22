@@ -77,7 +77,6 @@ export default function ProductDetailScreen() {
   const discount = regularPrice > 0 ? Math.round((1 - salePrice / regularPrice) * 100) : 0;
   const stockStatus = product.stock_status;
   const isAvailable = stockStatus === 'instock' || stockStatus === 'onbackorder';
-  const isPreorder = stockStatus === 'onbackorder';
   const description = decodeHtml(product.description || '');
   const shortDescription = decodeHtml(product.short_description || '');
   const categories = (product.categories || []).map((c: any) => c.name).join(', ');
@@ -88,26 +87,26 @@ export default function ProductDetailScreen() {
   const releaseDateIso = getMeta('data_di_rilascio_iso8601');
   const brand = getMeta('brand');
 
+  const isBackorder = stockStatus === 'onbackorder';
+  const isPreorder = isBackorder && !!releaseDateIso && new Date(releaseDateIso).getTime() > Date.now();
+  const isInArrivo = isBackorder && !isPreorder;
+
   const getShippingInfo = () => {
     if (stockStatus === 'outofstock') {
       return { icon: 'close-circle' as const, text: 'Prodotto non disponibile', color: Colors.dark.error };
     }
-    if (isPreorder && releaseDateIso) {
-      const releaseMs = new Date(releaseDateIso).getTime();
-      const now = Date.now();
-      if (releaseMs > now) {
-        const deliveryDate = new Date(releaseMs);
-        deliveryDate.setDate(deliveryDate.getDate() + 3);
-        const options: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long', year: 'numeric' };
-        return {
-          icon: 'time-outline' as const,
-          text: `Pre-ordine \u2022 Uscita: ${releaseDate}\nConsegna prevista entro il ${deliveryDate.toLocaleDateString('it-IT', options)}`,
-          color: Colors.dark.warning,
-        };
-      }
-    }
     if (isPreorder) {
-      return { icon: 'time-outline' as const, text: 'Pre-ordine \u2022 In arrivo, spedizione alla ricezione', color: Colors.dark.warning };
+      const deliveryDate = new Date(releaseDateIso);
+      deliveryDate.setDate(deliveryDate.getDate() + 3);
+      const options: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long', year: 'numeric' };
+      return {
+        icon: 'time-outline' as const,
+        text: `Pre-ordine \u2022 Uscita: ${releaseDate}\nConsegna prevista entro il ${deliveryDate.toLocaleDateString('it-IT', options)}`,
+        color: Colors.dark.warning,
+      };
+    }
+    if (isInArrivo) {
+      return { icon: 'cube-outline' as const, text: 'In arrivo \u2022 Consegna prevista in 7-10 giorni lavorativi', color: '#4A9EFF' };
     }
     return { icon: 'checkmark-circle' as const, text: 'Disponibile \u2022 Spedizione in 1-3 giorni lavorativi', color: Colors.dark.success };
   };
@@ -224,12 +223,12 @@ export default function ProductDetailScreen() {
             )}
             <View style={styles.stockRow}>
               <Ionicons
-                name={isAvailable ? (isPreorder ? 'time-outline' : 'checkmark-circle') : 'close-circle'}
+                name={stockStatus === 'outofstock' ? 'close-circle' : isPreorder ? 'time-outline' : isInArrivo ? 'cube-outline' : 'checkmark-circle'}
                 size={16}
-                color={isAvailable ? (isPreorder ? Colors.dark.warning : Colors.dark.success) : Colors.dark.error}
+                color={stockStatus === 'outofstock' ? Colors.dark.error : isPreorder ? Colors.dark.warning : isInArrivo ? '#4A9EFF' : Colors.dark.success}
               />
-              <Text style={[styles.stockText, { color: isAvailable ? (isPreorder ? Colors.dark.warning : Colors.dark.success) : Colors.dark.error }]}>
-                {isAvailable ? (isPreorder ? 'Pre-ordine' : 'Disponibile') : 'Non disponibile'}
+              <Text style={[styles.stockText, { color: stockStatus === 'outofstock' ? Colors.dark.error : isPreorder ? Colors.dark.warning : isInArrivo ? '#4A9EFF' : Colors.dark.success }]}>
+                {stockStatus === 'outofstock' ? 'Non disponibile' : isPreorder ? 'Pre-ordine' : isInArrivo ? 'In arrivo' : 'Disponibile'}
               </Text>
             </View>
           </View>
@@ -294,7 +293,7 @@ export default function ProductDetailScreen() {
             color="#fff"
           />
           <Text style={styles.addToCartText}>
-            {addedToCart ? 'Aggiunto!' : isPreorder ? `Pre-ordina \u2022 ${(price * quantity).toFixed(2)} \u20AC` : `Aggiungi \u2022 ${(price * quantity).toFixed(2)} \u20AC`}
+            {addedToCart ? 'Aggiunto!' : isPreorder ? `Pre-ordina \u2022 ${(price * quantity).toFixed(2)} \u20AC` : isInArrivo ? `Ordina \u2022 ${(price * quantity).toFixed(2)} \u20AC` : `Aggiungi \u2022 ${(price * quantity).toFixed(2)} \u20AC`}
           </Text>
         </Pressable>
       </View>

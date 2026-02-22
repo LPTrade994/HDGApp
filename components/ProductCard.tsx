@@ -36,7 +36,9 @@ export default function ProductCard({ product, size = 'medium' }: ProductCardPro
 
   const stockStatus = product.stock_status;
   const isAvailable = stockStatus === 'instock' || stockStatus === 'onbackorder';
-  const isPreorder = stockStatus === 'onbackorder';
+  const releaseDateIso = (product.meta_data || []).find((m: any) => m.key === 'data_di_rilascio_iso8601')?.value || '';
+  const isPreorder = stockStatus === 'onbackorder' && !!releaseDateIso && new Date(releaseDateIso).getTime() > Date.now();
+  const isInArrivo = stockStatus === 'onbackorder' && !isPreorder;
 
   const isSmall = size === 'small';
   const cardWidth = isSmall ? 150 : size === 'large' ? '100%' as any : 170;
@@ -68,6 +70,11 @@ export default function ProductCard({ product, size = 'medium' }: ProductCardPro
         {isPreorder && (
           <View style={[styles.preorderBadge, onSale && discount > 0 ? { top: 36 } : null]}>
             <Text style={styles.preorderBadgeText}>Pre-ordine</Text>
+          </View>
+        )}
+        {isInArrivo && (
+          <View style={[styles.inArrivoBadge, onSale && discount > 0 ? { top: 36 } : null]}>
+            <Text style={styles.inArrivoBadgeText}>In arrivo</Text>
           </View>
         )}
         <Pressable
@@ -228,5 +235,19 @@ const styles = StyleSheet.create({
   addBtnDisabled: {
     backgroundColor: Colors.dark.textTertiary,
     opacity: 0.4,
+  },
+  inArrivoBadge: {
+    position: 'absolute',
+    top: 8,
+    left: 8,
+    backgroundColor: '#4A9EFF',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  inArrivoBadgeText: {
+    color: '#fff',
+    fontSize: 10,
+    fontFamily: 'Inter_700Bold',
   },
 });
