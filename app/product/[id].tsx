@@ -75,9 +75,62 @@ export default function ProductDetailScreen() {
   const salePrice = parseFloat(product.sale_price || product.price || '0');
   const price = parseFloat(product.price || '0');
   const discount = regularPrice > 0 ? Math.round((1 - salePrice / regularPrice) * 100) : 0;
-  const inStock = product.stock_status === 'instock';
-  const description = decodeHtml(product.description || product.short_description || '');
+  const stockStatus = product.stock_status;
+  const isAvailable = stockStatus === 'instock' || stockStatus === 'onbackorder';
+  const isPreorder = stockStatus === 'onbackorder';
+  const description = decodeHtml(product.description || '');
+  const shortDescription = decodeHtml(product.short_description || '');
   const categories = (product.categories || []).map((c: any) => c.name).join(', ');
+
+  const metaData = product.meta_data || [];
+  const getMeta = (key: string) => metaData.find((m: any) => m.key === key)?.value || '';
+  const releaseDate = getMeta('data_di_rilascio');
+  const releaseDateIso = getMeta('data_di_rilascio_iso8601');
+  const brand = getMeta('brand');
+
+  const getShippingInfo = () => {
+    if (stockStatus === 'outofstock') {
+      return { icon: 'close-circle' as const, text: 'Prodotto non disponibile', color: Colors.dark.error };
+    }
+    if (isPreorder && releaseDateIso) {
+      const releaseMs = new Date(releaseDateIso).getTime();
+      const now = Date.now();
+      if (releaseMs > now) {
+        const deliveryDate = new Date(releaseMs);
+        deliveryDate.setDate(deliveryDate.getDate() + 3);
+        const options: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long', year: 'numeric' };
+        return {
+          icon: 'time-outline' as const,
+          text: `Pre-ordine \u2022 Uscita: ${releaseDate}\nConsegna prevista entro il ${deliveryDate.toLocaleDateString('it-IT', options)}`,
+          color: Colors.dark.warning,
+        };
+      }
+    }
+    if (isPreorder) {
+      return { icon: 'time-outline' as const, text: 'Pre-ordine \u2022 In arrivo, spedizione alla ricezione', color: Colors.dark.warning };
+    }
+    return { icon: 'checkmark-circle' as const, text: 'Disponibile \u2022 Spedizione in 1-3 giorni lavorativi', color: Colors.dark.success };
+  };
+
+  const shippingInfo = getShippingInfo();
+
+  const parseShortDescription = (html: string): string[] => {
+    const items: string[] = [];
+    const liRegex = /<li[^>]*>(.*?)<\/li>/gi;
+    let match;
+    while ((match = liRegex.exec(html)) !== null) {
+      const text = match[1]
+        .replace(/<b>/gi, '').replace(/<\/b>/gi, '')
+        .replace(/<strong>/gi, '').replace(/<\/strong>/gi, '')
+        .replace(/<[^>]*>/g, '')
+        .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+        .replace(/&quot;/g, '"').replace(/&#039;/g, "'")
+        .trim();
+      if (text) items.push(text);
+    }
+    return items;
+  };
+  const keypoints = parseShortDescription(product.short_description || '');
 
   const handleAddToCart = () => {
     if (Platform.OS !== 'web') {
@@ -153,6 +206,10 @@ export default function ProductDetailScreen() {
           ) : null}
           <Text style={styles.productName}>{decodeHtml(product.name)}</Text>
 
+          {brand ? (
+            <Text style={styles.brandText}>{brand}</Text>
+          ) : null}
+
           <View style={styles.priceSection}>
             {onSale ? (
               <View style={styles.priceRow}>
@@ -167,22 +224,39 @@ export default function ProductDetailScreen() {
             )}
             <View style={styles.stockRow}>
               <Ionicons
-                name={inStock ? 'checkmark-circle' : 'close-circle'}
+                name={isAvailable ? (isPreorder ? 'time-outline' : 'checkmark-circle') : 'close-circle'}
                 size={16}
-                color={inStock ? Colors.dark.success : Colors.dark.error}
+                color={isAvailable ? (isPreorder ? Colors.dark.warning : Colors.dark.success) : Colors.dark.error}
               />
-              <Text style={[styles.stockText, { color: inStock ? Colors.dark.success : Colors.dark.error }]}>
-                {inStock ? 'Disponibile' : 'Non disponibile'}
+              <Text style={[styles.stockText, { color: isAvailable ? (isPreorder ? Colors.dark.warning : Colors.dark.success) : Colors.dark.error }]}>
+                {isAvailable ? (isPreorder ? 'Pre-ordine' : 'Disponibile') : 'Non disponibile'}
               </Text>
             </View>
           </View>
 
-          <View style={styles.shippingInfo}>
-            <Ionicons name="car-outline" size={18} color={Colors.dark.textSecondary} />
-            <Text style={styles.shippingText}>
-              Spedizione gratuita per ordini oltre 39,99 &euro;
-            </Text>
+          <View style={[styles.shippingInfo, { borderLeftColor: shippingInfo.color, borderLeftWidth: 3 }]}>
+            <Ionicons name={shippingInfo.icon} size={20} color={shippingInfo.color} />
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.shippingText, { color: shippingInfo.color }]}>
+                {shippingInfo.text}
+              </Text>
+              <Text style={styles.shippingSubtext}>
+                Spedizione gratuita per ordini oltre 39,99 &euro;
+              </Text>
+            </View>
           </View>
+
+          {keypoints.length > 0 && (
+            <View style={styles.keypointsSection}>
+              <Text style={styles.sectionLabel}>Caratteristiche</Text>
+              {keypoints.map((kp, i) => (
+                <View key={i} style={styles.keypointRow}>
+                  <Ionicons name="chevron-forward" size={14} color={Colors.dark.accent} />
+                  <Text style={styles.keypointText}>{kp}</Text>
+                </View>
+              ))}
+            </View>
+          )}
 
           {description ? (
             <View style={styles.descriptionSection}>
@@ -210,9 +284,9 @@ export default function ProductDetailScreen() {
           </Pressable>
         </View>
         <Pressable
-          style={[styles.addToCartBtn, !inStock && styles.addToCartBtnDisabled]}
+          style={[styles.addToCartBtn, !isAvailable && styles.addToCartBtnDisabled]}
           onPress={handleAddToCart}
-          disabled={!inStock}
+          disabled={!isAvailable}
         >
           <Ionicons
             name={addedToCart ? 'checkmark' : 'cart-outline'}
@@ -220,7 +294,7 @@ export default function ProductDetailScreen() {
             color="#fff"
           />
           <Text style={styles.addToCartText}>
-            {addedToCart ? 'Aggiunto!' : `Aggiungi \u2022 ${(price * quantity).toFixed(2)} \u20AC`}
+            {addedToCart ? 'Aggiunto!' : isPreorder ? `Pre-ordina \u2022 ${(price * quantity).toFixed(2)} \u20AC` : `Aggiungi \u2022 ${(price * quantity).toFixed(2)} \u20AC`}
           </Text>
         </Pressable>
       </View>
@@ -289,6 +363,7 @@ const styles = StyleSheet.create({
   imageSlide: {
     width: SCREEN_WIDTH,
     height: SCREEN_WIDTH * 0.85,
+    padding: 16,
   },
   productImage: {
     width: '100%',
@@ -373,9 +448,16 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontFamily: 'Inter_500Medium',
   },
+  brandText: {
+    fontSize: 13,
+    fontFamily: 'Inter_500Medium',
+    color: Colors.dark.textSecondary,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
   shippingInfo: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: 10,
     backgroundColor: Colors.dark.card,
     padding: 14,
@@ -383,9 +465,30 @@ const styles = StyleSheet.create({
   },
   shippingText: {
     fontSize: 13,
+    fontFamily: 'Inter_500Medium',
+    lineHeight: 20,
+  },
+  shippingSubtext: {
+    fontSize: 12,
+    fontFamily: 'Inter_400Regular',
+    color: Colors.dark.textTertiary,
+    marginTop: 4,
+  },
+  keypointsSection: {
+    gap: 10,
+  },
+  keypointRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    paddingLeft: 4,
+  },
+  keypointText: {
+    fontSize: 14,
     fontFamily: 'Inter_400Regular',
     color: Colors.dark.textSecondary,
     flex: 1,
+    lineHeight: 20,
   },
   descriptionSection: {
     gap: 8,

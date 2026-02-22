@@ -34,6 +34,10 @@ export default function ProductCard({ product, size = 'medium' }: ProductCardPro
   const salePrice = parseFloat(product.sale_price || product.price || '0');
   const discount = regularPrice > 0 ? Math.round((1 - salePrice / regularPrice) * 100) : 0;
 
+  const stockStatus = product.stock_status;
+  const isAvailable = stockStatus === 'instock' || stockStatus === 'onbackorder';
+  const isPreorder = stockStatus === 'onbackorder';
+
   const isSmall = size === 'small';
   const cardWidth = isSmall ? 150 : size === 'large' ? '100%' as any : 170;
   const imageHeight = isSmall ? 150 : 180;
@@ -48,7 +52,7 @@ export default function ProductCard({ product, size = 'medium' }: ProductCardPro
           <Image
             source={{ uri: imageUrl }}
             style={styles.image}
-            contentFit="cover"
+            contentFit="contain"
             transition={200}
           />
         ) : (
@@ -59,6 +63,11 @@ export default function ProductCard({ product, size = 'medium' }: ProductCardPro
         {onSale && discount > 0 && (
           <View style={styles.saleBadge}>
             <Text style={styles.saleBadgeText}>-{discount}%</Text>
+          </View>
+        )}
+        {isPreorder && (
+          <View style={[styles.preorderBadge, onSale && discount > 0 ? { top: 36 } : null]}>
+            <Text style={styles.preorderBadgeText}>Pre-ordine</Text>
           </View>
         )}
         <Pressable
@@ -88,12 +97,16 @@ export default function ProductCard({ product, size = 'medium' }: ProductCardPro
             <Text style={styles.price}>{parseFloat(product.price || '0').toFixed(2)} &euro;</Text>
           )}
         </View>
+        {!isAvailable && (
+          <Text style={styles.outOfStockLabel}>Non disponibile</Text>
+        )}
         <Pressable
-          style={styles.addBtn}
+          style={[styles.addBtn, !isAvailable && styles.addBtnDisabled]}
           onPress={(e) => {
             e.stopPropagation?.();
-            addItem(product);
+            if (isAvailable) addItem(product);
           }}
+          disabled={!isAvailable}
         >
           <Ionicons name="cart-outline" size={16} color="#fff" />
         </Pressable>
@@ -112,6 +125,7 @@ const styles = StyleSheet.create({
     width: '100%',
     backgroundColor: '#0A0A0A',
     position: 'relative',
+    padding: 10,
   },
   image: {
     width: '100%',
@@ -181,6 +195,25 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter_400Regular',
     textDecorationLine: 'line-through',
   },
+  outOfStockLabel: {
+    color: Colors.dark.error,
+    fontSize: 11,
+    fontFamily: 'Inter_500Medium',
+  },
+  preorderBadge: {
+    position: 'absolute',
+    top: 8,
+    left: 8,
+    backgroundColor: Colors.dark.warning,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  preorderBadgeText: {
+    color: '#000',
+    fontSize: 10,
+    fontFamily: 'Inter_700Bold',
+  },
   addBtn: {
     position: 'absolute',
     bottom: 10,
@@ -191,5 +224,9 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.dark.accent,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  addBtnDisabled: {
+    backgroundColor: Colors.dark.textTertiary,
+    opacity: 0.4,
   },
 });
