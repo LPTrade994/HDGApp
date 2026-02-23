@@ -67,6 +67,16 @@ export async function initDatabase() {
         customer_id INT,
         created_at TIMESTAMP DEFAULT NOW()
       );
+
+      CREATE TABLE IF NOT EXISTS customer_passwords (
+        id SERIAL PRIMARY KEY,
+        customer_id INT NOT NULL,
+        email TEXT NOT NULL,
+        password_hash TEXT NOT NULL,
+        created_at TIMESTAMP DEFAULT NOW(),
+        UNIQUE(customer_id),
+        UNIQUE(email)
+      );
     `);
 
     const adminCheck = await client.query('SELECT COUNT(*) FROM admin_users');

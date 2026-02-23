@@ -1,5 +1,7 @@
 import type { Express, Request, Response } from "express";
 import { createServer, type Server } from "node:http";
+import bcrypt from "bcryptjs";
+import { pool } from "./db";
 
 const WC_BASE_URL = (process.env.WC_STORE_URL || "https://hdgaming.it") + "/wp-json/wc/v3";
 const WC_KEY = process.env.WC_CONSUMER_KEY || "";
@@ -112,13 +114,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/auth/login", async (req: Request, res: Response) => {
     try {
-      const { email } = req.body;
+      const { email, password } = req.body;
       if (!email) return res.status(400).json({ error: "Email obbligatoria" });
+      if (!password) return res.status(400).json({ error: "Password obbligatoria" });
+
       const { data } = await wcFetch("/customers", { email, per_page: "1" });
       if (!Array.isArray(data) || data.length === 0) {
         return res.status(404).json({ error: "Account non trovato" });
       }
-      res.json(data[0]);
+
+      const customer = data[0];
+      const pwRow = await pool.query(
+        "SELECT password_hash FROM customer_passwords WHERE customer_id = $1",
+        [customer.id]
+      );
+
+      if (pwRow.rows.length === 0) {
+        return res.status(401).json({ error: "Account non configurato. Contatta l'assistenza." });
+      }
+
+      const valid = await bcrypt.compare(password, pwRow.rows[0].password_hash);
+      if (!valid) {
+        return res.status(401).json({ error: "Password errata" });
+      }
+
+      res.json(customer);
     } catch (error: any) {
       console.error("Login error:", error.message);
       res.status(500).json({ error: error.message });
@@ -127,13 +147,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/auth/register", async (req: Request, res: Response) => {
     try {
-      const { email, first_name, last_name } = req.body;
+      const { email, first_name, last_name, password } = req.body;
       if (!email) return res.status(400).json({ error: "Email obbligatoria" });
-      const customer = await wcPost("/customers", {
-        email,
-        first_name: first_name || "",
-        last_name: last_name || "",
-      });
+      if (!password || password.length < 6) {
+        return res.status(400).json({ error: "La password deve essere di almeno 6 caratteri" });
+      }
+
+      let customer;
+      try {
+        customer = await wcPost("/customers", {
+          email,
+          first_name: first_name || "",
+          last_name: last_name || "",
+        });
+      } catch (wcError: any) {
+        const msg = wcError.message || "";
+        if (msg.includes("registration-error-email-exists") || msg.includes("400")) {
+          return res.status(409).json({ error: "Un account con questa email esiste già. Prova ad accedere." });
+        }
+        throw wcError;
+      }
+
+      const hash = await bcrypt.hash(password, 10);
+      await pool.query(
+        "INSERT INTO customer_passwords (customer_id, email, password_hash) VALUES ($1, $2, $3) ON CONFLICT (customer_id) DO UPDATE SET password_hash = $3",
+        [customer.id, email, hash]
+      );
+
       res.json(customer);
     } catch (error: any) {
       console.error("Register error:", error.message);

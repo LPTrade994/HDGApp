@@ -8,6 +8,8 @@ import { useAuth } from '@/contexts/AuthContext';
 export default function LoginScreen() {
   const { login } = useAuth();
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -16,15 +18,21 @@ export default function LoginScreen() {
       setError('Inserisci la tua email');
       return;
     }
+    if (!password) {
+      setError('Inserisci la password');
+      return;
+    }
     setError('');
     setLoading(true);
     try {
-      await login(email.trim());
+      await login(email.trim(), password);
       router.dismissAll();
     } catch (e: any) {
       const msg = e.message || '';
-      if (msg.includes('404')) {
+      if (msg.includes('non trovato')) {
         setError('Account non trovato. Controlla la mail o registrati.');
+      } else if (msg.includes('errata') || msg.includes('401')) {
+        setError('Password errata. Riprova.');
       } else {
         setError('Errore di connessione. Riprova.');
       }
@@ -57,6 +65,26 @@ export default function LoginScreen() {
             autoCorrect={false}
             editable={!loading}
           />
+        </View>
+
+        <View style={styles.inputGroup}>
+          <Text style={styles.inputLabel}>Password</Text>
+          <View style={styles.passwordWrap}>
+            <TextInput
+              style={styles.passwordInput}
+              placeholder="La tua password"
+              placeholderTextColor={Colors.dark.textTertiary}
+              value={password}
+              onChangeText={setPassword}
+              secureTextEntry={!showPassword}
+              autoCapitalize="none"
+              autoCorrect={false}
+              editable={!loading}
+            />
+            <Pressable onPress={() => setShowPassword(!showPassword)} style={styles.eyeBtn}>
+              <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={20} color={Colors.dark.textSecondary} />
+            </Pressable>
+          </View>
         </View>
 
         {error ? (
@@ -134,6 +162,26 @@ const styles = StyleSheet.create({
     color: Colors.dark.text,
     borderWidth: 1,
     borderColor: Colors.dark.border,
+  },
+  passwordWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.dark.card,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Colors.dark.border,
+  },
+  passwordInput: {
+    flex: 1,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    fontSize: 16,
+    fontFamily: 'Inter_400Regular',
+    color: Colors.dark.text,
+  },
+  eyeBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 14,
   },
   errorRow: {
     flexDirection: 'row',

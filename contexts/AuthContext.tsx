@@ -38,8 +38,8 @@ interface AuthContextValue {
   customer: Customer | null;
   isLoading: boolean;
   isLoggedIn: boolean;
-  login: (email: string) => Promise<void>;
-  register: (email: string, firstName: string, lastName: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<void>;
+  register: (email: string, firstName: string, lastName: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   updateCustomer: (data: Partial<Customer>) => Promise<void>;
   refreshCustomer: () => Promise<void>;
@@ -83,22 +83,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  async function login(email: string) {
-    const res = await apiRequest('POST', '/api/auth/login', { email });
+  async function login(email: string, password: string) {
+    const res = await apiRequest('POST', '/api/auth/login', { email, password });
     const data = await res.json();
     if (res.status === 404) throw new Error('Account non trovato');
+    if (res.status === 401) throw new Error(data.error || 'Password errata');
     if (!res.ok) throw new Error(data.error || 'Errore di login');
     setCustomer(data);
     await AsyncStorage.setItem('hdg_customer', JSON.stringify(data));
   }
 
-  async function register(email: string, firstName: string, lastName: string) {
+  async function register(email: string, firstName: string, lastName: string, password: string) {
     const res = await apiRequest('POST', '/api/auth/register', {
       email,
       first_name: firstName,
       last_name: lastName,
+      password,
     });
     const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Errore di registrazione');
     setCustomer(data);
     await AsyncStorage.setItem('hdg_customer', JSON.stringify(data));
   }

@@ -7,7 +7,7 @@ E-commerce mobile app for HDGaming.it, connected to WooCommerce for product sync
 - **Frontend**: Expo Router with file-based routing, React Query for data fetching, AsyncStorage for local persistence (cart, wishlist)
 - **Backend**: Express server on port 5000 proxying WooCommerce REST API v3
 - **WooCommerce**: Products, categories, orders, and customers managed via WC REST API
-- **Auth**: Email-based customer lookup via WooCommerce API (customer identified by email)
+- **Auth**: Email + password authentication. Passwords hashed with bcrypt and stored in PostgreSQL `customer_passwords` table. Customer data synced from WooCommerce API.
 
 ## Design System
 - **Theme**: Dark mode only, OLED-optimized
@@ -102,6 +102,13 @@ server/
 - GET /api/admin/stats - Dashboard stats (auth required)
 
 ## Recent Changes
+- 2026-02-23: Secure password authentication and UI fixes
+  - Login and register now require password (bcrypt hashed, stored in PostgreSQL)
+  - Password field with show/hide toggle on login screen
+  - Password + confirm password fields on register screen
+  - Backend validates password presence, minimum length (6 chars), and hash comparison
+  - Fixed white header bar with double back button on all profile sub-pages
+  - All sub-pages (orders, order-detail, addresses, edit-profile, notifications, support, about) now use custom dark headers only
 - 2026-02-22: Added web admin panel for managing dynamic app content
   - Admin panel at /admin with dark theme matching app design
   - PostgreSQL database for storing app configuration
