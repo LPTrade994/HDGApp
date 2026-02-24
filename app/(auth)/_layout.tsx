@@ -20,8 +20,19 @@ export default function AuthLayout() {
         options={{
           title: "Accedi",
           headerLeft: () => (
-            <Pressable onPress={() => router.back()} hitSlop={8}>
-              <Ionicons name="close" size={24} color={Colors.dark.text} />
+            <Pressable
+              onPress={() => router.back()}
+              hitSlop={8}
+              style={{
+                width: 32,
+                height: 32,
+                borderRadius: 16,
+                backgroundColor: 'rgba(255,255,255,0.1)',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Ionicons name="close" size={18} color={Colors.dark.text} />
             </Pressable>
           ),
         }}

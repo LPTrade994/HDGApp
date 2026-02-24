@@ -1,5 +1,5 @@
 import { useCallback, useState, useRef, useEffect } from 'react';
-import { StyleSheet, Text, View, ScrollView, FlatList, Pressable, RefreshControl, Platform, Dimensions } from 'react-native';
+import { StyleSheet, Text, View, ScrollView, FlatList, Pressable, RefreshControl, Platform, Dimensions, Modal } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
@@ -36,6 +36,8 @@ export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const [refreshing, setRefreshing] = useState(false);
   const [activeBanner, setActiveBanner] = useState(0);
+  const [showCategoriesModal, setShowCategoriesModal] = useState(false);
+  const [expandedCategory, setExpandedCategory] = useState<number | null>(null);
   const bannerScrollRef = useRef<ScrollView>(null);
   const topPadding = Platform.OS === 'web' ? 67 : insets.top;
 
@@ -78,7 +80,8 @@ export default function HomeScreen() {
 
   const banners = appConfigQuery.data?.banners || [];
   const featuredCategories = appConfigQuery.data?.featured_categories || [];
-  const allCategories = (categoriesQuery.data || []).filter((c: any) => c.parent === 0);
+  const allCategoriesRaw = categoriesQuery.data || [];
+  const allCategories = allCategoriesRaw.filter((c: any) => c.parent === 0);
   const categories = featuredCategories.length > 0
     ? featuredCategories.map((fc: any) => {
         const wc = allCategories.find((c: any) => c.id === fc.wc_category_id);
@@ -212,7 +215,12 @@ export default function HomeScreen() {
         </View>
 
         <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { paddingHorizontal: 20, marginBottom: 14 }]}>Categorie</Text>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Categorie</Text>
+            <Pressable onPress={() => { setExpandedCategory(null); setShowCategoriesModal(true); }}>
+              <Text style={styles.seeAll}>Vedi tutto</Text>
+            </Pressable>
+          </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoriesScroll}>
             {categoriesQuery.isLoading ? (
               Array.from({ length: 5 }).map((_, i) => (
@@ -309,6 +317,83 @@ export default function HomeScreen() {
           </View>
         )}
       </ScrollView>
+
+      <Modal
+        visible={showCategoriesModal}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => setShowCategoriesModal(false)}
+      >
+        <View style={styles.modalContainer}>
+          <View style={styles.modalHeader}>
+            <Text style={styles.modalTitle}>Categorie</Text>
+            <Pressable
+              onPress={() => setShowCategoriesModal(false)}
+              style={styles.modalCloseBtn}
+            >
+              <Ionicons name="close" size={18} color={Colors.dark.text} />
+            </Pressable>
+          </View>
+          <ScrollView style={styles.modalScroll} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
+            {allCategories.map((cat: any) => {
+              const subcategories = allCategoriesRaw.filter((c: any) => c.parent === cat.id);
+              const isExpanded = expandedCategory === cat.id;
+              return (
+                <View key={cat.id}>
+                  <Pressable
+                    style={styles.modalCategoryRow}
+                    onPress={() => {
+                      if (subcategories.length > 0) {
+                        setExpandedCategory(isExpanded ? null : cat.id);
+                      } else {
+                        setShowCategoriesModal(false);
+                        router.push({ pathname: '/(tabs)/search', params: { categoryId: String(cat.id), categoryName: cat.name } });
+                      }
+                    }}
+                  >
+                    <View style={styles.modalCategoryIcon}>
+                      <Ionicons name={getCategoryIcon(cat.slug) as any} size={20} color={Colors.dark.accent} />
+                    </View>
+                    <Text style={styles.modalCategoryName}>{cat.name}</Text>
+                    {subcategories.length > 0 ? (
+                      <Ionicons name={isExpanded ? 'chevron-up' : 'chevron-down'} size={18} color={Colors.dark.textSecondary} />
+                    ) : (
+                      <Ionicons name="chevron-forward" size={18} color={Colors.dark.textSecondary} />
+                    )}
+                  </Pressable>
+                  {isExpanded && subcategories.length > 0 && (
+                    <View style={styles.subcategoriesWrap}>
+                      <Pressable
+                        style={styles.subcategoryRow}
+                        onPress={() => {
+                          setShowCategoriesModal(false);
+                          router.push({ pathname: '/(tabs)/search', params: { categoryId: String(cat.id), categoryName: cat.name } });
+                        }}
+                      >
+                        <Text style={styles.subcategoryName}>Tutti in {cat.name}</Text>
+                        <Ionicons name="chevron-forward" size={16} color={Colors.dark.textSecondary} />
+                      </Pressable>
+                      {subcategories.map((sub: any) => (
+                        <Pressable
+                          key={sub.id}
+                          style={styles.subcategoryRow}
+                          onPress={() => {
+                            setShowCategoriesModal(false);
+                            router.push({ pathname: '/(tabs)/search', params: { categoryId: String(sub.id), categoryName: sub.name } });
+                          }}
+                        >
+                          <Text style={styles.subcategoryName}>{sub.name}</Text>
+                          <Ionicons name="chevron-forward" size={16} color={Colors.dark.textSecondary} />
+                        </Pressable>
+                      ))}
+                    </View>
+                  )}
+                </View>
+              );
+            })}
+          </ScrollView>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -325,15 +410,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
+    paddingHorizontal: 20,
     paddingBottom: 16,
   },
   headerLogoWrap: {
     flex: 1,
   },
   headerLogo: {
-    height: 32,
-    width: 180,
+    height: 44,
+    width: 220,
   },
   searchBtn: {
     width: 40,
@@ -474,5 +559,76 @@ const styles = StyleSheet.create({
   skeletonRow: {
     flexDirection: 'row',
     gap: 12,
+  },
+  modalContainer: {
+    flex: 1,
+    backgroundColor: Colors.dark.background,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    paddingBottom: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.dark.border,
+  },
+  modalTitle: {
+    fontSize: 22,
+    fontFamily: 'Inter_700Bold',
+    color: Colors.dark.text,
+  },
+  modalCloseBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255,255,255,0.1)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalScroll: {
+    flex: 1,
+  },
+  modalCategoryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.dark.border,
+  },
+  modalCategoryIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: Colors.dark.accentLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 14,
+  },
+  modalCategoryName: {
+    flex: 1,
+    fontSize: 16,
+    fontFamily: 'Inter_600SemiBold',
+    color: Colors.dark.text,
+  },
+  subcategoriesWrap: {
+    backgroundColor: 'rgba(255,255,255,0.03)',
+  },
+  subcategoryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 12,
+    paddingLeft: 74,
+    paddingRight: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.dark.border,
+  },
+  subcategoryName: {
+    fontSize: 14,
+    fontFamily: 'Inter_500Medium',
+    color: Colors.dark.textSecondary,
   },
 });
