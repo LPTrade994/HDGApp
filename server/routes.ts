@@ -281,6 +281,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/payment-gateways", async (_req: Request, res: Response) => {
+    try {
+      const { data } = await wcFetch("/payment_gateways");
+      const gateways = Array.isArray(data) ? data : [];
+      const enabledGateways = gateways
+        .filter((g: any) => g.enabled === true)
+        .map((g: any) => ({
+          id: g.id,
+          title: g.title,
+          description: (g.description || '').replace(/<[^>]*>/g, ''),
+          order: g.order,
+        }));
+
+      enabledGateways.push({
+        id: 'local_pickup',
+        title: 'Ritiro in sede',
+        description: 'Ritira il tuo ordine direttamente presso la nostra sede.',
+        order: 99,
+      });
+
+      enabledGateways.sort((a: any, b: any) => (a.order || 0) - (b.order || 0));
+      res.json(enabledGateways);
+    } catch (error: any) {
+      console.error("Payment gateways error:", error.message);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   app.post("/api/orders", async (req: Request, res: Response) => {
     try {
       const order = await wcPost("/orders", req.body);

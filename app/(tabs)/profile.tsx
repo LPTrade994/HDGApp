@@ -43,6 +43,7 @@ export default function ProfileScreen() {
       items: [
         { icon: 'receipt-outline' as const, label: 'I miei ordini', route: '/orders' },
         { icon: 'location-outline' as const, label: 'Indirizzi', route: '/addresses' },
+        { icon: 'card-outline' as const, label: 'Metodi di pagamento', route: '/payment-methods' },
       ],
     },
     {

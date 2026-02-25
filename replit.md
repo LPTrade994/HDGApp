@@ -20,7 +20,7 @@ E-commerce mobile app for HDGaming.it, connected to WooCommerce for product sync
 app/
   _layout.tsx           - Root layout with providers (Auth, Cart, Wishlist)
   (tabs)/
-    _layout.tsx         - Tab navigation (Home, Cerca, Carrello, Preferiti, Profilo)
+    _layout.tsx         - Tab navigation (Home, Profilo, Carrello, Preferiti)
     index.tsx           - Home screen (hero, categories, new/sale/popular products)
     search.tsx          - Search & browse with filters
     cart.tsx             - Shopping cart
@@ -33,7 +33,8 @@ app/
     register.tsx        - Registration
   orders.tsx            - Order history (navigates to order-detail)
   order-detail.tsx      - Full order detail (products, totals, addresses, status)
-  checkout.tsx          - Checkout flow with order creation (pre-fills WC addresses)
+  checkout.tsx          - Full checkout (addresses, payment methods, guest/logged-in, order notes)
+  payment-methods.tsx   - Available payment methods info page
   edit-profile.tsx      - Edit customer name
   addresses.tsx         - Manage billing/shipping addresses (synced with WooCommerce)
   notifications.tsx     - Push notification preferences (expo-notifications)
@@ -87,6 +88,7 @@ server/
 - GET /api/orders - Customer orders
 - GET /api/orders/:id - Single order detail
 - POST /api/orders - Create order
+- GET /api/payment-gateways - Available payment methods from WooCommerce
 - GET /api/customers/:id - Get customer data
 - PUT /api/customers/:id - Update customer profile/addresses
 - GET /api/app-config - Public dynamic config (banners, FAQ, settings, featured categories)
@@ -102,6 +104,19 @@ server/
 - GET /api/admin/stats - Dashboard stats (auth required)
 
 ## Recent Changes
+- 2026-02-25: Complete checkout flow, payment methods, guest checkout, persistent header
+  - Redesigned checkout with full billing/shipping address forms with auto-fill from profile
+  - Dynamic payment methods fetched from WooCommerce (Revolut CC, PayPal, Apple Pay, Google Pay, Scalapay, Klarna, bank transfer, COD, in-store pickup)
+  - Guest checkout support (order as guest without registration)
+  - Separate shipping address toggle
+  - Order notes field
+  - Payment-specific success messages (online payment instructions, bank transfer details, pickup info)
+  - Payment methods info page accessible from profile
+  - Persistent sticky header on homepage with animated logo-to-search-bar transition on scroll
+  - Cart badge with item count in header
+  - Tab bar reordered: Home, Profilo, Carrello, Preferiti (search removed from tabs, accessible via header)
+  - Registration fix: WooCommerce requires username+password fields for customer creation
+  - Existing WooCommerce accounts can now register on the app (links account + sets app password)
 - 2026-02-25: Advanced filter system, ProductCard refinements, UI improvements
   - Search screen: full filter modal with sort (date, price asc/desc, popularity), price range (min/max), availability (all/in-stock/on-sale), category selection
   - Active filter count badge on filter icon

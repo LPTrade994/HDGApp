@@ -1,69 +1,183 @@
-import { useState } from 'react';
-import { StyleSheet, Text, View, ScrollView, TextInput, Pressable, ActivityIndicator, Platform, Alert } from 'react-native';
+import { useState, useEffect } from 'react';
+import { StyleSheet, Text, View, ScrollView, TextInput, Pressable, ActivityIndicator, Platform, Alert, Switch } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useQuery } from '@tanstack/react-query';
 import Colors from '@/constants/colors';
 import { useCart } from '@/contexts/CartContext';
 import { useAuth } from '@/contexts/AuthContext';
-import { apiRequest } from '@/lib/query-client';
+import { apiRequest, getQueryFn } from '@/lib/query-client';
+
+const PAYMENT_ICONS: Record<string, { icon: string; color?: string }> = {
+  'revolut_cc': { icon: 'card-outline' },
+  'stripe': { icon: 'card-outline' },
+  'ppcp-gateway': { icon: 'logo-paypal', color: '#0070BA' },
+  'paypal': { icon: 'logo-paypal', color: '#0070BA' },
+  'apple_pay': { icon: 'logo-apple' },
+  'google_pay': { icon: 'logo-google' },
+  'scalapay': { icon: 'timer-outline', color: '#6B4EFF' },
+  'klarna_payments': { icon: 'time-outline', color: '#FFB3C7' },
+  'bacs': { icon: 'business-outline' },
+  'cod': { icon: 'cash-outline', color: Colors.dark.success },
+  'local_pickup': { icon: 'storefront-outline', color: Colors.dark.warning },
+  'cheque': { icon: 'document-text-outline' },
+};
+
+function getPaymentIcon(id: string) {
+  return PAYMENT_ICONS[id] || { icon: 'wallet-outline' };
+}
+
+const emptyAddress = {
+  first_name: '',
+  last_name: '',
+  company: '',
+  email: '',
+  phone: '',
+  address_1: '',
+  address_2: '',
+  city: '',
+  state: '',
+  postcode: '',
+  country: 'IT',
+};
 
 export default function CheckoutScreen() {
   const insets = useSafeAreaInsets();
   const { items, total, clearCart } = useCart();
   const { customer, isLoggedIn } = useAuth();
+  const params = useLocalSearchParams<{ guest?: string }>();
+  const isGuest = params.guest === 'true' || !isLoggedIn;
   const topPadding = Platform.OS === 'web' ? 67 : insets.top;
   const bottomPadding = Platform.OS === 'web' ? 34 : insets.bottom;
+
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [orderId, setOrderId] = useState<number | null>(null);
+  const [selectedPayment, setSelectedPayment] = useState<string>('');
+  const [sameAsShipping, setSameAsShipping] = useState(true);
+  const [orderNotes, setOrderNotes] = useState('');
 
-  const [billing, setBilling] = useState({
-    first_name: customer?.billing?.first_name || customer?.first_name || '',
-    last_name: customer?.billing?.last_name || customer?.last_name || '',
-    email: customer?.billing?.email || customer?.email || '',
-    phone: customer?.billing?.phone || '',
-    address_1: customer?.billing?.address_1 || '',
-    city: customer?.billing?.city || '',
-    postcode: customer?.billing?.postcode || '',
-    country: customer?.billing?.country || 'IT',
+  const [billing, setBilling] = useState({ ...emptyAddress });
+  const [shipping, setShipping] = useState({ ...emptyAddress });
+
+  useEffect(() => {
+    if (customer && !isGuest) {
+      setBilling({
+        first_name: customer.billing?.first_name || customer.first_name || '',
+        last_name: customer.billing?.last_name || customer.last_name || '',
+        company: customer.billing?.company || '',
+        email: customer.billing?.email || customer.email || '',
+        phone: customer.billing?.phone || '',
+        address_1: customer.billing?.address_1 || '',
+        address_2: customer.billing?.address_2 || '',
+        city: customer.billing?.city || '',
+        state: customer.billing?.state || '',
+        postcode: customer.billing?.postcode || '',
+        country: customer.billing?.country || 'IT',
+      });
+      if (customer.shipping?.address_1) {
+        setShipping({
+          first_name: customer.shipping?.first_name || '',
+          last_name: customer.shipping?.last_name || '',
+          company: customer.shipping?.company || '',
+          email: '',
+          phone: '',
+          address_1: customer.shipping?.address_1 || '',
+          address_2: customer.shipping?.address_2 || '',
+          city: customer.shipping?.city || '',
+          state: customer.shipping?.state || '',
+          postcode: customer.shipping?.postcode || '',
+          country: customer.shipping?.country || 'IT',
+        });
+      }
+    }
+  }, []);
+
+  const gatewaysQuery = useQuery<any[]>({
+    queryKey: ['/api/payment-gateways'],
+    queryFn: getQueryFn({ on401: 'throw' }),
   });
 
-  const shipping = total >= 39.99 ? 0 : 5.99;
-  const grandTotal = total + shipping;
+  const gateways = gatewaysQuery.data || [];
+
+  const shippingCost = total >= 39.99 ? 0 : 5.99;
+  const isPickup = selectedPayment === 'local_pickup';
+  const finalShipping = isPickup ? 0 : shippingCost;
+  const grandTotal = total + finalShipping;
+
+  const validate = () => {
+    if (!billing.first_name || !billing.last_name) {
+      Alert.alert('Dati mancanti', 'Inserisci nome e cognome.');
+      return false;
+    }
+    if (!billing.email || !billing.email.includes('@')) {
+      Alert.alert('Dati mancanti', 'Inserisci un\'email valida.');
+      return false;
+    }
+    if (!billing.phone) {
+      Alert.alert('Dati mancanti', 'Inserisci il numero di telefono.');
+      return false;
+    }
+    if (!isPickup) {
+      if (!billing.address_1 || !billing.city || !billing.postcode) {
+        Alert.alert('Dati mancanti', 'Completa l\'indirizzo di fatturazione.');
+        return false;
+      }
+      if (!sameAsShipping && (!shipping.address_1 || !shipping.city || !shipping.postcode)) {
+        Alert.alert('Dati mancanti', 'Completa l\'indirizzo di spedizione.');
+        return false;
+      }
+    }
+    if (!selectedPayment) {
+      Alert.alert('Pagamento', 'Seleziona un metodo di pagamento.');
+      return false;
+    }
+    return true;
+  };
 
   const handleOrder = async () => {
-    if (!billing.first_name || !billing.last_name || !billing.email || !billing.address_1 || !billing.city || !billing.postcode) {
-      Alert.alert('Dati mancanti', 'Compila tutti i campi obbligatori.');
-      return;
-    }
+    if (!validate()) return;
 
     setLoading(true);
     try {
-      const orderData = {
-        payment_method: 'cod',
-        payment_method_title: 'Pagamento alla consegna',
+      const selectedGateway = gateways.find((g: any) => g.id === selectedPayment);
+      const shippingAddress = sameAsShipping
+        ? { ...billing, email: undefined, phone: undefined }
+        : { ...shipping };
+
+      const orderData: any = {
+        payment_method: selectedPayment === 'local_pickup' ? 'cod' : selectedPayment,
+        payment_method_title: selectedGateway?.title || selectedPayment,
         set_paid: false,
-        customer_id: customer?.id || 0,
-        billing: { ...billing, state: '', country: 'IT' },
-        shipping: { ...billing, state: '', country: 'IT' },
+        customer_id: isGuest ? 0 : (customer?.id || 0),
+        billing: { ...billing, state: billing.state || '', country: billing.country || 'IT' },
+        shipping: isPickup
+          ? { ...billing, email: undefined, phone: undefined, state: billing.state || '', country: billing.country || 'IT' }
+          : { ...shippingAddress, state: (sameAsShipping ? billing.state : shipping.state) || '', country: (sameAsShipping ? billing.country : shipping.country) || 'IT' },
         line_items: items.map(item => ({
           product_id: item.id,
           quantity: item.quantity,
         })),
-        shipping_lines: shipping > 0 ? [{
-          method_id: 'flat_rate',
-          method_title: 'Spedizione standard',
-          total: shipping.toFixed(2),
-        }] : [{
-          method_id: 'free_shipping',
-          method_title: 'Spedizione gratuita',
-          total: '0.00',
-        }],
+        shipping_lines: isPickup
+          ? [{ method_id: 'local_pickup', method_title: 'Ritiro in sede', total: '0.00' }]
+          : finalShipping > 0
+            ? [{ method_id: 'flat_rate', method_title: 'Spedizione standard', total: finalShipping.toFixed(2) }]
+            : [{ method_id: 'free_shipping', method_title: 'Spedizione gratuita', total: '0.00' }],
       };
+
+      if (orderNotes.trim()) {
+        orderData.customer_note = orderNotes.trim();
+      }
 
       const res = await apiRequest('POST', '/api/orders', orderData);
       const order = await res.json();
+
+      if (order.error) {
+        Alert.alert('Errore', order.error);
+        return;
+      }
+
       setOrderId(order.id);
       setSuccess(true);
       clearCart();
@@ -75,6 +189,9 @@ export default function CheckoutScreen() {
   };
 
   if (success) {
+    const selectedGateway = gateways.find((g: any) => g.id === selectedPayment);
+    const needsOnlinePayment = ['revolut_cc', 'stripe', 'ppcp-gateway', 'paypal', 'scalapay', 'klarna_payments', 'apple_pay', 'google_pay'].includes(selectedPayment);
+
     return (
       <View style={[styles.container, styles.centered]}>
         <View style={styles.successIcon}>
@@ -84,12 +201,85 @@ export default function CheckoutScreen() {
         <Text style={styles.successSubtitle}>
           Ordine #{orderId} creato con successo
         </Text>
+        {needsOnlinePayment && (
+          <View style={styles.paymentNotice}>
+            <Ionicons name="information-circle-outline" size={20} color={Colors.dark.warning} />
+            <Text style={styles.paymentNoticeText}>
+              Completa il pagamento tramite {selectedGateway?.title || 'il metodo selezionato'} seguendo le istruzioni ricevute via email.
+            </Text>
+          </View>
+        )}
+        {selectedPayment === 'bacs' && (
+          <View style={styles.paymentNotice}>
+            <Ionicons name="business-outline" size={20} color={Colors.dark.warning} />
+            <Text style={styles.paymentNoticeText}>
+              Riceverai i dati per il bonifico bancario via email. L'ordine verrà elaborato dopo la ricezione del pagamento.
+            </Text>
+          </View>
+        )}
+        {isPickup && (
+          <View style={styles.paymentNotice}>
+            <Ionicons name="storefront-outline" size={20} color={Colors.dark.warning} />
+            <Text style={styles.paymentNoticeText}>
+              Ritira il tuo ordine presso la nostra sede. Ti contatteremo per concordare il ritiro.
+            </Text>
+          </View>
+        )}
         <Pressable style={styles.successBtn} onPress={() => router.dismissAll()}>
           <Text style={styles.successBtnText}>Torna alla Home</Text>
         </Pressable>
       </View>
     );
   }
+
+  const renderField = (
+    label: string,
+    value: string,
+    onChange: (v: string) => void,
+    options?: { keyboard?: any; capitalize?: any; required?: boolean; flex?: number }
+  ) => (
+    <View style={[styles.inputGroup, options?.flex ? { flex: options.flex } : {}]}>
+      <Text style={styles.inputLabel}>{label}{options?.required !== false ? ' *' : ''}</Text>
+      <TextInput
+        style={styles.input}
+        value={value}
+        onChangeText={onChange}
+        keyboardType={options?.keyboard || 'default'}
+        autoCapitalize={options?.capitalize || 'words'}
+        placeholderTextColor={Colors.dark.textTertiary}
+      />
+    </View>
+  );
+
+  const renderAddressForm = (
+    addr: typeof emptyAddress,
+    setAddr: (fn: (prev: typeof emptyAddress) => typeof emptyAddress) => void,
+    showContact: boolean
+  ) => (
+    <>
+      <View style={styles.row}>
+        {renderField('Nome', addr.first_name, v => setAddr(a => ({ ...a, first_name: v })), { flex: 1 })}
+        {renderField('Cognome', addr.last_name, v => setAddr(a => ({ ...a, last_name: v })), { flex: 1 })}
+      </View>
+      {showContact && (
+        <>
+          {renderField('Email', addr.email, v => setAddr(a => ({ ...a, email: v })), { keyboard: 'email-address', capitalize: 'none' })}
+          {renderField('Telefono', addr.phone, v => setAddr(a => ({ ...a, phone: v })), { keyboard: 'phone-pad' })}
+        </>
+      )}
+      {renderField('Azienda', addr.company, v => setAddr(a => ({ ...a, company: v })), { required: false })}
+      {renderField('Indirizzo', addr.address_1, v => setAddr(a => ({ ...a, address_1: v })))}
+      {renderField('Interno / Scala', addr.address_2, v => setAddr(a => ({ ...a, address_2: v })), { required: false })}
+      <View style={styles.row}>
+        {renderField('Città', addr.city, v => setAddr(a => ({ ...a, city: v })), { flex: 2 })}
+        {renderField('Prov.', addr.state, v => setAddr(a => ({ ...a, state: v })), { flex: 1 })}
+      </View>
+      <View style={styles.row}>
+        {renderField('CAP', addr.postcode, v => setAddr(a => ({ ...a, postcode: v })), { keyboard: 'numeric', flex: 1 })}
+        {renderField('Paese', addr.country, v => setAddr(a => ({ ...a, country: v })), { flex: 2 })}
+      </View>
+    </>
+  );
 
   return (
     <View style={styles.container}>
@@ -103,82 +293,106 @@ export default function CheckoutScreen() {
 
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={{ paddingBottom: 120 + bottomPadding }}
+        contentContainerStyle={{ paddingBottom: 140 + bottomPadding }}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
+        {isGuest && (
+          <View style={styles.guestBanner}>
+            <Ionicons name="person-outline" size={18} color={Colors.dark.textSecondary} />
+            <Text style={styles.guestBannerText}>Stai ordinando come ospite</Text>
+            <Pressable onPress={() => router.push('/(auth)/login')}>
+              <Text style={styles.guestLoginLink}>Accedi</Text>
+            </Pressable>
+          </View>
+        )}
+
+        {!isGuest && customer?.billing?.address_1 && (
+          <View style={styles.savedAddressBanner}>
+            <Ionicons name="location" size={18} color={Colors.dark.success} />
+            <Text style={styles.savedAddressText}>Indirizzo precompilato dal tuo profilo</Text>
+          </View>
+        )}
+
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Dati di fatturazione</Text>
-          <View style={styles.row}>
-            <View style={[styles.inputGroup, { flex: 1 }]}>
-              <Text style={styles.inputLabel}>Nome *</Text>
-              <TextInput
-                style={styles.input}
-                value={billing.first_name}
-                onChangeText={v => setBilling(b => ({ ...b, first_name: v }))}
-                placeholderTextColor={Colors.dark.textTertiary}
+          {renderAddressForm(billing, setBilling, true)}
+        </View>
+
+        {!isPickup && (
+          <View style={styles.section}>
+            <View style={styles.switchRow}>
+              <Text style={styles.switchLabel}>Spedisci allo stesso indirizzo</Text>
+              <Switch
+                value={sameAsShipping}
+                onValueChange={setSameAsShipping}
+                trackColor={{ false: Colors.dark.border, true: Colors.dark.accent }}
+                thumbColor="#fff"
               />
             </View>
-            <View style={[styles.inputGroup, { flex: 1 }]}>
-              <Text style={styles.inputLabel}>Cognome *</Text>
-              <TextInput
-                style={styles.input}
-                value={billing.last_name}
-                onChangeText={v => setBilling(b => ({ ...b, last_name: v }))}
-                placeholderTextColor={Colors.dark.textTertiary}
-              />
+            {!sameAsShipping && (
+              <>
+                <Text style={[styles.sectionTitle, { marginTop: 16 }]}>Indirizzo di spedizione</Text>
+                {renderAddressForm(shipping, setShipping, false)}
+              </>
+            )}
+          </View>
+        )}
+
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Metodo di pagamento</Text>
+          {gatewaysQuery.isLoading ? (
+            <ActivityIndicator color={Colors.dark.accent} style={{ paddingVertical: 20 }} />
+          ) : (
+            <View style={styles.paymentList}>
+              {gateways.map((gw: any) => {
+                const pi = getPaymentIcon(gw.id);
+                const isSelected = selectedPayment === gw.id;
+                return (
+                  <Pressable
+                    key={gw.id}
+                    style={[styles.paymentOption, isSelected && styles.paymentOptionSelected]}
+                    onPress={() => setSelectedPayment(gw.id)}
+                  >
+                    <View style={styles.paymentOptionLeft}>
+                      <View style={[styles.paymentIconWrap, isSelected && styles.paymentIconWrapSelected]}>
+                        <Ionicons
+                          name={pi.icon as any}
+                          size={20}
+                          color={isSelected ? '#fff' : (pi.color || Colors.dark.textSecondary)}
+                        />
+                      </View>
+                      <View style={styles.paymentTextWrap}>
+                        <Text style={[styles.paymentTitle, isSelected && styles.paymentTitleSelected]}>
+                          {gw.title}
+                        </Text>
+                        {gw.description ? (
+                          <Text style={styles.paymentDesc} numberOfLines={2}>{gw.description}</Text>
+                        ) : null}
+                      </View>
+                    </View>
+                    <View style={[styles.radioOuter, isSelected && styles.radioOuterSelected]}>
+                      {isSelected && <View style={styles.radioInner} />}
+                    </View>
+                  </Pressable>
+                );
+              })}
             </View>
-          </View>
-          <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>Email *</Text>
-            <TextInput
-              style={styles.input}
-              value={billing.email}
-              onChangeText={v => setBilling(b => ({ ...b, email: v }))}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              placeholderTextColor={Colors.dark.textTertiary}
-            />
-          </View>
-          <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>Telefono</Text>
-            <TextInput
-              style={styles.input}
-              value={billing.phone}
-              onChangeText={v => setBilling(b => ({ ...b, phone: v }))}
-              keyboardType="phone-pad"
-              placeholderTextColor={Colors.dark.textTertiary}
-            />
-          </View>
-          <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>Indirizzo *</Text>
-            <TextInput
-              style={styles.input}
-              value={billing.address_1}
-              onChangeText={v => setBilling(b => ({ ...b, address_1: v }))}
-              placeholderTextColor={Colors.dark.textTertiary}
-            />
-          </View>
-          <View style={styles.row}>
-            <View style={[styles.inputGroup, { flex: 2 }]}>
-              <Text style={styles.inputLabel}>Citt&agrave; *</Text>
-              <TextInput
-                style={styles.input}
-                value={billing.city}
-                onChangeText={v => setBilling(b => ({ ...b, city: v }))}
-                placeholderTextColor={Colors.dark.textTertiary}
-              />
-            </View>
-            <View style={[styles.inputGroup, { flex: 1 }]}>
-              <Text style={styles.inputLabel}>CAP *</Text>
-              <TextInput
-                style={styles.input}
-                value={billing.postcode}
-                onChangeText={v => setBilling(b => ({ ...b, postcode: v }))}
-                keyboardType="numeric"
-                placeholderTextColor={Colors.dark.textTertiary}
-              />
-            </View>
-          </View>
+          )}
+        </View>
+
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Note ordine</Text>
+          <TextInput
+            style={[styles.input, styles.notesInput]}
+            value={orderNotes}
+            onChangeText={setOrderNotes}
+            placeholder="Aggiungi note per il tuo ordine (opzionale)"
+            placeholderTextColor={Colors.dark.textTertiary}
+            multiline
+            numberOfLines={3}
+            textAlignVertical="top"
+          />
         </View>
 
         <View style={styles.section}>
@@ -189,30 +403,40 @@ export default function CheckoutScreen() {
                 {item.name} x{item.quantity}
               </Text>
               <Text style={styles.summaryItemPrice}>
-                {(parseFloat(item.price || '0') * item.quantity).toFixed(2)} &euro;
+                {(parseFloat(item.price || '0') * item.quantity).toFixed(2)} €
               </Text>
             </View>
           ))}
           <View style={styles.divider} />
           <View style={styles.summaryItem}>
-            <Text style={styles.summaryLabel}>Spedizione</Text>
-            <Text style={[styles.summaryItemPrice, shipping === 0 && { color: Colors.dark.success }]}>
-              {shipping === 0 ? 'Gratuita' : `${shipping.toFixed(2)} \u20AC`}
+            <Text style={styles.summaryLabel}>Subtotale</Text>
+            <Text style={styles.summaryItemPrice}>{total.toFixed(2)} €</Text>
+          </View>
+          <View style={styles.summaryItem}>
+            <Text style={styles.summaryLabel}>
+              {isPickup ? 'Ritiro in sede' : 'Spedizione'}
+            </Text>
+            <Text style={[styles.summaryItemPrice, finalShipping === 0 && { color: Colors.dark.success }]}>
+              {finalShipping === 0 ? 'Gratuita' : `${finalShipping.toFixed(2)} €`}
             </Text>
           </View>
           <View style={styles.divider} />
           <View style={styles.summaryItem}>
             <Text style={styles.totalLabel}>Totale</Text>
-            <Text style={styles.totalPrice}>{grandTotal.toFixed(2)} &euro;</Text>
+            <Text style={styles.totalPrice}>{grandTotal.toFixed(2)} €</Text>
           </View>
         </View>
       </ScrollView>
 
       <View style={[styles.bottomBar, { paddingBottom: bottomPadding + 12 }]}>
+        <View style={styles.bottomTotal}>
+          <Text style={styles.bottomTotalLabel}>Totale</Text>
+          <Text style={styles.bottomTotalValue}>{grandTotal.toFixed(2)} €</Text>
+        </View>
         <Pressable
-          style={[styles.orderBtn, loading && styles.orderBtnDisabled]}
+          style={[styles.orderBtn, (loading || !selectedPayment) && styles.orderBtnDisabled]}
           onPress={handleOrder}
-          disabled={loading}
+          disabled={loading || !selectedPayment}
         >
           {loading ? (
             <ActivityIndicator color="#fff" size="small" />
@@ -262,6 +486,46 @@ const styles = StyleSheet.create({
   scroll: {
     flex: 1,
   },
+  guestBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginHorizontal: 20,
+    marginBottom: 16,
+    backgroundColor: Colors.dark.card,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Colors.dark.border,
+  },
+  guestBannerText: {
+    flex: 1,
+    fontSize: 13,
+    fontFamily: 'Inter_400Regular',
+    color: Colors.dark.textSecondary,
+  },
+  guestLoginLink: {
+    fontSize: 13,
+    fontFamily: 'Inter_600SemiBold',
+    color: Colors.dark.accent,
+  },
+  savedAddressBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginHorizontal: 20,
+    marginBottom: 16,
+    backgroundColor: 'rgba(52, 199, 89, 0.08)',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 12,
+  },
+  savedAddressText: {
+    fontSize: 13,
+    fontFamily: 'Inter_400Regular',
+    color: Colors.dark.success,
+  },
   section: {
     paddingHorizontal: 20,
     paddingBottom: 24,
@@ -295,6 +559,91 @@ const styles = StyleSheet.create({
     color: Colors.dark.text,
     borderWidth: 1,
     borderColor: Colors.dark.border,
+  },
+  notesInput: {
+    minHeight: 80,
+    paddingTop: 12,
+  },
+  switchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  switchLabel: {
+    fontSize: 15,
+    fontFamily: 'Inter_500Medium',
+    color: Colors.dark.text,
+  },
+  paymentList: {
+    gap: 8,
+  },
+  paymentOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+    borderRadius: 12,
+    backgroundColor: Colors.dark.card,
+    borderWidth: 1,
+    borderColor: Colors.dark.border,
+  },
+  paymentOptionSelected: {
+    borderColor: Colors.dark.accent,
+    backgroundColor: 'rgba(238, 49, 36, 0.06)',
+  },
+  paymentOptionLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+    gap: 12,
+  },
+  paymentIconWrap: {
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    backgroundColor: Colors.dark.cardElevated,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  paymentIconWrapSelected: {
+    backgroundColor: Colors.dark.accent,
+  },
+  paymentTextWrap: {
+    flex: 1,
+    gap: 2,
+  },
+  paymentTitle: {
+    fontSize: 14,
+    fontFamily: 'Inter_600SemiBold',
+    color: Colors.dark.text,
+  },
+  paymentTitleSelected: {
+    color: '#fff',
+  },
+  paymentDesc: {
+    fontSize: 12,
+    fontFamily: 'Inter_400Regular',
+    color: Colors.dark.textTertiary,
+    lineHeight: 16,
+  },
+  radioOuter: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 2,
+    borderColor: Colors.dark.borderLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  radioOuterSelected: {
+    borderColor: Colors.dark.accent,
+  },
+  radioInner: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: Colors.dark.accent,
   },
   summaryItem: {
     flexDirection: 'row',
@@ -344,6 +693,22 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.dark.background,
     borderTopWidth: 1,
     borderTopColor: Colors.dark.border,
+    gap: 10,
+  },
+  bottomTotal: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  bottomTotalLabel: {
+    fontSize: 14,
+    fontFamily: 'Inter_500Medium',
+    color: Colors.dark.textSecondary,
+  },
+  bottomTotalValue: {
+    fontSize: 18,
+    fontFamily: 'Inter_700Bold',
+    color: Colors.dark.text,
   },
   orderBtn: {
     flexDirection: 'row',
@@ -355,7 +720,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
   },
   orderBtnDisabled: {
-    opacity: 0.6,
+    opacity: 0.5,
   },
   orderBtnText: {
     fontSize: 16,
@@ -379,6 +744,23 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontFamily: 'Inter_400Regular',
     color: Colors.dark.textSecondary,
+  },
+  paymentNotice: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    backgroundColor: Colors.dark.card,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderRadius: 12,
+    marginHorizontal: 4,
+  },
+  paymentNoticeText: {
+    flex: 1,
+    fontSize: 13,
+    fontFamily: 'Inter_400Regular',
+    color: Colors.dark.textSecondary,
+    lineHeight: 18,
   },
   successBtn: {
     backgroundColor: Colors.dark.accent,

@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import Colors from '@/constants/colors';
 import { useCart, CartItem } from '@/contexts/CartContext';
+import { useAuth } from '@/contexts/AuthContext';
 
 function decodeHtml(html: string): string {
   return html
@@ -59,6 +60,7 @@ function CartItemRow({ item }: { item: CartItem }) {
 export default function CartScreen() {
   const insets = useSafeAreaInsets();
   const { items, total, itemCount, clearCart } = useCart();
+  const { isLoggedIn } = useAuth();
   const topPadding = Platform.OS === 'web' ? 67 : insets.top;
   const bottomPadding = Platform.OS === 'web' ? 34 : 0;
   const shipping = total >= 39.99 ? 0 : 5.99;
@@ -116,10 +118,23 @@ export default function CartScreen() {
               <Text style={styles.totalLabel}>Totale</Text>
               <Text style={styles.totalValue}>{grandTotal.toFixed(2)} &euro;</Text>
             </View>
-            <Pressable style={styles.checkoutBtn} onPress={() => router.push('/checkout')}>
-              <Text style={styles.checkoutBtnText}>Procedi al checkout</Text>
-              <Ionicons name="arrow-forward" size={18} color="#fff" />
-            </Pressable>
+            {isLoggedIn ? (
+              <Pressable style={styles.checkoutBtn} onPress={() => router.push('/checkout')}>
+                <Text style={styles.checkoutBtnText}>Procedi al checkout</Text>
+                <Ionicons name="arrow-forward" size={18} color="#fff" />
+              </Pressable>
+            ) : (
+              <View style={styles.checkoutOptions}>
+                <Pressable style={styles.checkoutBtn} onPress={() => router.push({ pathname: '/checkout', params: { guest: 'true' } })}>
+                  <Ionicons name="person-outline" size={18} color="#fff" />
+                  <Text style={styles.checkoutBtnText}>Continua come ospite</Text>
+                </Pressable>
+                <Pressable style={styles.loginCheckoutBtn} onPress={() => router.push('/(auth)/login')}>
+                  <Ionicons name="log-in-outline" size={18} color={Colors.dark.accent} />
+                  <Text style={styles.loginCheckoutBtnText}>Accedi per il checkout</Text>
+                </Pressable>
+              </View>
+            )}
           </View>
         </>
       )}
@@ -308,5 +323,25 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontFamily: 'Inter_600SemiBold',
     color: '#fff',
+  },
+  checkoutOptions: {
+    gap: 8,
+    marginTop: 8,
+  },
+  loginCheckoutBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: 'transparent',
+    paddingVertical: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: Colors.dark.accent,
+  },
+  loginCheckoutBtnText: {
+    fontSize: 15,
+    fontFamily: 'Inter_600SemiBold',
+    color: Colors.dark.accent,
   },
 });
