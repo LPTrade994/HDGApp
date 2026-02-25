@@ -102,6 +102,15 @@ server/
 - GET /api/admin/stats - Dashboard stats (auth required)
 
 ## Recent Changes
+- 2026-02-25: Advanced filter system, ProductCard refinements, UI improvements
+  - Search screen: full filter modal with sort (date, price asc/desc, popularity), price range (min/max), availability (all/in-stock/on-sale), category selection
+  - Active filter count badge on filter icon
+  - ProductCard: shows green "Disponibile" for in-stock, red "Non disponibile" for out-of-stock
+  - Cards now have subtle border and darker background (#141414) for better separation from pure black
+  - Increased spacing between product cards (16px gaps)
+  - Notification bell icon added to homepage header
+  - Fixed Dynamic Island overlap on iPhone 15 Pro Max (increased top padding)
+  - Backend: added stock_status query param support for WooCommerce API
 - 2026-02-23: Secure password authentication and UI fixes
   - Login and register now require password (bcrypt hashed, stored in PostgreSQL)
   - Password field with show/hide toggle on login screen

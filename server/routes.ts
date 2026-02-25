@@ -77,6 +77,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (req.query.featured) params.featured = req.query.featured as string;
       if (req.query.min_price) params.min_price = req.query.min_price as string;
       if (req.query.max_price) params.max_price = req.query.max_price as string;
+      if (req.query.stock_status) params.stock_status = req.query.stock_status as string;
       const result = await wcFetch("/products", params);
       res.json({ products: result.data, totalPages: result.totalPages, total: result.total });
     } catch (error: any) {

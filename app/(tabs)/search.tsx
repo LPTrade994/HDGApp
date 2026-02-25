@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect } from 'react';
-import { StyleSheet, Text, View, TextInput, FlatList, Pressable, ActivityIndicator, Platform } from 'react-native';
+import { StyleSheet, Text, View, TextInput, FlatList, Pressable, ActivityIndicator, Platform, Modal, ScrollView, KeyboardAvoidingView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -18,6 +18,22 @@ function decodeHtml(html: string): string {
     .replace(/<[^>]*>/g, '');
 }
 
+type SortOption = 'date_desc' | 'price_asc' | 'price_desc' | 'popularity';
+type AvailabilityOption = 'all' | 'instock' | 'on_sale';
+
+const SORT_OPTIONS: { value: SortOption; label: string }[] = [
+  { value: 'date_desc', label: 'Novità' },
+  { value: 'price_asc', label: 'Prezzo crescente' },
+  { value: 'price_desc', label: 'Prezzo decrescente' },
+  { value: 'popularity', label: 'Popolarità' },
+];
+
+const AVAILABILITY_OPTIONS: { value: AvailabilityOption; label: string }[] = [
+  { value: 'all', label: 'Tutti' },
+  { value: 'instock', label: 'Solo disponibili' },
+  { value: 'on_sale', label: 'Solo in offerta' },
+];
+
 export default function SearchScreen() {
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ categoryId?: string; categoryName?: string; sort?: string; onSale?: string }>();
@@ -27,14 +43,41 @@ export default function SearchScreen() {
   const [page, setPage] = useState(1);
   const [allProducts, setAllProducts] = useState<any[]>([]);
 
+  const [showFilters, setShowFilters] = useState(false);
+  const [sortBy, setSortBy] = useState<SortOption>(
+    params.sort === 'popularity' ? 'popularity' : 'date_desc'
+  );
+  const [minPrice, setMinPrice] = useState('');
+  const [maxPrice, setMaxPrice] = useState('');
+  const [availability, setAvailability] = useState<AvailabilityOption>(
+    params.onSale === 'true' ? 'on_sale' : 'all'
+  );
+
+  const [tempSort, setTempSort] = useState<SortOption>(sortBy);
+  const [tempMinPrice, setTempMinPrice] = useState(minPrice);
+  const [tempMaxPrice, setTempMaxPrice] = useState(maxPrice);
+  const [tempAvailability, setTempAvailability] = useState<AvailabilityOption>(availability);
+  const [tempCategory, setTempCategory] = useState(selectedCategory);
+
+  const activeFilterCount = [
+    sortBy !== 'date_desc' ? 1 : 0,
+    minPrice ? 1 : 0,
+    maxPrice ? 1 : 0,
+    availability !== 'all' ? 1 : 0,
+  ].reduce((a, b) => a + b, 0);
+
   const buildQueryString = () => {
     const parts = [`/api/products?per_page=20&page=${page}`];
     if (searchText.trim()) parts.push(`search=${encodeURIComponent(searchText.trim())}`);
     if (selectedCategory) parts.push(`category=${selectedCategory}`);
-    if (params.onSale === 'true') parts.push('on_sale=true');
-    if (params.sort === 'date') parts.push('orderby=date&order=desc');
-    else if (params.sort === 'popularity') parts.push('orderby=popularity&order=desc');
-    else parts.push('orderby=date&order=desc');
+    if (availability === 'on_sale') parts.push('on_sale=true');
+    if (availability === 'instock') parts.push('stock_status=instock');
+    if (minPrice) parts.push(`min_price=${minPrice}`);
+    if (maxPrice) parts.push(`max_price=${maxPrice}`);
+    if (sortBy === 'date_desc') parts.push('orderby=date&order=desc');
+    else if (sortBy === 'price_asc') parts.push('orderby=price&order=asc');
+    else if (sortBy === 'price_desc') parts.push('orderby=price&order=desc');
+    else if (sortBy === 'popularity') parts.push('orderby=popularity&order=desc');
     return parts.join('&');
   };
 
@@ -61,7 +104,7 @@ export default function SearchScreen() {
   useEffect(() => {
     setPage(1);
     setAllProducts([]);
-  }, [searchText, selectedCategory]);
+  }, [searchText, selectedCategory, sortBy, minPrice, maxPrice, availability]);
 
   const categories = (categoriesQuery.data || []).filter((c: any) => c.parent === 0);
   const hasMore = productsQuery.data?.totalPages ? page < productsQuery.data.totalPages : false;
@@ -72,31 +115,67 @@ export default function SearchScreen() {
     }
   };
 
+  const openFilters = () => {
+    setTempSort(sortBy);
+    setTempMinPrice(minPrice);
+    setTempMaxPrice(maxPrice);
+    setTempAvailability(availability);
+    setTempCategory(selectedCategory);
+    setShowFilters(true);
+  };
+
+  const applyFilters = () => {
+    setSortBy(tempSort);
+    setMinPrice(tempMinPrice);
+    setMaxPrice(tempMaxPrice);
+    setAvailability(tempAvailability);
+    setSelectedCategory(tempCategory);
+    setShowFilters(false);
+  };
+
+  const resetFilters = () => {
+    setTempSort('date_desc');
+    setTempMinPrice('');
+    setTempMaxPrice('');
+    setTempAvailability('all');
+    setTempCategory('');
+  };
+
   const renderItem = useCallback(({ item, index }: { item: any; index: number }) => (
-    <View style={[styles.gridItem, index % 2 === 0 ? { paddingRight: 6 } : { paddingLeft: 6 }]}>
+    <View style={[styles.gridItem, index % 2 === 0 ? { paddingRight: 8 } : { paddingLeft: 8 }]}>
       <ProductCard product={item} size="large" />
     </View>
   ), []);
 
   return (
     <View style={styles.container}>
-      <View style={[styles.header, { paddingTop: topPadding + 8 }]}>
-        <View style={styles.searchBar}>
-          <Ionicons name="search" size={18} color={Colors.dark.textTertiary} />
-          <TextInput
-            style={styles.searchInput}
-            placeholder="Cerca prodotti..."
-            placeholderTextColor={Colors.dark.textTertiary}
-            value={searchText}
-            onChangeText={setSearchText}
-            returnKeyType="search"
-            autoCorrect={false}
-          />
-          {searchText.length > 0 && (
-            <Pressable onPress={() => setSearchText('')}>
-              <Ionicons name="close-circle" size={18} color={Colors.dark.textTertiary} />
-            </Pressable>
-          )}
+      <View style={[styles.header, { paddingTop: topPadding + 12 }]}>
+        <View style={styles.searchRow}>
+          <View style={styles.searchBar}>
+            <Ionicons name="search" size={18} color={Colors.dark.textTertiary} />
+            <TextInput
+              style={styles.searchInput}
+              placeholder="Cerca prodotti..."
+              placeholderTextColor={Colors.dark.textTertiary}
+              value={searchText}
+              onChangeText={setSearchText}
+              returnKeyType="search"
+              autoCorrect={false}
+            />
+            {searchText.length > 0 && (
+              <Pressable onPress={() => setSearchText('')}>
+                <Ionicons name="close-circle" size={18} color={Colors.dark.textTertiary} />
+              </Pressable>
+            )}
+          </View>
+          <Pressable onPress={openFilters} style={styles.filterBtn}>
+            <Ionicons name="options-outline" size={20} color={activeFilterCount > 0 ? Colors.dark.accent : Colors.dark.textSecondary} />
+            {activeFilterCount > 0 && (
+              <View style={styles.filterBadge}>
+                <Text style={styles.filterBadgeText}>{activeFilterCount}</Text>
+              </View>
+            )}
+          </Pressable>
         </View>
       </View>
 
@@ -142,7 +221,7 @@ export default function SearchScreen() {
           productsQuery.isLoading ? (
             <View style={styles.loadingGrid}>
               {Array.from({ length: 6 }).map((_, i) => (
-                <View key={i} style={[styles.gridItem, i % 2 === 0 ? { paddingRight: 6 } : { paddingLeft: 6 }]}>
+                <View key={i} style={[styles.gridItem, i % 2 === 0 ? { paddingRight: 8 } : { paddingLeft: 8 }]}>
                   <ProductCardSkeleton />
                 </View>
               ))}
@@ -160,6 +239,124 @@ export default function SearchScreen() {
           ) : null
         }
       />
+
+      <Modal
+        visible={showFilters}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => setShowFilters(false)}
+      >
+        <View style={styles.modalContainer}>
+          <View style={styles.modalHeader}>
+            <Text style={styles.modalTitle}>Filtri</Text>
+            <Pressable onPress={() => setShowFilters(false)} style={styles.modalCloseBtn}>
+              <Ionicons name="close" size={18} color={Colors.dark.text} />
+            </Pressable>
+          </View>
+          <ScrollView style={styles.modalScroll} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
+            <View style={styles.filterSection}>
+              <Text style={styles.filterSectionTitle}>Ordina per</Text>
+              <View style={styles.filterOptionsGrid}>
+                {SORT_OPTIONS.map((opt) => (
+                  <Pressable
+                    key={opt.value}
+                    style={[styles.filterOption, tempSort === opt.value && styles.filterOptionActive]}
+                    onPress={() => setTempSort(opt.value)}
+                  >
+                    <Text style={[styles.filterOptionText, tempSort === opt.value && styles.filterOptionTextActive]}>
+                      {opt.label}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+
+            <View style={styles.filterSection}>
+              <Text style={styles.filterSectionTitle}>Prezzo</Text>
+              <View style={styles.priceRow}>
+                <View style={styles.priceInputWrap}>
+                  <Text style={styles.priceLabel}>Min €</Text>
+                  <TextInput
+                    style={styles.priceInput}
+                    placeholder="0"
+                    placeholderTextColor={Colors.dark.textTertiary}
+                    value={tempMinPrice}
+                    onChangeText={setTempMinPrice}
+                    keyboardType="numeric"
+                  />
+                </View>
+                <View style={styles.priceDash}>
+                  <Text style={styles.priceDashText}>—</Text>
+                </View>
+                <View style={styles.priceInputWrap}>
+                  <Text style={styles.priceLabel}>Max €</Text>
+                  <TextInput
+                    style={styles.priceInput}
+                    placeholder="∞"
+                    placeholderTextColor={Colors.dark.textTertiary}
+                    value={tempMaxPrice}
+                    onChangeText={setTempMaxPrice}
+                    keyboardType="numeric"
+                  />
+                </View>
+              </View>
+            </View>
+
+            <View style={styles.filterSection}>
+              <Text style={styles.filterSectionTitle}>Disponibilità</Text>
+              <View style={styles.filterOptionsGrid}>
+                {AVAILABILITY_OPTIONS.map((opt) => (
+                  <Pressable
+                    key={opt.value}
+                    style={[styles.filterOption, tempAvailability === opt.value && styles.filterOptionActive]}
+                    onPress={() => setTempAvailability(opt.value)}
+                  >
+                    <Text style={[styles.filterOptionText, tempAvailability === opt.value && styles.filterOptionTextActive]}>
+                      {opt.label}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+
+            <View style={styles.filterSection}>
+              <Text style={styles.filterSectionTitle}>Categoria</Text>
+              <View style={styles.categoryList}>
+                <Pressable
+                  style={[styles.categoryOption, tempCategory === '' && styles.categoryOptionActive]}
+                  onPress={() => setTempCategory('')}
+                >
+                  <Text style={[styles.categoryOptionText, tempCategory === '' && styles.categoryOptionTextActive]}>
+                    Tutte le categorie
+                  </Text>
+                  {tempCategory === '' && <Ionicons name="checkmark" size={18} color={Colors.dark.accent} />}
+                </Pressable>
+                {categories.map((cat: any) => (
+                  <Pressable
+                    key={cat.id}
+                    style={[styles.categoryOption, tempCategory === String(cat.id) && styles.categoryOptionActive]}
+                    onPress={() => setTempCategory(String(cat.id))}
+                  >
+                    <Text style={[styles.categoryOptionText, tempCategory === String(cat.id) && styles.categoryOptionTextActive]}>
+                      {decodeHtml(cat.name)}
+                    </Text>
+                    {tempCategory === String(cat.id) && <Ionicons name="checkmark" size={18} color={Colors.dark.accent} />}
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+          </ScrollView>
+
+          <View style={styles.modalFooter}>
+            <Pressable style={styles.resetBtn} onPress={resetFilters}>
+              <Text style={styles.resetBtnText}>Reset</Text>
+            </Pressable>
+            <Pressable style={styles.applyBtn} onPress={applyFilters}>
+              <Text style={styles.applyBtnText}>Applica filtri</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -173,10 +370,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingBottom: 12,
   },
-  searchBar: {
+  searchRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.dark.card,
+    gap: 10,
+  },
+  searchBar: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#141414',
     borderRadius: 12,
     paddingHorizontal: 14,
     height: 44,
@@ -187,6 +390,30 @@ const styles = StyleSheet.create({
     color: Colors.dark.text,
     fontSize: 15,
     fontFamily: 'Inter_400Regular',
+  },
+  filterBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: '#141414',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  filterBadge: {
+    position: 'absolute',
+    top: 4,
+    right: 4,
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: Colors.dark.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  filterBadgeText: {
+    color: '#fff',
+    fontSize: 9,
+    fontFamily: 'Inter_700Bold',
   },
   filtersContainer: {
     maxHeight: 48,
@@ -201,7 +428,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     paddingVertical: 10,
     borderRadius: 20,
-    backgroundColor: Colors.dark.card,
+    backgroundColor: '#141414',
     borderWidth: 1,
     borderColor: Colors.dark.border,
   },
@@ -224,7 +451,7 @@ const styles = StyleSheet.create({
   },
   gridItem: {
     flex: 1,
-    marginBottom: 12,
+    marginBottom: 16,
   },
   loadingGrid: {
     flexDirection: 'row',
@@ -240,5 +467,162 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontFamily: 'Inter_500Medium',
     color: Colors.dark.textTertiary,
+  },
+  modalContainer: {
+    flex: 1,
+    backgroundColor: Colors.dark.background,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    paddingBottom: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.dark.border,
+  },
+  modalTitle: {
+    fontSize: 22,
+    fontFamily: 'Inter_700Bold',
+    color: Colors.dark.text,
+  },
+  modalCloseBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255,255,255,0.1)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalScroll: {
+    flex: 1,
+  },
+  filterSection: {
+    paddingHorizontal: 20,
+    paddingTop: 24,
+  },
+  filterSectionTitle: {
+    fontSize: 16,
+    fontFamily: 'Inter_600SemiBold',
+    color: Colors.dark.text,
+    marginBottom: 14,
+  },
+  filterOptionsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  filterOption: {
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: 20,
+    backgroundColor: '#141414',
+    borderWidth: 1,
+    borderColor: Colors.dark.border,
+  },
+  filterOptionActive: {
+    backgroundColor: Colors.dark.accentLight,
+    borderColor: Colors.dark.accent,
+  },
+  filterOptionText: {
+    fontSize: 14,
+    fontFamily: 'Inter_500Medium',
+    color: Colors.dark.textSecondary,
+  },
+  filterOptionTextActive: {
+    color: Colors.dark.accent,
+  },
+  priceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  priceInputWrap: {
+    flex: 1,
+  },
+  priceLabel: {
+    fontSize: 12,
+    fontFamily: 'Inter_500Medium',
+    color: Colors.dark.textTertiary,
+    marginBottom: 6,
+  },
+  priceInput: {
+    backgroundColor: '#141414',
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    height: 44,
+    color: Colors.dark.text,
+    fontSize: 15,
+    fontFamily: 'Inter_500Medium',
+    borderWidth: 1,
+    borderColor: Colors.dark.border,
+  },
+  priceDash: {
+    paddingTop: 18,
+  },
+  priceDashText: {
+    color: Colors.dark.textTertiary,
+    fontSize: 16,
+  },
+  categoryList: {
+    gap: 2,
+  },
+  categoryOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 13,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+  },
+  categoryOptionActive: {
+    backgroundColor: 'rgba(238, 49, 36, 0.08)',
+  },
+  categoryOptionText: {
+    fontSize: 15,
+    fontFamily: 'Inter_500Medium',
+    color: Colors.dark.textSecondary,
+  },
+  categoryOptionTextActive: {
+    color: Colors.dark.accent,
+    fontFamily: 'Inter_600SemiBold',
+  },
+  modalFooter: {
+    flexDirection: 'row',
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    paddingBottom: 34,
+    gap: 12,
+    borderTopWidth: 1,
+    borderTopColor: Colors.dark.border,
+  },
+  resetBtn: {
+    flex: 1,
+    height: 50,
+    borderRadius: 14,
+    backgroundColor: '#141414',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: Colors.dark.border,
+  },
+  resetBtnText: {
+    fontSize: 15,
+    fontFamily: 'Inter_600SemiBold',
+    color: Colors.dark.text,
+  },
+  applyBtn: {
+    flex: 2,
+    height: 50,
+    borderRadius: 14,
+    backgroundColor: Colors.dark.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  applyBtnText: {
+    fontSize: 15,
+    fontFamily: 'Inter_600SemiBold',
+    color: '#fff',
   },
 });

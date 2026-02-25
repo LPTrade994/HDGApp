@@ -136,7 +136,7 @@ export default function HomeScreen() {
           />
         }
       >
-        <View style={[styles.header, { paddingTop: topPadding + 16 }]}>
+        <View style={[styles.header, { paddingTop: topPadding + 20 }]}>
           <View style={styles.headerLogoWrap}>
             <Image
               source={require('@/assets/images/logo.png')}
@@ -144,12 +144,20 @@ export default function HomeScreen() {
               contentFit="contain"
             />
           </View>
-          <Pressable
-            onPress={() => router.push('/(tabs)/search')}
-            style={styles.searchBtn}
-          >
-            <Ionicons name="search" size={20} color={Colors.dark.textSecondary} />
-          </Pressable>
+          <View style={styles.headerActions}>
+            <Pressable
+              onPress={() => router.push('/notifications')}
+              style={styles.headerIconBtn}
+            >
+              <Ionicons name="notifications-outline" size={20} color={Colors.dark.textSecondary} />
+            </Pressable>
+            <Pressable
+              onPress={() => router.push('/(tabs)/search')}
+              style={styles.headerIconBtn}
+            >
+              <Ionicons name="search" size={20} color={Colors.dark.textSecondary} />
+            </Pressable>
+          </View>
         </View>
 
         <View style={styles.heroBanner}>
@@ -260,7 +268,7 @@ export default function HomeScreen() {
             renderItem={({ item }) => <ProductCard product={item} />}
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.productScroll}
-            ItemSeparatorComponent={() => <View style={{ width: 12 }} />}
+            ItemSeparatorComponent={() => <View style={{ width: 16 }} />}
             ListEmptyComponent={
               newProductsQuery.isLoading ? (
                 <View style={styles.skeletonRow}>
@@ -290,7 +298,7 @@ export default function HomeScreen() {
               renderItem={({ item }) => <ProductCard product={item} />}
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.productScroll}
-              ItemSeparatorComponent={() => <View style={{ width: 12 }} />}
+              ItemSeparatorComponent={() => <View style={{ width: 16 }} />}
               scrollEnabled={!!saleProducts.length}
             />
           </View>
@@ -311,7 +319,7 @@ export default function HomeScreen() {
               renderItem={({ item }) => <ProductCard product={item} />}
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.productScroll}
-              ItemSeparatorComponent={() => <View style={{ width: 12 }} />}
+              ItemSeparatorComponent={() => <View style={{ width: 16 }} />}
               scrollEnabled={!!popularProducts.length}
             />
           </View>
@@ -420,11 +428,16 @@ const styles = StyleSheet.create({
     height: 44,
     width: 220,
   },
-  searchBtn: {
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  headerIconBtn: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: Colors.dark.card,
+    backgroundColor: '#141414',
     alignItems: 'center',
     justifyContent: 'center',
   },

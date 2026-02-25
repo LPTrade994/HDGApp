@@ -35,6 +35,7 @@ export default function ProductCard({ product, size = 'medium' }: ProductCardPro
   const discount = regularPrice > 0 ? Math.round((1 - salePrice / regularPrice) * 100) : 0;
 
   const stockStatus = product.stock_status;
+  const isInStock = stockStatus === 'instock';
   const isAvailable = stockStatus === 'instock' || stockStatus === 'onbackorder';
   const releaseDateIso = (product.meta_data || []).find((m: any) => m.key === 'data_di_rilascio_iso8601')?.value || '';
   const isPreorder = stockStatus === 'onbackorder' && !!releaseDateIso && new Date(releaseDateIso).getTime() > Date.now();
@@ -116,8 +117,17 @@ export default function ProductCard({ product, size = 'medium' }: ProductCardPro
             <Ionicons name="cart-outline" size={15} color="#fff" />
           </Pressable>
         </View>
+        {isInStock && (
+          <View style={styles.stockRow}>
+            <View style={styles.stockDot} />
+            <Text style={styles.inStockLabel}>Disponibile</Text>
+          </View>
+        )}
         {!isAvailable && (
-          <Text style={styles.outOfStockLabel}>Non disponibile</Text>
+          <View style={styles.stockRow}>
+            <View style={[styles.stockDot, styles.stockDotRed]} />
+            <Text style={styles.outOfStockLabel}>Non disponibile</Text>
+          </View>
         )}
       </View>
     </Pressable>
@@ -126,13 +136,15 @@ export default function ProductCard({ product, size = 'medium' }: ProductCardPro
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: Colors.dark.card,
+    backgroundColor: '#141414',
     borderRadius: 18,
     overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.06)',
   },
   imageContainer: {
     width: '100%',
-    backgroundColor: '#080808',
+    backgroundColor: '#0C0C0C',
     position: 'relative',
     padding: 12,
     borderTopLeftRadius: 18,
@@ -147,7 +159,7 @@ const styles = StyleSheet.create({
     height: '100%',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: Colors.dark.card,
+    backgroundColor: '#141414',
   },
   saleBadge: {
     position: 'absolute',
@@ -211,6 +223,25 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontFamily: 'Inter_400Regular',
     textDecorationLine: 'line-through',
+  },
+  stockRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  stockDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#34C759',
+  },
+  stockDotRed: {
+    backgroundColor: Colors.dark.error,
+  },
+  inStockLabel: {
+    color: '#34C759',
+    fontSize: 11,
+    fontFamily: 'Inter_500Medium',
   },
   outOfStockLabel: {
     color: Colors.dark.error,
