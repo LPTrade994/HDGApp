@@ -1,5 +1,6 @@
 import type { Express, Request, Response } from "express";
 import { createServer, type Server } from "node:http";
+import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 import { pool } from "./db";
 
@@ -157,16 +158,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.json(data[0]);
       }
 
+      const username = email.split("@")[0].replace(/[^a-zA-Z0-9._-]/g, "") + "_" + crypto.randomBytes(3).toString("hex");
+      const wcPassword = crypto.randomBytes(16).toString("hex");
+
       let customer;
       try {
         customer = await wcPost("/customers", {
           email,
           first_name: first_name || "",
           last_name: last_name || "",
+          username,
+          password: wcPassword,
         });
       } catch (wcError: any) {
         const msg = wcError.message || "";
-        if (msg.includes("registration-error-email-exists") || msg.includes("400")) {
+        if (msg.includes("registration-error-email-exists") || msg.includes("account is already registered")) {
           const retry = await wcFetch("/customers", { email, per_page: "1" });
           if (Array.isArray(retry.data) && retry.data.length > 0) {
             return res.json(retry.data[0]);
@@ -190,16 +196,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "La password deve essere di almeno 6 caratteri" });
       }
 
+      const username = email.split("@")[0].replace(/[^a-zA-Z0-9._-]/g, "") + "_" + crypto.randomBytes(3).toString("hex");
+      const wcPassword = crypto.randomBytes(16).toString("hex");
+
       let customer;
       try {
         customer = await wcPost("/customers", {
           email,
           first_name: first_name || "",
           last_name: last_name || "",
+          username,
+          password: wcPassword,
         });
       } catch (wcError: any) {
         const msg = wcError.message || "";
-        if (msg.includes("registration-error-email-exists")) {
+        if (msg.includes("registration-error-email-exists") || msg.includes("account is already registered")) {
           const existing = await wcFetch("/customers", { email, per_page: "1" });
           if (Array.isArray(existing.data) && existing.data.length > 0) {
             customer = existing.data[0];
