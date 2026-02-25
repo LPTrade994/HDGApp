@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
+import * as Haptics from 'expo-haptics';
 import Colors from '@/constants/colors';
 import { useCart } from '@/contexts/CartContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -57,12 +58,15 @@ export default function CheckoutScreen() {
   const [selectedPayment, setSelectedPayment] = useState<string>('');
   const [sameAsShipping, setSameAsShipping] = useState(true);
   const [orderNotes, setOrderNotes] = useState('');
+  const [editingBilling, setEditingBilling] = useState(isGuest);
+  const [editingShipping, setEditingShipping] = useState(true);
 
   const [billing, setBilling] = useState({ ...emptyAddress });
   const [shipping, setShipping] = useState({ ...emptyAddress });
 
   useEffect(() => {
     if (customer && !isGuest) {
+      const hasBillingAddress = !!customer.billing?.address_1;
       setBilling({
         first_name: customer.billing?.first_name || customer.first_name || '',
         last_name: customer.billing?.last_name || customer.last_name || '',
@@ -76,6 +80,7 @@ export default function CheckoutScreen() {
         postcode: customer.billing?.postcode || '',
         country: customer.billing?.country || 'IT',
       });
+      setEditingBilling(!hasBillingAddress);
       if (customer.shipping?.address_1) {
         setShipping({
           first_name: customer.shipping?.first_name || '',
@@ -90,6 +95,7 @@ export default function CheckoutScreen() {
           postcode: customer.shipping?.postcode || '',
           country: customer.shipping?.country || 'IT',
         });
+        setEditingShipping(false);
       }
     }
   }, []);
@@ -181,6 +187,9 @@ export default function CheckoutScreen() {
       setOrderId(order.id);
       setSuccess(true);
       clearCart();
+      if (Platform.OS !== 'web') {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      }
     } catch (e: any) {
       Alert.alert('Errore', 'Impossibile completare l\'ordine. Riprova.');
     } finally {
@@ -281,6 +290,38 @@ export default function CheckoutScreen() {
     </>
   );
 
+  const renderSavedAddressCard = (
+    addr: typeof emptyAddress,
+    onEdit: () => void,
+    showContact: boolean
+  ) => (
+    <View style={styles.addressCard}>
+      <View style={styles.addressCardContent}>
+        <View style={styles.addressCardIcon}>
+          <Ionicons name="location" size={20} color={Colors.dark.accent} />
+        </View>
+        <View style={styles.addressCardInfo}>
+          <Text style={styles.addressCardName}>
+            {addr.first_name} {addr.last_name}
+          </Text>
+          <Text style={styles.addressCardLine}>
+            {addr.address_1}{addr.address_2 ? `, ${addr.address_2}` : ''}
+          </Text>
+          <Text style={styles.addressCardLine}>
+            {addr.postcode} {addr.city} {addr.state ? `(${addr.state})` : ''} — {addr.country}
+          </Text>
+          {showContact && addr.phone ? (
+            <Text style={styles.addressCardContact}>{addr.phone} · {addr.email}</Text>
+          ) : null}
+        </View>
+      </View>
+      <Pressable style={styles.addressCardEditBtn} onPress={onEdit}>
+        <Ionicons name="create-outline" size={16} color={Colors.dark.accent} />
+        <Text style={styles.addressCardEditText}>Modifica</Text>
+      </Pressable>
+    </View>
+  );
+
   return (
     <View style={styles.container}>
       <View style={[styles.header, { paddingTop: topPadding + 4 }]}>
@@ -307,16 +348,13 @@ export default function CheckoutScreen() {
           </View>
         )}
 
-        {!isGuest && customer?.billing?.address_1 && (
-          <View style={styles.savedAddressBanner}>
-            <Ionicons name="location" size={18} color={Colors.dark.success} />
-            <Text style={styles.savedAddressText}>Indirizzo precompilato dal tuo profilo</Text>
-          </View>
-        )}
-
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Dati di fatturazione</Text>
-          {renderAddressForm(billing, setBilling, true)}
+          {!editingBilling && billing.address_1 ? (
+            renderSavedAddressCard(billing, () => setEditingBilling(true), true)
+          ) : (
+            renderAddressForm(billing, setBilling, true)
+          )}
         </View>
 
         {!isPickup && (
@@ -325,7 +363,12 @@ export default function CheckoutScreen() {
               <Text style={styles.switchLabel}>Spedisci allo stesso indirizzo</Text>
               <Switch
                 value={sameAsShipping}
-                onValueChange={setSameAsShipping}
+                onValueChange={(val) => {
+                  setSameAsShipping(val);
+                  if (!val && shipping.address_1) {
+                    setEditingShipping(false);
+                  }
+                }}
                 trackColor={{ false: Colors.dark.border, true: Colors.dark.accent }}
                 thumbColor="#fff"
               />
@@ -333,7 +376,11 @@ export default function CheckoutScreen() {
             {!sameAsShipping && (
               <>
                 <Text style={[styles.sectionTitle, { marginTop: 16 }]}>Indirizzo di spedizione</Text>
-                {renderAddressForm(shipping, setShipping, false)}
+                {!editingShipping && shipping.address_1 ? (
+                  renderSavedAddressCard(shipping, () => setEditingShipping(true), false)
+                ) : (
+                  renderAddressForm(shipping, setShipping, false)
+                )}
               </>
             )}
           </View>
@@ -510,21 +557,61 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter_600SemiBold',
     color: Colors.dark.accent,
   },
-  savedAddressBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginHorizontal: 20,
-    marginBottom: 16,
-    backgroundColor: 'rgba(52, 199, 89, 0.08)',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 12,
+  addressCard: {
+    backgroundColor: Colors.dark.card,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: Colors.dark.border,
+    padding: 16,
+    gap: 12,
   },
-  savedAddressText: {
+  addressCardContent: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  addressCardIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    backgroundColor: 'rgba(238, 49, 36, 0.1)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  addressCardInfo: {
+    flex: 1,
+    gap: 2,
+  },
+  addressCardName: {
+    fontSize: 15,
+    fontFamily: 'Inter_600SemiBold',
+    color: Colors.dark.text,
+  },
+  addressCardLine: {
     fontSize: 13,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.success,
+    color: Colors.dark.textSecondary,
+    lineHeight: 18,
+  },
+  addressCardContact: {
+    fontSize: 12,
+    fontFamily: 'Inter_400Regular',
+    color: Colors.dark.textTertiary,
+    marginTop: 2,
+  },
+  addressCardEditBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+    backgroundColor: 'rgba(238, 49, 36, 0.1)',
+  },
+  addressCardEditText: {
+    fontSize: 13,
+    fontFamily: 'Inter_500Medium',
+    color: Colors.dark.accent,
   },
   section: {
     paddingHorizontal: 20,

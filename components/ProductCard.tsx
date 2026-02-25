@@ -1,4 +1,5 @@
-import { StyleSheet, Text, View, Pressable, Platform } from 'react-native';
+import { useRef } from 'react';
+import { StyleSheet, Text, View, Pressable, Platform, Animated } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
@@ -45,6 +46,20 @@ export default function ProductCard({ product, size = 'medium' }: ProductCardPro
   const cardWidth = isSmall ? 155 : size === 'large' ? '100%' as any : 175;
   const imageHeight = isSmall ? 140 : 170;
 
+  const cartBtnScale = useRef(new Animated.Value(1)).current;
+  const wishlistScale = useRef(new Animated.Value(1)).current;
+
+  const animatePress = (scaleRef: Animated.Value, callback: () => void) => {
+    if (Platform.OS !== 'web') {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    }
+    Animated.sequence([
+      Animated.timing(scaleRef, { toValue: 0.8, duration: 80, useNativeDriver: true }),
+      Animated.timing(scaleRef, { toValue: 1, duration: 120, useNativeDriver: true }),
+    ]).start();
+    callback();
+  };
+
   return (
     <Pressable
       style={[styles.card, { width: cardWidth }]}
@@ -82,15 +97,17 @@ export default function ProductCard({ product, size = 'medium' }: ProductCardPro
           style={styles.wishlistBtn}
           onPress={(e) => {
             e.stopPropagation?.();
-            toggleItem(product);
+            animatePress(wishlistScale, () => toggleItem(product));
           }}
           hitSlop={8}
         >
-          <Ionicons
-            name={wishlisted ? 'heart' : 'heart-outline'}
-            size={18}
-            color={wishlisted ? Colors.dark.accent : 'rgba(255,255,255,0.8)'}
-          />
+          <Animated.View style={{ transform: [{ scale: wishlistScale }] }}>
+            <Ionicons
+              name={wishlisted ? 'heart' : 'heart-outline'}
+              size={18}
+              color={wishlisted ? Colors.dark.accent : 'rgba(255,255,255,0.8)'}
+            />
+          </Animated.View>
         </Pressable>
       </View>
       <View style={styles.info}>
@@ -110,11 +127,13 @@ export default function ProductCard({ product, size = 'medium' }: ProductCardPro
             style={[styles.addBtn, !isAvailable && styles.addBtnDisabled]}
             onPress={(e) => {
               e.stopPropagation?.();
-              if (isAvailable) addItem(product);
+              if (isAvailable) animatePress(cartBtnScale, () => addItem(product));
             }}
             disabled={!isAvailable}
           >
-            <Ionicons name="cart-outline" size={15} color="#fff" />
+            <Animated.View style={{ transform: [{ scale: cartBtnScale }] }}>
+              <Ionicons name="cart-outline" size={15} color="#fff" />
+            </Animated.View>
           </Pressable>
         </View>
         {isInStock && (

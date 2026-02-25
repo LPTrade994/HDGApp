@@ -1,4 +1,5 @@
-import { StyleSheet, Text, View, ScrollView, Pressable, ActivityIndicator, Platform } from 'react-native';
+import { StyleSheet, Text, View, ScrollView, Pressable, ActivityIndicator, Platform, RefreshControl } from 'react-native';
+import { useState, useCallback } from 'react';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
@@ -34,6 +35,13 @@ export default function OrderDetailScreen() {
 
   const order = orderQuery.data;
 
+  const [refreshing, setRefreshing] = useState(false);
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await orderQuery.refetch();
+    setRefreshing(false);
+  }, [orderQuery]);
+
   if (orderQuery.isLoading) {
     return (
       <View style={[styles.container, styles.centered]}>
@@ -65,7 +73,19 @@ export default function OrderDetailScreen() {
         <View style={{ width: 40 }} />
       </View>
 
-      <ScrollView style={styles.scroll} contentContainerStyle={{ paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={{ paddingBottom: 40 }}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={Colors.dark.accent}
+            colors={[Colors.dark.accent]}
+          />
+        }
+      >
         <View style={styles.statusCard}>
           <View style={[styles.statusIconWrap, { backgroundColor: `${status.color}20` }]}>
             <Ionicons name={status.icon as any} size={28} color={status.color} />

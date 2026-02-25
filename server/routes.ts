@@ -107,7 +107,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
       };
       if (req.query.parent) params.parent = req.query.parent as string;
       const { data } = await wcFetch("/products/categories", params);
-      res.json(data);
+
+      if (req.query.include_hidden === '1') {
+        res.json(data);
+        return;
+      }
+
+      let hiddenIds: number[] = [];
+      try {
+        const hiddenResult = await pool.query("SELECT value FROM app_settings WHERE key = 'hidden_categories'");
+        if (hiddenResult.rows.length > 0) {
+          const val = hiddenResult.rows[0].value;
+          const parsed = Array.isArray(val) ? val : (typeof val === 'string' ? JSON.parse(val) : []);
+          hiddenIds = Array.isArray(parsed) ? parsed.map(Number) : [];
+        }
+      } catch {}
+
+      const filtered = hiddenIds.length > 0
+        ? data.filter((c: any) => !hiddenIds.includes(c.id))
+        : data;
+
+      res.json(filtered);
     } catch (error: any) {
       console.error("Categories error:", error.message);
       res.status(500).json({ error: error.message });

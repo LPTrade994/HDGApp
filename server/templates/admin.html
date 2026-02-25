@@ -91,9 +91,15 @@ tr:last-child td{border-bottom:none}
 .notif-card .notif-meta{color:var(--text3);font-size:11px;margin-top:6px;display:flex;gap:12px}
 
 /* Icon select grid */
-.icon-grid{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
-.icon-opt{width:36px;height:36px;border-radius:8px;background:var(--card2);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:16px;border:2px solid transparent}
+.icon-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:8px;margin-top:8px;max-height:320px;overflow-y:auto;padding:4px}
+.icon-opt{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:10px 4px;border-radius:10px;background:var(--card2);cursor:pointer;border:2px solid transparent;transition:all .15s}
+.icon-opt:hover{background:var(--border)}
 .icon-opt.selected{border-color:var(--accent);background:var(--accent-light)}
+.icon-opt ion-icon{font-size:22px;color:var(--text)}
+.icon-opt .icon-label{font-size:9px;color:var(--text3);text-align:center;line-height:1.1;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.icon-preview{display:flex;align-items:center;gap:12px;margin-top:8px;padding:12px;background:var(--card2);border-radius:10px}
+.icon-preview ion-icon{font-size:40px;color:var(--accent)}
+.icon-preview .icon-preview-name{font-size:14px;color:var(--text);font-weight:500}
 
 /* Toggle */
 .toggle{position:relative;width:44px;height:24px;cursor:pointer}
@@ -112,6 +118,8 @@ tr:last-child td{border-bottom:none}
   .modal .field-row{grid-template-columns:1fr}
 }
 </style>
+<script type="module" src="https://unpkg.com/ionicons@7.1.0/dist/ionicons/ionicons.esm.js"></script>
+<script nomodule src="https://unpkg.com/ionicons@7.1.0/dist/ionicons/ionicons.js"></script>
 </head>
 <body>
 
@@ -147,6 +155,10 @@ tr:last-child td{border-bottom:none}
     <div class="nav-item" onclick="showPage('categories')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M8 12h8M12 8v8"/></svg>
       Categorie in evidenza
+    </div>
+    <div class="nav-item" onclick="showPage('hidden-categories')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19m-6.72-1.07a3 3 0 11-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+      Nascondi categorie
     </div>
     <div class="nav-item" onclick="showPage('faq')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 015.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
@@ -212,6 +224,19 @@ tr:last-child td{border-bottom:none}
       <div class="card">
         <div class="card-header"><h3>Categorie disponibili su WooCommerce</h3></div>
         <div id="wc-categories-list"><p style="color:var(--text3)">Caricamento...</p></div>
+      </div>
+    </div>
+
+    <!-- HIDDEN CATEGORIES -->
+    <div class="page" id="page-hidden-categories">
+      <h1 class="page-title">Nascondi Categorie</h1>
+      <p class="page-subtitle">Seleziona le categorie WooCommerce da nascondere nell'app</p>
+      <div class="card">
+        <div class="card-header">
+          <h3>Categorie WooCommerce</h3>
+          <button class="btn-primary btn-sm" onclick="saveHiddenCategories()">Salva modifiche</button>
+        </div>
+        <div id="hidden-cats-list"><p style="color:var(--text3)">Caricamento...</p></div>
       </div>
     </div>
 
@@ -370,6 +395,7 @@ function showPage(page) {
   if (page === 'dashboard') loadDashboard();
   if (page === 'banners') loadBanners();
   if (page === 'categories') loadCategories();
+  if (page === 'hidden-categories') loadHiddenCategories();
   if (page === 'faq') loadFaq();
   if (page === 'notifications') loadNotifications();
   if (page === 'settings') loadSettings();
@@ -511,7 +537,7 @@ function renderCategories() {
     ? '<tr><td colspan="6" style="color:var(--text3);text-align:center">Nessuna categoria selezionata</td></tr>'
     : categoriesData.map(c => `<tr>
         <td>${c.sort_order}</td>
-        <td>${c.icon}</td>
+        <td><ion-icon name="${esc(c.icon)}" style="font-size:20px;vertical-align:middle"></ion-icon></td>
         <td><strong>${esc(c.category_name)}</strong></td>
         <td>${c.wc_category_id}</td>
         <td>${c.active ? '<span class="badge badge-green">Attiva</span>' : '<span class="badge badge-red">Disattivata</span>'}</td>
@@ -522,21 +548,49 @@ function renderCategories() {
       </tr>`).join('');
 }
 
-const ICON_OPTIONS = ['game-controller','game-controller-outline','logo-xbox','desktop','laptop','flash','headset','grid-outline','cube-outline','card-outline','gift-outline','musical-notes-outline','film-outline','tv-outline','phone-portrait-outline','watch-outline'];
+const ICON_OPTIONS = [
+  { section: 'Gaming', icons: ['game-controller','game-controller-outline','logo-xbox','logo-playstation','logo-steam','logo-twitch','trophy','trophy-outline','ribbon','ribbon-outline','medal','medal-outline'] },
+  { section: 'Computer & Tech', icons: ['laptop','laptop-outline','desktop','desktop-outline','phone-portrait','phone-portrait-outline','tablet-portrait','tablet-portrait-outline','tv','tv-outline','wifi','wifi-outline','bluetooth','bluetooth-outline','hardware-chip','hardware-chip-outline','server','server-outline'] },
+  { section: 'Accessori', icons: ['headset','headset-outline','watch','watch-outline','glasses','glasses-outline','battery-charging','battery-charging-outline','print','print-outline','mic','mic-outline'] },
+  { section: 'Media', icons: ['film','film-outline','videocam','videocam-outline','musical-note','musical-note-outline','musical-notes','musical-notes-outline','image','image-outline','camera','camera-outline'] },
+  { section: 'Shopping', icons: ['cart','cart-outline','bag','bag-outline','pricetag','pricetag-outline','gift','gift-outline','card','card-outline','cash','cash-outline','storefront','storefront-outline'] },
+  { section: 'Generale', icons: ['grid','grid-outline','apps','apps-outline','layers','layers-outline','cube','cube-outline','flash','flash-outline','rocket','rocket-outline','bulb','bulb-outline','shield-checkmark','shield-checkmark-outline','star','star-outline','heart','heart-outline','home','home-outline','settings','settings-outline'] }
+];
+const ALL_ICONS = ICON_OPTIONS.flatMap(s => s.icons);
 
 function openCategoryModal(id) {
   const c = id ? categoriesData.find(x => x.id === id) : null;
+  const selectedIcon = c?.icon || 'grid-outline';
+  const iconSections = ICON_OPTIONS.map(section => `
+    <div style="margin-bottom:8px">
+      <div style="font-size:11px;color:var(--text3);font-weight:600;text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px">${section.section}</div>
+      <div class="icon-grid" style="max-height:none">
+        ${section.icons.map(i => `<div class="icon-opt ${selectedIcon === i ? 'selected' : ''}" onclick="selectIcon(this,'${i}')" title="${i}"><ion-icon name="${i}"></ion-icon><span class="icon-label">${i.replace(/-outline$/,'').replace(/-/g,' ')}</span></div>`).join('')}
+      </div>
+    </div>
+  `).join('');
   document.getElementById('modal-container').innerHTML = `
     <div class="modal-overlay" onclick="if(event.target===this)closeModal()">
-      <div class="modal">
+      <div class="modal" style="max-width:600px">
         <h2>${c ? 'Modifica' : 'Nuova'} categoria</h2>
         <div class="field"><label>Nome categoria</label><input type="text" id="m-c-name" value="${esc(c?.category_name || '')}"></div>
-        <div class="field"><label>ID WooCommerce</label><input type="number" id="m-c-wcid" value="${c?.wc_category_id || ''}"></div>
-        <div class="field"><label>Ordine</label><input type="number" id="m-c-order" value="${c?.sort_order || 0}"></div>
+        <div class="field-row">
+          <div class="field"><label>ID WooCommerce</label><input type="number" id="m-c-wcid" value="${c?.wc_category_id || ''}"></div>
+          <div class="field"><label>Ordine</label><input type="number" id="m-c-order" value="${c?.sort_order || 0}"></div>
+        </div>
         <div class="field">
-          <label>Icona</label>
-          <input type="text" id="m-c-icon" value="${esc(c?.icon || 'grid-outline')}">
-          <div class="icon-grid">${ICON_OPTIONS.map(i => `<div class="icon-opt ${c?.icon === i ? 'selected' : ''}" onclick="selectIcon(this,'${i}')" title="${i}">${i.replace(/-/g,' ').slice(0,2).toUpperCase()}</div>`).join('')}</div>
+          <label>Icona selezionata</label>
+          <input type="hidden" id="m-c-icon" value="${esc(selectedIcon)}">
+          <div class="icon-preview" id="m-c-icon-preview">
+            <ion-icon name="${selectedIcon}"></ion-icon>
+            <span class="icon-preview-name">${selectedIcon}</span>
+          </div>
+        </div>
+        <div class="field">
+          <label>Scegli icona</label>
+          <div style="max-height:340px;overflow-y:auto;border:1px solid var(--border);border-radius:10px;padding:12px;margin-top:4px">
+            ${iconSections}
+          </div>
         </div>
         <div class="field" style="display:flex;align-items:center;gap:10px">
           <label class="toggle"><input type="checkbox" id="m-c-active" ${c?.active !== false ? 'checked' : ''}><span class="slider"></span></label>
@@ -554,6 +608,10 @@ function selectIcon(el, icon) {
   document.querySelectorAll('.icon-opt').forEach(o => o.classList.remove('selected'));
   el.classList.add('selected');
   document.getElementById('m-c-icon').value = icon;
+  const preview = document.getElementById('m-c-icon-preview');
+  if (preview) {
+    preview.innerHTML = `<ion-icon name="${icon}"></ion-icon><span class="icon-preview-name">${icon}</span>`;
+  }
 }
 
 async function saveCategory(id) {
@@ -575,6 +633,57 @@ async function deleteCategory(id) {
   if (!confirm('Eliminare questa categoria?')) return;
   try { await api('DELETE', `/api/admin/featured-categories/${id}`); toast('Categoria eliminata'); loadCategories(); }
   catch (e) { toast(e.message, 'error'); }
+}
+
+// ============ HIDDEN CATEGORIES ============
+let hiddenCategoryIds = [];
+let allWcCategories = [];
+async function loadHiddenCategories() {
+  try {
+    hiddenCategoryIds = await api('GET', '/api/admin/hidden-categories');
+    const wcResp = await fetch(API + '/api/categories?include_hidden=1').then(r => r.json());
+    allWcCategories = Array.isArray(wcResp) ? wcResp : [];
+    renderHiddenCategories();
+  } catch (e) { console.error(e); }
+}
+
+function renderHiddenCategories() {
+  if (allWcCategories.length === 0) {
+    document.getElementById('hidden-cats-list').innerHTML = '<p style="color:var(--text3)">Nessuna categoria trovata</p>';
+    return;
+  }
+  document.getElementById('hidden-cats-list').innerHTML = `
+    <table>
+      <thead><tr><th>ID</th><th>Nome</th><th>Prodotti</th><th>Visibile nell'app</th></tr></thead>
+      <tbody>${allWcCategories.map(c => `<tr>
+        <td>${c.id}</td>
+        <td><strong>${esc(c.name)}</strong></td>
+        <td>${c.count || 0}</td>
+        <td>
+          <label class="toggle">
+            <input type="checkbox" data-cat-id="${c.id}" ${!hiddenCategoryIds.includes(c.id) ? 'checked' : ''} onchange="toggleHiddenCategory(${c.id}, this.checked)">
+            <span class="slider"></span>
+          </label>
+        </td>
+      </tr>`).join('')}</tbody>
+    </table>`;
+}
+
+function toggleHiddenCategory(catId, visible) {
+  if (visible) {
+    hiddenCategoryIds = hiddenCategoryIds.filter(id => id !== catId);
+  } else {
+    if (!hiddenCategoryIds.includes(catId)) {
+      hiddenCategoryIds.push(catId);
+    }
+  }
+}
+
+async function saveHiddenCategories() {
+  try {
+    await api('PUT', '/api/admin/hidden-categories', { hidden_ids: hiddenCategoryIds });
+    toast('Categorie nascoste aggiornate');
+  } catch (e) { toast(e.message, 'error'); }
 }
 
 // ============ FAQ ============

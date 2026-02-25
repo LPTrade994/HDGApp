@@ -337,6 +337,40 @@ export function registerAdminRoutes(app: Express) {
     }
   });
 
+  // ---- HIDDEN CATEGORIES ----
+  app.get('/api/admin/hidden-categories', requireAdmin, async (_req: Request, res: Response) => {
+    try {
+      const result = await pool.query("SELECT value FROM app_settings WHERE key = 'hidden_categories'");
+      let hidden: number[] = [];
+      if (result.rows.length > 0) {
+        const val = result.rows[0].value;
+        try {
+          hidden = Array.isArray(val) ? val : JSON.parse(val);
+        } catch { hidden = []; }
+      }
+      res.json(Array.isArray(hidden) ? hidden : []);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.put('/api/admin/hidden-categories', requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const { hidden_ids } = req.body;
+      if (!Array.isArray(hidden_ids)) {
+        return res.status(400).json({ error: 'hidden_ids deve essere un array' });
+      }
+      const result = await pool.query(
+        `INSERT INTO app_settings (key, value, updated_at) VALUES ('hidden_categories', $1, NOW())
+         ON CONFLICT (key) DO UPDATE SET value = $1, updated_at = NOW() RETURNING *`,
+        [JSON.stringify(hidden_ids)]
+      );
+      res.json(result.rows[0]);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   // ---- STATS ----
   app.get('/api/admin/stats', requireAdmin, async (_req: Request, res: Response) => {
     try {

@@ -102,8 +102,17 @@ server/
 - POST /api/admin/notifications/send - Send push notification (auth required)
 - POST /api/admin/change-password - Change admin password (auth required)
 - GET /api/admin/stats - Dashboard stats (auth required)
+- GET/PUT /api/admin/hidden-categories - Manage hidden category IDs (auth required)
 
 ## Recent Changes
+- 2026-02-25: UX improvements batch — pull-to-refresh, smart addresses, haptics, admin category management
+  - Pull-to-refresh on orders list (FlatList RefreshControl) and order detail (ScrollView RefreshControl)
+  - Smart address selection in checkout: saved addresses shown as compact cards with "Modifica" button, auto-collapsed when pre-filled from profile
+  - Haptic feedback: Light impact on add-to-cart and wishlist toggle (ProductCard), Medium impact on cart add (context), Warning notification on cart remove, Success notification on order completion
+  - Scale animations on ProductCard cart and wishlist buttons (0.8x bounce)
+  - Admin panel: category hiding system — toggle categories on/off, hidden categories filtered from /api/categories
+  - Admin panel: expanded icon library (80+ Ionicons) with visual grid picker and live preview for featured categories
+  - Hidden categories stored in app_settings as JSON array, filtered server-side with include_hidden=1 bypass for admin
 - 2026-02-25: Complete checkout flow, payment methods, guest checkout, persistent header
   - Redesigned checkout with full billing/shipping address forms with auto-fill from profile
   - Dynamic payment methods fetched from WooCommerce (Revolut CC, PayPal, Apple Pay, Google Pay, Scalapay, Klarna, bank transfer, COD, in-store pickup)

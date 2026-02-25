@@ -1,4 +1,5 @@
-import { StyleSheet, Text, View, FlatList, Pressable, ActivityIndicator, Platform } from 'react-native';
+import { StyleSheet, Text, View, FlatList, Pressable, ActivityIndicator, Platform, RefreshControl } from 'react-native';
+import { useState, useCallback } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -34,6 +35,13 @@ export default function OrdersScreen() {
   });
 
   const orders = ordersQuery.data?.orders || [];
+
+  const [refreshing, setRefreshing] = useState(false);
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await ordersQuery.refetch();
+    setRefreshing(false);
+  }, [ordersQuery]);
 
   return (
     <View style={styles.container}>
@@ -96,6 +104,14 @@ export default function OrdersScreen() {
           showsVerticalScrollIndicator={false}
           ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
           scrollEnabled={!!orders.length}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              tintColor={Colors.dark.accent}
+              colors={[Colors.dark.accent]}
+            />
+          }
         />
       )}
     </View>
