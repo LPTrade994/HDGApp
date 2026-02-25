@@ -150,7 +150,7 @@ export default function HomeScreen() {
                 contentPosition="left"
               />
             </Animated.View>
-            <Animated.View style={[styles.searchLayer, { opacity: searchBarOpacity }]} pointerEvents="box-none">
+            <Animated.View style={[styles.searchLayer, { opacity: searchBarOpacity, pointerEvents: 'box-none' as any }]}>
               <Pressable
                 style={styles.searchBarBtn}
                 onPress={() => router.push('/(tabs)/search')}
@@ -189,7 +189,7 @@ export default function HomeScreen() {
         scrollEventThrottle={16}
         onScroll={Animated.event(
           [{ nativeEvent: { contentOffset: { y: scrollY } } }],
-          { useNativeDriver: true }
+          { useNativeDriver: false }
         )}
         refreshControl={
           <RefreshControl

@@ -29,10 +29,6 @@ function NativeTabLayout() {
         <Icon sf={{ default: "heart", selected: "heart.fill" }} />
         <Label>Preferiti</Label>
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="search" href={null}>
-        <Icon sf="magnifyingglass" />
-        <Label>Cerca</Label>
-      </NativeTabs.Trigger>
     </NativeTabs>
   );
 }
