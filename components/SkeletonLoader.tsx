@@ -40,11 +40,14 @@ export default function SkeletonLoader({ width, height, borderRadius = 8, style 
 export function ProductCardSkeleton() {
   return (
     <View style={skeletonStyles.card}>
-      <SkeletonLoader width="100%" height={180} borderRadius={0} />
+      <SkeletonLoader width="100%" height={170} borderRadius={0} />
       <View style={skeletonStyles.info}>
-        <SkeletonLoader width="85%" height={14} borderRadius={4} />
-        <SkeletonLoader width="60%" height={14} borderRadius={4} />
-        <SkeletonLoader width="40%" height={18} borderRadius={4} />
+        <SkeletonLoader width="90%" height={13} borderRadius={4} />
+        <SkeletonLoader width="65%" height={13} borderRadius={4} />
+        <View style={skeletonStyles.bottomRow}>
+          <SkeletonLoader width="50%" height={18} borderRadius={4} />
+          <SkeletonLoader width={34} height={34} borderRadius={17} />
+        </View>
       </View>
     </View>
   );
@@ -52,13 +55,21 @@ export function ProductCardSkeleton() {
 
 const skeletonStyles = StyleSheet.create({
   card: {
-    width: 170,
+    width: 175,
     backgroundColor: Colors.dark.card,
-    borderRadius: 14,
+    borderRadius: 18,
     overflow: 'hidden',
   },
   info: {
-    padding: 10,
-    gap: 6,
+    paddingHorizontal: 12,
+    paddingTop: 10,
+    paddingBottom: 12,
+    gap: 8,
+  },
+  bottomRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 2,
   },
 });

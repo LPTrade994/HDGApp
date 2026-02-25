@@ -41,8 +41,8 @@ export default function ProductCard({ product, size = 'medium' }: ProductCardPro
   const isInArrivo = stockStatus === 'onbackorder' && !isPreorder;
 
   const isSmall = size === 'small';
-  const cardWidth = isSmall ? 150 : size === 'large' ? '100%' as any : 170;
-  const imageHeight = isSmall ? 150 : 180;
+  const cardWidth = isSmall ? 155 : size === 'large' ? '100%' as any : 175;
+  const imageHeight = isSmall ? 140 : 170;
 
   return (
     <Pressable
@@ -68,12 +68,12 @@ export default function ProductCard({ product, size = 'medium' }: ProductCardPro
           </View>
         )}
         {isPreorder && (
-          <View style={[styles.preorderBadge, onSale && discount > 0 ? { top: 36 } : null]}>
+          <View style={[styles.preorderBadge, onSale && discount > 0 ? { top: 38 } : null]}>
             <Text style={styles.preorderBadgeText}>Pre-ordine</Text>
           </View>
         )}
         {isInArrivo && (
-          <View style={[styles.inArrivoBadge, onSale && discount > 0 ? { top: 36 } : null]}>
+          <View style={[styles.inArrivoBadge, onSale && discount > 0 ? { top: 38 } : null]}>
             <Text style={styles.inArrivoBadgeText}>In arrivo</Text>
           </View>
         )}
@@ -87,36 +87,38 @@ export default function ProductCard({ product, size = 'medium' }: ProductCardPro
         >
           <Ionicons
             name={wishlisted ? 'heart' : 'heart-outline'}
-            size={20}
-            color={wishlisted ? Colors.dark.accent : '#fff'}
+            size={18}
+            color={wishlisted ? Colors.dark.accent : 'rgba(255,255,255,0.8)'}
           />
         </Pressable>
       </View>
       <View style={styles.info}>
         <Text style={styles.name} numberOfLines={2}>{decodeHtml(product.name)}</Text>
-        <View style={styles.priceRow}>
-          {onSale ? (
-            <>
-              <Text style={styles.salePrice}>{salePrice.toFixed(2)} &euro;</Text>
-              <Text style={styles.regularPriceCrossed}>{regularPrice.toFixed(2)} &euro;</Text>
-            </>
-          ) : (
-            <Text style={styles.price}>{parseFloat(product.price || '0').toFixed(2)} &euro;</Text>
-          )}
+        <View style={styles.bottomRow}>
+          <View style={styles.priceBlock}>
+            {onSale ? (
+              <>
+                <Text style={styles.salePrice}>{salePrice.toFixed(2)} €</Text>
+                <Text style={styles.regularPriceCrossed}>{regularPrice.toFixed(2)} €</Text>
+              </>
+            ) : (
+              <Text style={styles.price}>{parseFloat(product.price || '0').toFixed(2)} €</Text>
+            )}
+          </View>
+          <Pressable
+            style={[styles.addBtn, !isAvailable && styles.addBtnDisabled]}
+            onPress={(e) => {
+              e.stopPropagation?.();
+              if (isAvailable) addItem(product);
+            }}
+            disabled={!isAvailable}
+          >
+            <Ionicons name="cart-outline" size={15} color="#fff" />
+          </Pressable>
         </View>
         {!isAvailable && (
           <Text style={styles.outOfStockLabel}>Non disponibile</Text>
         )}
-        <Pressable
-          style={[styles.addBtn, !isAvailable && styles.addBtnDisabled]}
-          onPress={(e) => {
-            e.stopPropagation?.();
-            if (isAvailable) addItem(product);
-          }}
-          disabled={!isAvailable}
-        >
-          <Ionicons name="cart-outline" size={16} color="#fff" />
-        </Pressable>
       </View>
     </Pressable>
   );
@@ -125,14 +127,16 @@ export default function ProductCard({ product, size = 'medium' }: ProductCardPro
 const styles = StyleSheet.create({
   card: {
     backgroundColor: Colors.dark.card,
-    borderRadius: 14,
+    borderRadius: 18,
     overflow: 'hidden',
   },
   imageContainer: {
     width: '100%',
-    backgroundColor: '#0A0A0A',
+    backgroundColor: '#080808',
     position: 'relative',
-    padding: 10,
+    padding: 12,
+    borderTopLeftRadius: 18,
+    borderTopRightRadius: 18,
   },
   image: {
     width: '100%',
@@ -147,12 +151,12 @@ const styles = StyleSheet.create({
   },
   saleBadge: {
     position: 'absolute',
-    top: 8,
-    left: 8,
+    top: 10,
+    left: 10,
     backgroundColor: Colors.dark.accent,
     paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
+    paddingVertical: 4,
+    borderRadius: 8,
   },
   saleBadgeText: {
     color: '#fff',
@@ -161,39 +165,45 @@ const styles = StyleSheet.create({
   },
   wishlistBtn: {
     position: 'absolute',
-    top: 8,
-    right: 8,
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: 'rgba(0,0,0,0.5)',
+    top: 10,
+    right: 10,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: 'rgba(0,0,0,0.45)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   info: {
-    padding: 10,
-    gap: 4,
+    paddingHorizontal: 12,
+    paddingTop: 10,
+    paddingBottom: 12,
+    gap: 6,
   },
   name: {
     color: Colors.dark.text,
     fontSize: 13,
     fontFamily: 'Inter_500Medium',
-    lineHeight: 17,
-    minHeight: 34,
+    lineHeight: 18,
   },
-  priceRow: {
+  bottomRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    justifyContent: 'space-between',
+    marginTop: 2,
+  },
+  priceBlock: {
+    flex: 1,
+    gap: 2,
   },
   price: {
     color: Colors.dark.text,
-    fontSize: 15,
+    fontSize: 16,
     fontFamily: 'Inter_700Bold',
   },
   salePrice: {
     color: Colors.dark.accent,
-    fontSize: 15,
+    fontSize: 16,
     fontFamily: 'Inter_700Bold',
   },
   regularPriceCrossed: {
@@ -209,12 +219,12 @@ const styles = StyleSheet.create({
   },
   preorderBadge: {
     position: 'absolute',
-    top: 8,
-    left: 8,
+    top: 10,
+    left: 10,
     backgroundColor: Colors.dark.warning,
     paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
+    paddingVertical: 4,
+    borderRadius: 8,
   },
   preorderBadgeText: {
     color: '#000',
@@ -222,15 +232,13 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter_700Bold',
   },
   addBtn: {
-    position: 'absolute',
-    bottom: 10,
-    right: 10,
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     backgroundColor: Colors.dark.accent,
     alignItems: 'center',
     justifyContent: 'center',
+    marginLeft: 8,
   },
   addBtnDisabled: {
     backgroundColor: Colors.dark.textTertiary,
@@ -238,12 +246,12 @@ const styles = StyleSheet.create({
   },
   inArrivoBadge: {
     position: 'absolute',
-    top: 8,
-    left: 8,
+    top: 10,
+    left: 10,
     backgroundColor: '#4A9EFF',
     paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
+    paddingVertical: 4,
+    borderRadius: 8,
   },
   inArrivoBadgeText: {
     color: '#fff',

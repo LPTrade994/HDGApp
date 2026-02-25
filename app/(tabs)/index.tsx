@@ -506,19 +506,20 @@ const styles = StyleSheet.create({
     width: 18,
   },
   section: {
-    marginBottom: 28,
+    marginBottom: 32,
   },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 20,
-    marginBottom: 14,
+    marginBottom: 16,
   },
   sectionTitle: {
-    fontSize: 20,
+    fontSize: 22,
     fontFamily: 'Inter_700Bold',
     color: Colors.dark.text,
+    letterSpacing: -0.3,
   },
   saleTitleRow: {
     flexDirection: 'row',
@@ -527,7 +528,7 @@ const styles = StyleSheet.create({
   },
   seeAll: {
     fontSize: 14,
-    fontFamily: 'Inter_500Medium',
+    fontFamily: 'Inter_600SemiBold',
     color: Colors.dark.accent,
   },
   categoriesScroll: {
@@ -548,7 +549,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   categoryLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: 'Inter_500Medium',
     color: Colors.dark.textSecondary,
     textAlign: 'center',
