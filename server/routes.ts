@@ -146,6 +146,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.post("/api/auth/google", async (req: Request, res: Response) => {
+    try {
+      const { email, first_name, last_name, google_id } = req.body;
+      if (!email) return res.status(400).json({ error: "Email obbligatoria" });
+
+      const { data } = await wcFetch("/customers", { email, per_page: "1" });
+
+      if (Array.isArray(data) && data.length > 0) {
+        return res.json(data[0]);
+      }
+
+      let customer;
+      try {
+        customer = await wcPost("/customers", {
+          email,
+          first_name: first_name || "",
+          last_name: last_name || "",
+        });
+      } catch (wcError: any) {
+        const msg = wcError.message || "";
+        if (msg.includes("registration-error-email-exists") || msg.includes("400")) {
+          const retry = await wcFetch("/customers", { email, per_page: "1" });
+          if (Array.isArray(retry.data) && retry.data.length > 0) {
+            return res.json(retry.data[0]);
+          }
+        }
+        throw wcError;
+      }
+
+      res.json(customer);
+    } catch (error: any) {
+      console.error("Google login error:", error.message);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   app.post("/api/auth/register", async (req: Request, res: Response) => {
     try {
       const { email, first_name, last_name, password } = req.body;

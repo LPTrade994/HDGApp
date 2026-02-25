@@ -39,6 +39,7 @@ interface AuthContextValue {
   isLoading: boolean;
   isLoggedIn: boolean;
   login: (email: string, password: string) => Promise<void>;
+  loginWithGoogle: (email: string, firstName: string, lastName: string, googleId: string) => Promise<void>;
   register: (email: string, firstName: string, lastName: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   updateCustomer: (data: Partial<Customer>) => Promise<void>;
@@ -93,6 +94,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await AsyncStorage.setItem('hdg_customer', JSON.stringify(data));
   }
 
+  async function loginWithGoogle(email: string, firstName: string, lastName: string, googleId: string) {
+    const res = await apiRequest('POST', '/api/auth/google', {
+      email,
+      first_name: firstName,
+      last_name: lastName,
+      google_id: googleId,
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Errore login Google');
+    setCustomer(data);
+    await AsyncStorage.setItem('hdg_customer', JSON.stringify(data));
+  }
+
   async function register(email: string, firstName: string, lastName: string, password: string) {
     const res = await apiRequest('POST', '/api/auth/register', {
       email,
@@ -133,6 +147,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     isLoading,
     isLoggedIn: !!customer,
     login,
+    loginWithGoogle,
     register,
     logout,
     updateCustomer,

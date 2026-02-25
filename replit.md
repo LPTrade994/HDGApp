@@ -7,7 +7,7 @@ E-commerce mobile app for HDGaming.it, connected to WooCommerce for product sync
 - **Frontend**: Expo Router with file-based routing, React Query for data fetching, AsyncStorage for local persistence (cart, wishlist)
 - **Backend**: Express server on port 5000 proxying WooCommerce REST API v3
 - **WooCommerce**: Products, categories, orders, and customers managed via WC REST API
-- **Auth**: Email + password authentication. Passwords hashed with bcrypt and stored in PostgreSQL `customer_passwords` table. Customer data synced from WooCommerce API.
+- **Auth**: Email + password authentication. Passwords hashed with bcrypt and stored in PostgreSQL `customer_passwords` table. Google OAuth login via expo-auth-session (finds or creates WooCommerce customer by email). Customer data synced from WooCommerce API.
 
 ## Design System
 - **Theme**: Dark mode only, OLED-optimized

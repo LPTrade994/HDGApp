@@ -1,17 +1,72 @@
-import { useState } from 'react';
-import { StyleSheet, Text, View, TextInput, Pressable, ActivityIndicator, Alert } from 'react-native';
+import { useState, useEffect } from 'react';
+import { StyleSheet, Text, View, TextInput, Pressable, ActivityIndicator, Platform } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import * as WebBrowser from 'expo-web-browser';
+import * as AuthSession from 'expo-auth-session';
 import Colors from '@/constants/colors';
 import { useAuth } from '@/contexts/AuthContext';
 
+WebBrowser.maybeCompleteAuthSession();
+
+const GOOGLE_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID || '205844685621-2lfaghlneggtfsa1tb0abdolkkr87ofv.apps.googleusercontent.com';
+
+const discovery = {
+  authorizationEndpoint: 'https://accounts.google.com/o/oauth2/v2/auth',
+  tokenEndpoint: 'https://oauth2.googleapis.com/token',
+  revocationEndpoint: 'https://oauth2.googleapis.com/revoke',
+};
+
 export default function LoginScreen() {
-  const { login } = useAuth();
+  const { login, loginWithGoogle } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState('');
+
+  const redirectUri = AuthSession.makeRedirectUri({ scheme: 'hdgaming' });
+
+  const [request, response, promptAsync] = AuthSession.useAuthRequest(
+    {
+      clientId: GOOGLE_CLIENT_ID,
+      scopes: ['openid', 'profile', 'email'],
+      redirectUri,
+      responseType: 'token',
+    },
+    discovery
+  );
+
+  useEffect(() => {
+    if (response?.type === 'success' && response.authentication?.accessToken) {
+      handleGoogleToken(response.authentication.accessToken);
+    }
+  }, [response]);
+
+  const handleGoogleToken = async (accessToken: string) => {
+    setGoogleLoading(true);
+    setError('');
+    try {
+      const userInfoRes = await fetch('https://www.googleapis.com/oauth2/v2/userinfo', {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      const userInfo = await userInfoRes.json();
+      if (!userInfo.email) throw new Error('Email non disponibile');
+
+      await loginWithGoogle(
+        userInfo.email,
+        userInfo.given_name || '',
+        userInfo.family_name || '',
+        userInfo.id || ''
+      );
+      router.dismissAll();
+    } catch (e: any) {
+      setError(e.message || 'Errore durante il login con Google');
+    } finally {
+      setGoogleLoading(false);
+    }
+  };
 
   const handleLogin = async () => {
     if (!email.trim()) {
@@ -41,6 +96,8 @@ export default function LoginScreen() {
     }
   };
 
+  const isLoading = loading || googleLoading;
+
   return (
     <View style={styles.container}>
       <View style={styles.content}>
@@ -51,6 +108,29 @@ export default function LoginScreen() {
         <Text style={styles.subtitle}>
           Accedi con l'email del tuo account HDGaming
         </Text>
+
+        <Pressable
+          style={[styles.googleBtn, isLoading && styles.googleBtnDisabled]}
+          onPress={() => promptAsync()}
+          disabled={!request || isLoading}
+        >
+          {googleLoading ? (
+            <ActivityIndicator color="#000" size="small" />
+          ) : (
+            <>
+              <View style={styles.googleIconWrap}>
+                <Text style={styles.googleG}>G</Text>
+              </View>
+              <Text style={styles.googleBtnText}>Continua con Google</Text>
+            </>
+          )}
+        </Pressable>
+
+        <View style={styles.dividerRow}>
+          <View style={styles.dividerLine} />
+          <Text style={styles.dividerText}>oppure</Text>
+          <View style={styles.dividerLine} />
+        </View>
 
         <View style={styles.inputGroup}>
           <Text style={styles.inputLabel}>Email</Text>
@@ -63,7 +143,7 @@ export default function LoginScreen() {
             keyboardType="email-address"
             autoCapitalize="none"
             autoCorrect={false}
-            editable={!loading}
+            editable={!isLoading}
           />
         </View>
 
@@ -79,7 +159,7 @@ export default function LoginScreen() {
               secureTextEntry={!showPassword}
               autoCapitalize="none"
               autoCorrect={false}
-              editable={!loading}
+              editable={!isLoading}
             />
             <Pressable onPress={() => setShowPassword(!showPassword)} style={styles.eyeBtn}>
               <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={20} color={Colors.dark.textSecondary} />
@@ -95,9 +175,9 @@ export default function LoginScreen() {
         ) : null}
 
         <Pressable
-          style={[styles.loginBtn, loading && styles.loginBtnDisabled]}
+          style={[styles.loginBtn, isLoading && styles.loginBtnDisabled]}
           onPress={handleLogin}
-          disabled={loading}
+          disabled={isLoading}
         >
           {loading ? (
             <ActivityIndicator color="#fff" size="small" />
@@ -142,7 +222,51 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter_400Regular',
     color: Colors.dark.textSecondary,
     textAlign: 'center',
-    marginBottom: 8,
+    marginBottom: 4,
+  },
+  googleBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#fff',
+    paddingVertical: 14,
+    borderRadius: 14,
+    gap: 10,
+  },
+  googleBtnDisabled: {
+    opacity: 0.6,
+  },
+  googleIconWrap: {
+    width: 22,
+    height: 22,
+    borderRadius: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  googleG: {
+    fontSize: 18,
+    fontFamily: 'Inter_700Bold',
+    color: '#4285F4',
+  },
+  googleBtnText: {
+    fontSize: 15,
+    fontFamily: 'Inter_600SemiBold',
+    color: '#000',
+  },
+  dividerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  dividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: Colors.dark.border,
+  },
+  dividerText: {
+    fontSize: 13,
+    fontFamily: 'Inter_400Regular',
+    color: Colors.dark.textTertiary,
   },
   inputGroup: {
     gap: 6,
@@ -198,7 +322,7 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     borderRadius: 14,
     alignItems: 'center',
-    marginTop: 8,
+    marginTop: 4,
   },
   loginBtnDisabled: {
     opacity: 0.6,

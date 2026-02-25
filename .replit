@@ -77,3 +77,4 @@ ensurePreviewReachable = "/status"
 
 [userenv.shared]
 WC_STORE_URL = "https://hdgaming.it"
+GOOGLE_CLIENT_ID = "205844685621-2lfaghlneggtfsa1tb0abdolkkr87ofv.apps.googleusercontent.com"
