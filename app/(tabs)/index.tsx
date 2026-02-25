@@ -142,6 +142,7 @@ export default function HomeScreen() {
               source={require('@/assets/images/logo.png')}
               style={styles.headerLogo}
               contentFit="contain"
+              contentPosition="left"
             />
           </View>
           <View style={styles.headerActions}>
