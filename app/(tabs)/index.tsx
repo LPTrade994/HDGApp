@@ -1,5 +1,5 @@
 import { useCallback, useState, useRef, useEffect } from 'react';
-import { StyleSheet, Text, View, ScrollView, FlatList, Pressable, RefreshControl, Platform, Dimensions, Modal } from 'react-native';
+import { StyleSheet, Text, View, ScrollView, FlatList, Pressable, RefreshControl, Platform, Dimensions, Modal, Animated, TextInput } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
@@ -10,6 +10,7 @@ import Colors from '@/constants/colors';
 import ProductCard from '@/components/ProductCard';
 import { ProductCardSkeleton } from '@/components/SkeletonLoader';
 import { getQueryFn } from '@/lib/query-client';
+import { useCart } from '@/contexts/CartContext';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const BANNER_WIDTH = SCREEN_WIDTH - 40;
@@ -39,7 +40,21 @@ export default function HomeScreen() {
   const [showCategoriesModal, setShowCategoriesModal] = useState(false);
   const [expandedCategory, setExpandedCategory] = useState<number | null>(null);
   const bannerScrollRef = useRef<ScrollView>(null);
+  const scrollY = useRef(new Animated.Value(0)).current;
   const topPadding = Platform.OS === 'web' ? 67 : insets.top;
+  const { itemCount } = useCart();
+
+  const HEADER_SCROLL_THRESHOLD = 80;
+  const logoOpacity = scrollY.interpolate({
+    inputRange: [0, HEADER_SCROLL_THRESHOLD],
+    outputRange: [1, 0],
+    extrapolate: 'clamp',
+  });
+  const searchBarOpacity = scrollY.interpolate({
+    inputRange: [0, HEADER_SCROLL_THRESHOLD],
+    outputRange: [0, 1],
+    extrapolate: 'clamp',
+  });
 
   const appConfigQuery = useQuery<any>({
     queryKey: ['/api/app-config'],
@@ -124,26 +139,26 @@ export default function HomeScreen() {
 
   return (
     <View style={styles.container}>
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={{ paddingBottom: 100 }}
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            tintColor={Colors.dark.accent}
-          />
-        }
-      >
-        <View style={[styles.header, { paddingTop: topPadding + 20 }]}>
-          <View style={styles.headerLogoWrap}>
-            <Image
-              source={require('@/assets/images/logo.png')}
-              style={styles.headerLogo}
-              contentFit="contain"
-              contentPosition="left"
-            />
+      <View style={[styles.stickyHeader, { paddingTop: topPadding + 8 }]}>
+        <View style={styles.stickyHeaderInner}>
+          <View style={styles.stickyHeaderLeft}>
+            <Animated.View style={[styles.logoLayer, { opacity: logoOpacity }]}>
+              <Image
+                source={require('@/assets/images/logo.png')}
+                style={styles.headerLogo}
+                contentFit="contain"
+                contentPosition="left"
+              />
+            </Animated.View>
+            <Animated.View style={[styles.searchLayer, { opacity: searchBarOpacity }]} pointerEvents="box-none">
+              <Pressable
+                style={styles.searchBarBtn}
+                onPress={() => router.push('/(tabs)/search')}
+              >
+                <Ionicons name="search" size={18} color={Colors.dark.textSecondary} />
+                <Text style={styles.searchBarPlaceholder}>Cerca prodotti...</Text>
+              </Pressable>
+            </Animated.View>
           </View>
           <View style={styles.headerActions}>
             <Pressable
@@ -153,14 +168,37 @@ export default function HomeScreen() {
               <Ionicons name="notifications-outline" size={20} color={Colors.dark.textSecondary} />
             </Pressable>
             <Pressable
-              onPress={() => router.push('/(tabs)/search')}
+              onPress={() => router.push('/(tabs)/cart')}
               style={styles.headerIconBtn}
             >
-              <Ionicons name="search" size={20} color={Colors.dark.textSecondary} />
+              <Ionicons name="cart-outline" size={20} color={Colors.dark.textSecondary} />
+              {itemCount > 0 && (
+                <View style={styles.cartBadge}>
+                  <Text style={styles.cartBadgeText}>{itemCount > 99 ? '99+' : itemCount}</Text>
+                </View>
+              )}
             </Pressable>
           </View>
         </View>
+      </View>
 
+      <Animated.ScrollView
+        style={styles.scroll}
+        contentContainerStyle={{ paddingBottom: 100, paddingTop: topPadding + 70 }}
+        showsVerticalScrollIndicator={false}
+        scrollEventThrottle={16}
+        onScroll={Animated.event(
+          [{ nativeEvent: { contentOffset: { y: scrollY } } }],
+          { useNativeDriver: true }
+        )}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={Colors.dark.accent}
+          />
+        }
+      >
         <View style={styles.heroBanner}>
           <ScrollView
             ref={bannerScrollRef}
@@ -325,7 +363,7 @@ export default function HomeScreen() {
             />
           </View>
         )}
-      </ScrollView>
+      </Animated.ScrollView>
 
       <Modal
         visible={showCategoriesModal}
@@ -415,20 +453,65 @@ const styles = StyleSheet.create({
   scroll: {
     flex: 1,
   },
-  header: {
+  stickyHeader: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 10,
+    backgroundColor: Colors.dark.background,
+    paddingHorizontal: 20,
+    paddingBottom: 10,
+    borderBottomWidth: 0.5,
+    borderBottomColor: 'rgba(255,255,255,0.06)',
+  },
+  stickyHeaderInner: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingBottom: 16,
+    height: 48,
   },
-  headerLogoWrap: {
+  stickyHeaderLeft: {
     flex: 1,
-    alignItems: 'flex-start',
+    marginRight: 12,
+    height: 48,
+    justifyContent: 'center',
+  },
+  logoLayer: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    bottom: 0,
+    right: 0,
+    justifyContent: 'center',
+  },
+  searchLayer: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    bottom: 0,
+    right: 0,
+    justifyContent: 'center',
+  },
+  searchBarBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#141414',
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    height: 42,
+    gap: 10,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
+  },
+  searchBarPlaceholder: {
+    fontSize: 15,
+    fontFamily: 'Inter_400Regular',
+    color: Colors.dark.textSecondary,
   },
   headerLogo: {
-    height: 52,
-    width: 260,
+    height: 36,
+    width: 200,
   },
   headerActions: {
     flexDirection: 'row',
@@ -442,6 +525,24 @@ const styles = StyleSheet.create({
     backgroundColor: '#141414',
     alignItems: 'center',
     justifyContent: 'center',
+    position: 'relative',
+  },
+  cartBadge: {
+    position: 'absolute',
+    top: -2,
+    right: -4,
+    backgroundColor: Colors.dark.accent,
+    borderRadius: 10,
+    minWidth: 18,
+    height: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+  },
+  cartBadgeText: {
+    fontSize: 10,
+    fontFamily: 'Inter_700Bold',
+    color: '#fff',
   },
   heroBanner: {
     marginHorizontal: 20,
