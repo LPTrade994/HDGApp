@@ -199,10 +199,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       } catch (wcError: any) {
         const msg = wcError.message || "";
-        if (msg.includes("registration-error-email-exists") || msg.includes("400")) {
-          return res.status(409).json({ error: "Un account con questa email esiste già. Prova ad accedere." });
+        if (msg.includes("registration-error-email-exists")) {
+          const existing = await wcFetch("/customers", { email, per_page: "1" });
+          if (Array.isArray(existing.data) && existing.data.length > 0) {
+            customer = existing.data[0];
+          } else {
+            return res.status(409).json({ error: "Account esistente ma non trovato. Contatta l'assistenza." });
+          }
+        } else {
+          console.error("WooCommerce register error:", msg);
+          return res.status(400).json({ error: "Errore durante la registrazione. Riprova." });
         }
-        throw wcError;
       }
 
       const hash = await bcrypt.hash(password, 10);
