@@ -423,10 +423,11 @@ const styles = StyleSheet.create({
   },
   headerLogoWrap: {
     flex: 1,
+    alignItems: 'flex-start',
   },
   headerLogo: {
-    height: 44,
-    width: 220,
+    height: 52,
+    width: 260,
   },
   headerActions: {
     flexDirection: 'row',
