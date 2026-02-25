@@ -305,23 +305,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { data } = await wcFetch("/payment_gateways");
       const gateways = Array.isArray(data) ? data : [];
+
+      const GATEWAY_ORDER: Record<string, number> = {
+        'revolut_cc': 1,
+        'revolut_payment_request': 2,
+        'ppcp-gateway': 3,
+        'scalapay': 4,
+        'klarna_payments': 5,
+        'bacs': 6,
+        'cod': 7,
+        'cheque': 8,
+      };
+
+      const HIDDEN_GATEWAYS = [
+        'revolut_pay',
+        'woocommerce_payments_apple_pay',
+        'woocommerce_payments_google_pay',
+        'local_pickup',
+      ];
+
       const enabledGateways = gateways
-        .filter((g: any) => g.enabled === true)
+        .filter((g: any) => g.enabled === true && !HIDDEN_GATEWAYS.includes(g.id) && g.title)
         .map((g: any) => ({
           id: g.id,
-          title: g.title,
-          description: (g.description || '').replace(/<[^>]*>/g, ''),
-          order: g.order,
+          title: g.id === 'cheque' ? 'Ritiro in sede' : g.title,
+          description: g.id === 'cheque'
+            ? 'Ritira il tuo ordine direttamente presso la nostra sede.'
+            : (g.description || '').replace(/<[^>]*>/g, ''),
+          order: GATEWAY_ORDER[g.id] ?? 50,
         }));
 
-      enabledGateways.push({
-        id: 'local_pickup',
-        title: 'Ritiro in sede',
-        description: 'Ritira il tuo ordine direttamente presso la nostra sede.',
-        order: 99,
-      });
-
-      enabledGateways.sort((a: any, b: any) => (a.order || 0) - (b.order || 0));
+      enabledGateways.sort((a: any, b: any) => a.order - b.order);
       res.json(enabledGateways);
     } catch (error: any) {
       console.error("Payment gateways error:", error.message);

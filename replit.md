@@ -105,6 +105,13 @@ server/
 - GET/PUT /api/admin/hidden-categories - Manage hidden category IDs (auth required)
 
 ## Recent Changes
+- 2026-02-25: Order funnel refinements — cart images, payment methods cleanup, address UX
+  - Cart product images changed from cover to contain (show full image without cropping)
+  - Payment gateways: filtered blank/duplicate entries, removed hidden gateways (Revolut Pay, separate Apple/Google Pay plugins)
+  - Payment order: Carta di Credito, Digital Wallet, PayPal, Scalapay, Klarna, Bonifico, Contrassegno, Ritiro in sede
+  - WooCommerce "cheque" gateway repurposed as "Ritiro in sede" with storefront icon
+  - Fixed PAYMENT_ICONS mapping for all active gateways (revolut_payment_request for Digital Wallet)
+  - Each payment method creates correct WooCommerce order (pending for online, on-hold for bacs, cheque for pickup)
 - 2026-02-25: UX improvements batch — pull-to-refresh, smart addresses, haptics, admin category management
   - Pull-to-refresh on orders list (FlatList RefreshControl) and order detail (ScrollView RefreshControl)
   - Smart address selection in checkout: saved addresses shown as compact cards with "Modifica" button, auto-collapsed when pre-filled from profile

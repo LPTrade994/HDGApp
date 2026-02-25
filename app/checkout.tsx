@@ -11,18 +11,14 @@ import { useAuth } from '@/contexts/AuthContext';
 import { apiRequest, getQueryFn } from '@/lib/query-client';
 
 const PAYMENT_ICONS: Record<string, { icon: string; color?: string }> = {
-  'revolut_cc': { icon: 'card-outline' },
-  'stripe': { icon: 'card-outline' },
+  'revolut_cc': { icon: 'card-outline', color: Colors.dark.accent },
+  'revolut_payment_request': { icon: 'wallet-outline', color: '#fff' },
   'ppcp-gateway': { icon: 'logo-paypal', color: '#0070BA' },
-  'paypal': { icon: 'logo-paypal', color: '#0070BA' },
-  'apple_pay': { icon: 'logo-apple' },
-  'google_pay': { icon: 'logo-google' },
   'scalapay': { icon: 'timer-outline', color: '#6B4EFF' },
   'klarna_payments': { icon: 'time-outline', color: '#FFB3C7' },
   'bacs': { icon: 'business-outline' },
   'cod': { icon: 'cash-outline', color: Colors.dark.success },
-  'local_pickup': { icon: 'storefront-outline', color: Colors.dark.warning },
-  'cheque': { icon: 'document-text-outline' },
+  'cheque': { icon: 'storefront-outline', color: Colors.dark.warning },
 };
 
 function getPaymentIcon(id: string) {
@@ -108,7 +104,7 @@ export default function CheckoutScreen() {
   const gateways = gatewaysQuery.data || [];
 
   const shippingCost = total >= 39.99 ? 0 : 5.99;
-  const isPickup = selectedPayment === 'local_pickup';
+  const isPickup = selectedPayment === 'cheque';
   const finalShipping = isPickup ? 0 : shippingCost;
   const grandTotal = total + finalShipping;
 
@@ -153,7 +149,7 @@ export default function CheckoutScreen() {
         : { ...shipping };
 
       const orderData: any = {
-        payment_method: selectedPayment === 'local_pickup' ? 'cod' : selectedPayment,
+        payment_method: isPickup ? 'cheque' : selectedPayment,
         payment_method_title: selectedGateway?.title || selectedPayment,
         set_paid: false,
         customer_id: isGuest ? 0 : (customer?.id || 0),
@@ -199,7 +195,7 @@ export default function CheckoutScreen() {
 
   if (success) {
     const selectedGateway = gateways.find((g: any) => g.id === selectedPayment);
-    const needsOnlinePayment = ['revolut_cc', 'stripe', 'ppcp-gateway', 'paypal', 'scalapay', 'klarna_payments', 'apple_pay', 'google_pay'].includes(selectedPayment);
+    const needsOnlinePayment = ['revolut_cc', 'revolut_payment_request', 'ppcp-gateway', 'scalapay', 'klarna_payments'].includes(selectedPayment);
 
     return (
       <View style={[styles.container, styles.centered]}>

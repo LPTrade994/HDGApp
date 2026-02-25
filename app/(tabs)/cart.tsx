@@ -24,7 +24,7 @@ function CartItemRow({ item }: { item: CartItem }) {
     <View style={styles.itemRow}>
       <View style={styles.itemImageWrap}>
         {item.image ? (
-          <Image source={{ uri: item.image }} style={styles.itemImage} contentFit="cover" />
+          <Image source={{ uri: item.image }} style={styles.itemImage} contentFit="contain" />
         ) : (
           <View style={styles.itemImagePlaceholder}>
             <Ionicons name="image-outline" size={24} color={Colors.dark.textTertiary} />
