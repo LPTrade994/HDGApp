@@ -64,6 +64,7 @@ export default function SearchScreen() {
   useEffect(() => {
     if (params.categoryId !== undefined) {
       setSelectedCategory(params.categoryId || '');
+      setSearchText('');
       setPage(1);
       setAllProducts([]);
     }
@@ -76,6 +77,7 @@ export default function SearchScreen() {
       else if (params.sort === 'popularity') newSort = 'popularity';
       else if (params.sort === 'rating') newSort = 'rating';
       setSortBy(newSort);
+      setSearchText('');
       setPage(1);
       setAllProducts([]);
     }
@@ -84,6 +86,7 @@ export default function SearchScreen() {
   useEffect(() => {
     if (params.onSale !== undefined) {
       setAvailability(params.onSale === 'true' ? 'on_sale' : 'available');
+      setSearchText('');
       setPage(1);
       setAllProducts([]);
     }
@@ -94,6 +97,7 @@ export default function SearchScreen() {
       if (params.stockStatus === 'onbackorder') {
         setAvailability('onbackorder');
       }
+      setSearchText('');
       setPage(1);
       setAllProducts([]);
     }
@@ -102,6 +106,9 @@ export default function SearchScreen() {
   useEffect(() => {
     if (params.q !== undefined) {
       setSearchText(params.q);
+      setSelectedCategory('');
+      setSortBy('popularity');
+      setAvailability('available');
       setPage(1);
       setAllProducts([]);
     }
