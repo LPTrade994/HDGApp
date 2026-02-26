@@ -433,17 +433,15 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter_700Bold',
   },
   filtersContainer: {
-    maxHeight: 48,
     marginBottom: 8,
   },
   filtersScroll: {
     paddingHorizontal: 20,
     gap: 8,
-    alignItems: 'center',
   },
   filterChip: {
     paddingHorizontal: 18,
-    paddingVertical: 10,
+    paddingVertical: 9,
     borderRadius: 20,
     backgroundColor: '#141414',
     borderWidth: 1,
