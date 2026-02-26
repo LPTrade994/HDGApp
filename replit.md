@@ -25,7 +25,7 @@ The application is built with Expo (React Native) for the frontend and an Expres
     - **Dynamic Content:** Homepage banners, support FAQs, and "About" page content are loaded dynamically from the admin panel.
     - **Checkout Flow:** Redesigned with full billing/shipping address forms, dynamic payment methods, guest checkout support, and order notes.
     - **Product Display:** Product cards show stock status and feature refined spacing and darker backgrounds.
-    - **Advanced Filtering:** Search screen includes a comprehensive filter modal with sorting options, price range, availability, and category selection.
+    - **Advanced Filtering:** Search screen includes a comprehensive filter modal with sorting options, platform filter (PS5/PS4/Xbox/Switch), product type filter (Videogiochi/Console/Accessori/Informatica/Trading Card/Merchandising), price range, and availability. Quick-access category chips remain at the top for fast browsing.
 
 **Backend (Express.js):**
 - **WooCommerce Proxy:** An Express server proxies WooCommerce REST API v3 requests, serving as an intermediary between the mobile app and WooCommerce.

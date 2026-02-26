@@ -37,6 +37,22 @@ const AVAILABILITY_OPTIONS: { value: AvailabilityOption; label: string; icon: st
   { value: 'on_sale', label: 'Solo in offerta', icon: 'pricetag' },
 ];
 
+const PLATFORM_OPTIONS: { id: string; label: string; icon: string }[] = [
+  { id: '79', label: 'PS5', icon: 'logo-playstation' },
+  { id: '80', label: 'PS4', icon: 'logo-playstation' },
+  { id: '82', label: 'Xbox', icon: 'logo-xbox' },
+  { id: '81', label: 'Switch', icon: 'game-controller' },
+];
+
+const PRODUCT_TYPE_OPTIONS: { id: string; label: string; icon: string }[] = [
+  { id: '75', label: 'Videogiochi', icon: 'game-controller-outline' },
+  { id: '97', label: 'Console', icon: 'tv-outline' },
+  { id: '78', label: 'Accessori', icon: 'headset-outline' },
+  { id: '76', label: 'Informatica', icon: 'desktop-outline' },
+  { id: '130', label: 'Trading Card', icon: 'layers-outline' },
+  { id: '77', label: 'Merchandising', icon: 'gift-outline' },
+];
+
 export default function SearchScreen() {
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ categoryId?: string; categoryName?: string; sort?: string; onSale?: string; stockStatus?: string; q?: string }>();
@@ -60,10 +76,14 @@ export default function SearchScreen() {
     if (params.stockStatus === 'onbackorder') return 'onbackorder';
     return 'available';
   });
+  const [selectedPlatform, setSelectedPlatform] = useState('');
+  const [selectedProductType, setSelectedProductType] = useState('');
 
   useEffect(() => {
     if (params.categoryId !== undefined) {
       setSelectedCategory(params.categoryId || '');
+      setSelectedPlatform('');
+      setSelectedProductType('');
       setSearchText('');
       setPage(1);
       setAllProducts([]);
@@ -107,6 +127,8 @@ export default function SearchScreen() {
     if (params.q !== undefined) {
       setSearchText(params.q);
       setSelectedCategory('');
+      setSelectedPlatform('');
+      setSelectedProductType('');
       setSortBy('popularity');
       setAvailability('available');
       setPage(1);
@@ -119,18 +141,26 @@ export default function SearchScreen() {
   const [tempMaxPrice, setTempMaxPrice] = useState(maxPrice);
   const [tempAvailability, setTempAvailability] = useState<AvailabilityOption>(availability);
   const [tempCategory, setTempCategory] = useState(selectedCategory);
+  const [tempPlatform, setTempPlatform] = useState(selectedPlatform);
+  const [tempProductType, setTempProductType] = useState(selectedProductType);
 
   const activeFilterCount = [
     sortBy !== 'popularity' ? 1 : 0,
     minPrice ? 1 : 0,
     maxPrice ? 1 : 0,
     availability !== 'available' ? 1 : 0,
+    selectedPlatform ? 1 : 0,
+    selectedProductType ? 1 : 0,
   ].reduce((a, b) => a + b, 0);
 
   const buildQueryString = () => {
     const parts = [`/api/products?per_page=20&page=${page}`];
     if (searchText.trim()) parts.push(`search=${encodeURIComponent(searchText.trim())}`);
-    if (selectedCategory) parts.push(`category=${selectedCategory}`);
+    const categoryParts: string[] = [];
+    if (selectedPlatform) categoryParts.push(selectedPlatform);
+    if (selectedProductType && !selectedPlatform) categoryParts.push(selectedProductType);
+    if (!selectedPlatform && !selectedProductType && selectedCategory) categoryParts.push(selectedCategory);
+    if (categoryParts.length > 0) parts.push(`category=${categoryParts[0]}`);
     if (availability === 'available') parts.push('stock_status=instock,onbackorder');
     else if (availability === 'instock') parts.push('stock_status=instock');
     else if (availability === 'onbackorder') parts.push('stock_status=onbackorder');
@@ -168,7 +198,7 @@ export default function SearchScreen() {
   useEffect(() => {
     setPage(1);
     setAllProducts([]);
-  }, [searchText, selectedCategory, sortBy, minPrice, maxPrice, availability]);
+  }, [searchText, selectedCategory, sortBy, minPrice, maxPrice, availability, selectedPlatform, selectedProductType]);
 
   const categories = (categoriesQuery.data || []).filter((c: any) => c.parent === 0);
   const hasMore = productsQuery.data?.totalPages ? page < productsQuery.data.totalPages : false;
@@ -185,6 +215,8 @@ export default function SearchScreen() {
     setTempMaxPrice(maxPrice);
     setTempAvailability(availability);
     setTempCategory(selectedCategory);
+    setTempPlatform(selectedPlatform);
+    setTempProductType(selectedProductType);
     setShowFilters(true);
   };
 
@@ -194,6 +226,8 @@ export default function SearchScreen() {
     setMaxPrice(tempMaxPrice);
     setAvailability(tempAvailability);
     setSelectedCategory(tempCategory);
+    setSelectedPlatform(tempPlatform);
+    setSelectedProductType(tempProductType);
     setShowFilters(false);
   };
 
@@ -203,6 +237,8 @@ export default function SearchScreen() {
     setTempMaxPrice('');
     setTempAvailability('available');
     setTempCategory('');
+    setTempPlatform('');
+    setTempProductType('');
   };
 
   const renderItem = useCallback(({ item, index }: { item: any; index: number }) => (
@@ -348,6 +384,52 @@ export default function SearchScreen() {
             </View>
 
             <View style={styles.filterSection}>
+              <Text style={styles.filterSectionTitle}>Piattaforma</Text>
+              <View style={styles.filterOptionsGrid}>
+                <Pressable
+                  style={[styles.platformOption, !tempPlatform && styles.platformOptionActive]}
+                  onPress={() => setTempPlatform('')}
+                >
+                  <Ionicons name="apps-outline" size={18} color={!tempPlatform ? Colors.dark.accent : Colors.dark.textSecondary} />
+                  <Text style={[styles.platformOptionText, !tempPlatform && styles.platformOptionTextActive]}>Tutte</Text>
+                </Pressable>
+                {PLATFORM_OPTIONS.map((p) => (
+                  <Pressable
+                    key={p.id}
+                    style={[styles.platformOption, tempPlatform === p.id && styles.platformOptionActive]}
+                    onPress={() => setTempPlatform(tempPlatform === p.id ? '' : p.id)}
+                  >
+                    <Ionicons name={p.icon as any} size={18} color={tempPlatform === p.id ? Colors.dark.accent : Colors.dark.textSecondary} />
+                    <Text style={[styles.platformOptionText, tempPlatform === p.id && styles.platformOptionTextActive]}>{p.label}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+
+            <View style={styles.filterSection}>
+              <Text style={styles.filterSectionTitle}>Tipo prodotto</Text>
+              <View style={styles.filterOptionsGrid}>
+                <Pressable
+                  style={[styles.platformOption, !tempProductType && styles.platformOptionActive]}
+                  onPress={() => setTempProductType('')}
+                >
+                  <Ionicons name="grid-outline" size={18} color={!tempProductType ? Colors.dark.accent : Colors.dark.textSecondary} />
+                  <Text style={[styles.platformOptionText, !tempProductType && styles.platformOptionTextActive]}>Tutti</Text>
+                </Pressable>
+                {PRODUCT_TYPE_OPTIONS.map((t) => (
+                  <Pressable
+                    key={t.id}
+                    style={[styles.platformOption, tempProductType === t.id && styles.platformOptionActive]}
+                    onPress={() => setTempProductType(tempProductType === t.id ? '' : t.id)}
+                  >
+                    <Ionicons name={t.icon as any} size={18} color={tempProductType === t.id ? Colors.dark.accent : Colors.dark.textSecondary} />
+                    <Text style={[styles.platformOptionText, tempProductType === t.id && styles.platformOptionTextActive]}>{t.label}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+
+            <View style={styles.filterSection}>
               <Text style={styles.filterSectionTitle}>Prezzo</Text>
               <View style={styles.priceRow}>
                 <View style={styles.priceInputWrap}>
@@ -398,33 +480,6 @@ export default function SearchScreen() {
                     {tempAvailability === opt.value && (
                       <Ionicons name="checkmark" size={18} color={Colors.dark.accent} style={{ marginLeft: 'auto' }} />
                     )}
-                  </Pressable>
-                ))}
-              </View>
-            </View>
-
-            <View style={styles.filterSection}>
-              <Text style={styles.filterSectionTitle}>Categoria</Text>
-              <View style={styles.categoryList}>
-                <Pressable
-                  style={[styles.categoryOption, tempCategory === '' && styles.categoryOptionActive]}
-                  onPress={() => setTempCategory('')}
-                >
-                  <Text style={[styles.categoryOptionText, tempCategory === '' && styles.categoryOptionTextActive]}>
-                    Tutte le categorie
-                  </Text>
-                  {tempCategory === '' && <Ionicons name="checkmark" size={18} color={Colors.dark.accent} />}
-                </Pressable>
-                {categories.map((cat: any) => (
-                  <Pressable
-                    key={cat.id}
-                    style={[styles.categoryOption, tempCategory === String(cat.id) && styles.categoryOptionActive]}
-                    onPress={() => setTempCategory(String(cat.id))}
-                  >
-                    <Text style={[styles.categoryOptionText, tempCategory === String(cat.id) && styles.categoryOptionTextActive]}>
-                      {decodeHtml(cat.name)}
-                    </Text>
-                    {tempCategory === String(cat.id) && <Ionicons name="checkmark" size={18} color={Colors.dark.accent} />}
                   </Pressable>
                 ))}
               </View>
@@ -625,6 +680,30 @@ const styles = StyleSheet.create({
   },
   filterOptionTextActive: {
     color: Colors.dark.accent,
+  },
+  platformOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 20,
+    backgroundColor: '#141414',
+    borderWidth: 1,
+    borderColor: Colors.dark.border,
+  },
+  platformOptionActive: {
+    backgroundColor: Colors.dark.accentLight,
+    borderColor: Colors.dark.accent,
+  },
+  platformOptionText: {
+    fontSize: 14,
+    fontFamily: 'Inter_500Medium',
+    color: Colors.dark.textSecondary,
+  },
+  platformOptionTextActive: {
+    color: Colors.dark.accent,
+    fontFamily: 'Inter_600SemiBold',
   },
   priceRow: {
     flexDirection: 'row',
