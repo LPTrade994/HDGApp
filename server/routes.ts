@@ -78,9 +78,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (req.query.featured) params.featured = req.query.featured as string;
       if (req.query.min_price) params.min_price = req.query.min_price as string;
       if (req.query.max_price) params.max_price = req.query.max_price as string;
-      if (req.query.stock_status) params.stock_status = req.query.stock_status as string;
+      const stockFilter = req.query.stock_status as string | undefined;
+      if (stockFilter && !stockFilter.includes(',')) {
+        params.stock_status = stockFilter;
+      }
       const result = await wcFetch("/products", params);
-      res.json({ products: result.data, totalPages: result.totalPages, total: result.total });
+      let products = result.data;
+      if (stockFilter && stockFilter.includes(',')) {
+        const allowedStatuses = stockFilter.split(',');
+        products = products.filter((p: any) => allowedStatuses.includes(p.stock_status));
+      }
+      res.json({ products, totalPages: result.totalPages, total: result.total });
     } catch (error: any) {
       console.error("Products error:", error.message);
       res.status(500).json({ error: error.message });

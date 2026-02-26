@@ -19,7 +19,7 @@ function decodeHtml(html: string): string {
 }
 
 type SortOption = 'popularity' | 'date_desc' | 'price_asc' | 'price_desc' | 'rating';
-type AvailabilityOption = 'all' | 'instock' | 'on_sale';
+type AvailabilityOption = 'available' | 'all' | 'instock' | 'onbackorder' | 'on_sale';
 
 const SORT_OPTIONS: { value: SortOption; label: string }[] = [
   { value: 'popularity', label: 'Più popolari' },
@@ -29,10 +29,12 @@ const SORT_OPTIONS: { value: SortOption; label: string }[] = [
   { value: 'rating', label: 'Più venduti' },
 ];
 
-const AVAILABILITY_OPTIONS: { value: AvailabilityOption; label: string }[] = [
-  { value: 'all', label: 'Tutti' },
-  { value: 'instock', label: 'Solo disponibili' },
-  { value: 'on_sale', label: 'Solo in offerta' },
+const AVAILABILITY_OPTIONS: { value: AvailabilityOption; label: string; icon: string }[] = [
+  { value: 'available', label: 'Disponibili', icon: 'checkmark-circle' },
+  { value: 'all', label: 'Tutti (anche esauriti)', icon: 'apps' },
+  { value: 'instock', label: 'Solo in stock', icon: 'cube' },
+  { value: 'onbackorder', label: 'Pre-ordini / In arrivo', icon: 'time' },
+  { value: 'on_sale', label: 'Solo in offerta', icon: 'pricetag' },
 ];
 
 export default function SearchScreen() {
@@ -54,7 +56,7 @@ export default function SearchScreen() {
   const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
   const [availability, setAvailability] = useState<AvailabilityOption>(
-    params.onSale === 'true' ? 'on_sale' : 'all'
+    params.onSale === 'true' ? 'on_sale' : 'available'
   );
 
   const [tempSort, setTempSort] = useState<SortOption>(sortBy);
@@ -67,15 +69,17 @@ export default function SearchScreen() {
     sortBy !== 'popularity' ? 1 : 0,
     minPrice ? 1 : 0,
     maxPrice ? 1 : 0,
-    availability !== 'all' ? 1 : 0,
+    availability !== 'available' ? 1 : 0,
   ].reduce((a, b) => a + b, 0);
 
   const buildQueryString = () => {
     const parts = [`/api/products?per_page=20&page=${page}`];
     if (searchText.trim()) parts.push(`search=${encodeURIComponent(searchText.trim())}`);
     if (selectedCategory) parts.push(`category=${selectedCategory}`);
-    if (availability === 'on_sale') parts.push('on_sale=true');
-    if (availability === 'instock') parts.push('stock_status=instock');
+    if (availability === 'available') parts.push('stock_status=instock,onbackorder');
+    else if (availability === 'instock') parts.push('stock_status=instock');
+    else if (availability === 'onbackorder') parts.push('stock_status=onbackorder');
+    else if (availability === 'on_sale') parts.push('on_sale=true');
     if (minPrice) parts.push(`min_price=${minPrice}`);
     if (maxPrice) parts.push(`max_price=${maxPrice}`);
     if (sortBy === 'popularity') parts.push('orderby=popularity&order=desc');
@@ -142,7 +146,7 @@ export default function SearchScreen() {
     setTempSort('popularity');
     setTempMinPrice('');
     setTempMaxPrice('');
-    setTempAvailability('all');
+    setTempAvailability('available');
     setTempCategory('');
   };
 
@@ -309,16 +313,24 @@ export default function SearchScreen() {
 
             <View style={styles.filterSection}>
               <Text style={styles.filterSectionTitle}>Disponibilità</Text>
-              <View style={styles.filterOptionsGrid}>
+              <View style={styles.availabilityList}>
                 {AVAILABILITY_OPTIONS.map((opt) => (
                   <Pressable
                     key={opt.value}
-                    style={[styles.filterOption, tempAvailability === opt.value && styles.filterOptionActive]}
+                    style={[styles.availabilityOption, tempAvailability === opt.value && styles.availabilityOptionActive]}
                     onPress={() => setTempAvailability(opt.value)}
                   >
-                    <Text style={[styles.filterOptionText, tempAvailability === opt.value && styles.filterOptionTextActive]}>
+                    <Ionicons
+                      name={opt.icon as any}
+                      size={18}
+                      color={tempAvailability === opt.value ? Colors.dark.accent : Colors.dark.textSecondary}
+                    />
+                    <Text style={[styles.availabilityOptionText, tempAvailability === opt.value && styles.availabilityOptionTextActive]}>
                       {opt.label}
                     </Text>
+                    {tempAvailability === opt.value && (
+                      <Ionicons name="checkmark" size={18} color={Colors.dark.accent} style={{ marginLeft: 'auto' }} />
+                    )}
                   </Pressable>
                 ))}
               </View>
@@ -590,6 +602,29 @@ const styles = StyleSheet.create({
     color: Colors.dark.textSecondary,
   },
   categoryOptionTextActive: {
+    color: Colors.dark.accent,
+    fontFamily: 'Inter_600SemiBold',
+  },
+  availabilityList: {
+    gap: 2,
+  },
+  availabilityOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 13,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+  },
+  availabilityOptionActive: {
+    backgroundColor: 'rgba(238, 49, 36, 0.08)',
+  },
+  availabilityOptionText: {
+    fontSize: 15,
+    fontFamily: 'Inter_500Medium',
+    color: Colors.dark.textSecondary,
+  },
+  availabilityOptionTextActive: {
     color: Colors.dark.accent,
     fontFamily: 'Inter_600SemiBold',
   },
