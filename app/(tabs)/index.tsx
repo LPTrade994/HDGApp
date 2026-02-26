@@ -1,5 +1,5 @@
 import { useCallback, useState, useRef, useEffect, useMemo } from 'react';
-import { StyleSheet, Text, View, ScrollView, FlatList, Pressable, RefreshControl, Platform, Dimensions, Modal, Animated } from 'react-native';
+import { StyleSheet, Text, View, ScrollView, FlatList, Pressable, RefreshControl, Platform, Dimensions, Modal, Animated, TextInput } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
@@ -50,6 +50,17 @@ export default function HomeScreen() {
   const scrollY = useRef(new Animated.Value(0)).current;
   const topPadding = Platform.OS === 'web' ? 67 : insets.top;
   const { itemCount } = useCart();
+  const [headerSearch, setHeaderSearch] = useState('');
+  const searchInputRef = useRef<TextInput>(null);
+
+  const handleSearchSubmit = () => {
+    const q = headerSearch.trim();
+    if (q) {
+      router.push({ pathname: '/(tabs)/search', params: { q } });
+      setHeaderSearch('');
+      searchInputRef.current?.blur();
+    }
+  };
 
   const HEADER_SCROLL_THRESHOLD = 80;
   const logoOpacity = scrollY.interpolate({
@@ -265,14 +276,27 @@ export default function HomeScreen() {
                 contentPosition="left"
               />
             </Animated.View>
-            <Animated.View style={[styles.searchLayer, { opacity: searchBarOpacity, pointerEvents: 'box-none' as any }]}>
-              <Pressable
-                style={styles.searchBarBtn}
-                onPress={() => router.push('/(tabs)/search')}
-              >
+            <Animated.View style={[styles.searchLayer, { opacity: searchBarOpacity }]}>
+              <View style={styles.searchBarBtn}>
                 <Ionicons name="search" size={17} color={Colors.dark.textSecondary} />
-                <Text style={styles.searchBarPlaceholder}>Cerca prodotti...</Text>
-              </Pressable>
+                <TextInput
+                  ref={searchInputRef}
+                  style={styles.searchBarInput}
+                  placeholder="Cerca prodotti..."
+                  placeholderTextColor={Colors.dark.textTertiary}
+                  value={headerSearch}
+                  onChangeText={setHeaderSearch}
+                  onSubmitEditing={handleSearchSubmit}
+                  returnKeyType="search"
+                  autoCorrect={false}
+                  autoCapitalize="none"
+                />
+                {headerSearch.length > 0 && (
+                  <Pressable onPress={() => setHeaderSearch('')} hitSlop={8}>
+                    <Ionicons name="close-circle" size={16} color={Colors.dark.textTertiary} />
+                  </Pressable>
+                )}
+              </View>
             </Animated.View>
           </View>
           <View style={styles.headerActions}>
@@ -600,10 +624,14 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.06)',
   },
-  searchBarPlaceholder: {
+  searchBarInput: {
+    flex: 1,
     fontSize: 14,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textTertiary,
+    color: Colors.dark.text,
+    padding: 0,
+    margin: 0,
+    height: 38,
   },
   headerLogo: {
     height: 32,

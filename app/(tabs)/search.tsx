@@ -39,9 +39,9 @@ const AVAILABILITY_OPTIONS: { value: AvailabilityOption; label: string; icon: st
 
 export default function SearchScreen() {
   const insets = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ categoryId?: string; categoryName?: string; sort?: string; onSale?: string; stockStatus?: string }>();
+  const params = useLocalSearchParams<{ categoryId?: string; categoryName?: string; sort?: string; onSale?: string; stockStatus?: string; q?: string }>();
   const topPadding = Platform.OS === 'web' ? 67 : insets.top;
-  const [searchText, setSearchText] = useState('');
+  const [searchText, setSearchText] = useState(params.q || '');
   const [selectedCategory, setSelectedCategory] = useState(params.categoryId || '');
   const [page, setPage] = useState(1);
   const [allProducts, setAllProducts] = useState<any[]>([]);
@@ -98,6 +98,14 @@ export default function SearchScreen() {
       setAllProducts([]);
     }
   }, [params.stockStatus]);
+
+  useEffect(() => {
+    if (params.q !== undefined) {
+      setSearchText(params.q);
+      setPage(1);
+      setAllProducts([]);
+    }
+  }, [params.q]);
 
   const [tempSort, setTempSort] = useState<SortOption>(sortBy);
   const [tempMinPrice, setTempMinPrice] = useState(minPrice);
