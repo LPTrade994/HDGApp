@@ -276,7 +276,8 @@ export default function SearchScreen() {
         keyExtractor={(item, index) => `${item.id}-${index}`}
         renderItem={renderItem}
         numColumns={2}
-        contentContainerStyle={styles.gridContent}
+        style={{ flex: 1 }}
+        contentContainerStyle={[styles.gridContent, { flexGrow: 0 }]}
         showsVerticalScrollIndicator={false}
         onEndReached={loadMore}
         onEndReachedThreshold={0.5}
