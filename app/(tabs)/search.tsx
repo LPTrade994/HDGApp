@@ -285,7 +285,7 @@ export default function SearchScreen() {
           productsQuery.isLoading ? (
             <View style={styles.loadingGrid}>
               {Array.from({ length: 6 }).map((_, i) => (
-                <View key={i} style={[styles.gridItem, i % 2 === 0 ? { paddingRight: 8 } : { paddingLeft: 8 }]}>
+                <View key={i} style={[styles.loadingGridItem, i % 2 === 0 ? { paddingRight: 8 } : { paddingLeft: 8 }]}>
                   <ProductCardSkeleton fullWidth />
                 </View>
               ))}
@@ -532,6 +532,10 @@ const styles = StyleSheet.create({
   loadingGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
+  },
+  loadingGridItem: {
+    width: '50%',
+    marginBottom: 16,
   },
   empty: {
     alignItems: 'center',
