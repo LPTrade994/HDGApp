@@ -1,7 +1,9 @@
-import { createContext, useContext, useState, useEffect, useMemo, useCallback, ReactNode } from 'react';
+import { createContext, useContext, useState, useEffect, useMemo, useCallback, ReactNode, useRef } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import { Platform } from 'react-native';
+import { useAuth } from './AuthContext';
+import { apiRequest } from '@/lib/query-client';
 
 export interface WishlistItem {
   id: number;
@@ -11,6 +13,9 @@ export interface WishlistItem {
   sale_price: string;
   image: string;
   on_sale: boolean;
+  stock_status?: string;
+  price_at_add?: number;
+  notifyBackInStock?: boolean;
 }
 
 interface WishlistContextValue {
@@ -19,21 +24,37 @@ interface WishlistContextValue {
   removeItem: (productId: number) => void;
   toggleItem: (product: any) => void;
   isInWishlist: (productId: number) => boolean;
+  toggleNotifyBackInStock: (productId: number) => void;
+  updateItemsFromLiveData: (liveProducts: any[]) => void;
   itemCount: number;
+  isSyncing: boolean;
 }
 
 const WishlistContext = createContext<WishlistContextValue | null>(null);
 
 export function WishlistProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<WishlistItem[]>([]);
+  const [isSyncing, setIsSyncing] = useState(false);
+  const { customer, isLoggedIn } = useAuth();
+  const prevCustomerIdRef = useRef<number | null>(null);
+  const initialLoadDone = useRef(false);
 
   useEffect(() => {
     loadWishlist();
   }, []);
 
   useEffect(() => {
+    if (!initialLoadDone.current) return;
     AsyncStorage.setItem('hdg_wishlist', JSON.stringify(items));
   }, [items]);
+
+  useEffect(() => {
+    const customerId = customer?.id || null;
+    if (customerId && customerId !== prevCustomerIdRef.current) {
+      syncWithServer(customerId);
+    }
+    prevCustomerIdRef.current = customerId;
+  }, [customer?.id]);
 
   async function loadWishlist() {
     try {
@@ -42,32 +63,113 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
     } catch (e) {
       console.error('Failed to load wishlist:', e);
     }
+    initialLoadDone.current = true;
+  }
+
+  async function syncWithServer(customerId: number) {
+    try {
+      setIsSyncing(true);
+      const res = await apiRequest('GET', `/api/wishlist/${customerId}`);
+      const serverItems: any[] = await res.json();
+
+      setItems(prev => {
+        const serverMap = new Map<number, any>();
+        for (const si of serverItems) {
+          serverMap.set(si.product_id, si);
+        }
+
+        const merged: WishlistItem[] = [];
+        const seenIds = new Set<number>();
+
+        for (const si of serverItems) {
+          seenIds.add(si.product_id);
+          const localItem = prev.find(li => li.id === si.product_id);
+          merged.push({
+            id: si.product_id,
+            name: si.product_name || localItem?.name || '',
+            price: localItem?.price || String(si.price_at_add || '0'),
+            regular_price: localItem?.regular_price || String(si.price_at_add || '0'),
+            sale_price: localItem?.sale_price || '',
+            image: localItem?.image || '',
+            on_sale: localItem?.on_sale || false,
+            stock_status: localItem?.stock_status,
+            price_at_add: parseFloat(si.price_at_add) || 0,
+            notifyBackInStock: si.notify_back_in_stock || false,
+          });
+        }
+
+        for (const li of prev) {
+          if (!seenIds.has(li.id)) {
+            merged.push(li);
+            serverAddItem(customerId, li);
+          }
+        }
+
+        return merged;
+      });
+    } catch (e) {
+      console.error('Failed to sync wishlist:', e);
+    } finally {
+      setIsSyncing(false);
+    }
+  }
+
+  async function serverAddItem(customerId: number, item: WishlistItem) {
+    try {
+      await apiRequest('POST', '/api/wishlist', {
+        customerId,
+        productId: item.id,
+        productName: item.name,
+        priceAtAdd: parseFloat(item.price || '0'),
+        notifyBackInStock: item.notifyBackInStock || false,
+      });
+    } catch (e) {
+      console.error('Failed to add item to server wishlist:', e);
+    }
+  }
+
+  async function serverRemoveItem(customerId: number, productId: number) {
+    try {
+      await apiRequest('DELETE', `/api/wishlist/${customerId}/${productId}`);
+    } catch (e) {
+      console.error('Failed to remove item from server wishlist:', e);
+    }
   }
 
   const addItem = useCallback((product: any) => {
     if (Platform.OS !== 'web') {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     }
+    const newItem: WishlistItem = {
+      id: product.id,
+      name: product.name,
+      price: product.price,
+      regular_price: product.regular_price,
+      sale_price: product.sale_price,
+      image: product.images?.[0]?.src || '',
+      on_sale: product.on_sale,
+      stock_status: product.stock_status,
+      price_at_add: parseFloat(product.price || '0'),
+      notifyBackInStock: false,
+    };
     setItems(prev => {
       if (prev.some(i => i.id === product.id)) return prev;
-      return [...prev, {
-        id: product.id,
-        name: product.name,
-        price: product.price,
-        regular_price: product.regular_price,
-        sale_price: product.sale_price,
-        image: product.images?.[0]?.src || '',
-        on_sale: product.on_sale,
-      }];
+      return [...prev, newItem];
     });
-  }, []);
+    if (customer?.id) {
+      serverAddItem(customer.id, newItem);
+    }
+  }, [customer?.id]);
 
   const removeItem = useCallback((productId: number) => {
     if (Platform.OS !== 'web') {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     }
     setItems(prev => prev.filter(i => i.id !== productId));
-  }, []);
+    if (customer?.id) {
+      serverRemoveItem(customer.id, productId);
+    }
+  }, [customer?.id]);
 
   const toggleItem = useCallback((product: any) => {
     if (items.some(i => i.id === product.id)) {
@@ -81,14 +183,50 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
     return items.some(i => i.id === productId);
   }, [items]);
 
+  const updateItemsFromLiveData = useCallback((liveProducts: any[]) => {
+    setItems(prev => prev.map(item => {
+      const live = liveProducts.find((p: any) => p.id === item.id);
+      if (!live) return item;
+      return {
+        ...item,
+        name: live.name || item.name,
+        price: live.price || item.price,
+        regular_price: live.regular_price || item.regular_price,
+        sale_price: live.sale_price || item.sale_price,
+        image: live.images?.[0]?.src || item.image,
+        on_sale: live.on_sale ?? item.on_sale,
+        stock_status: live.stock_status || item.stock_status,
+      };
+    }));
+  }, []);
+
+  const toggleNotifyBackInStock = useCallback((productId: number) => {
+    setItems(prev => prev.map(item => {
+      if (item.id !== productId) return item;
+      const newVal = !item.notifyBackInStock;
+      if (customer?.id) {
+        apiRequest('PATCH', `/api/wishlist/${customer.id}/${productId}`, {
+          notifyBackInStock: newVal,
+        }).catch(e => console.error('Failed to update notify preference:', e));
+      }
+      return { ...item, notifyBackInStock: newVal };
+    }));
+    if (Platform.OS !== 'web') {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    }
+  }, [customer?.id]);
+
   const value = useMemo(() => ({
     items,
     addItem,
     removeItem,
     toggleItem,
     isInWishlist,
+    toggleNotifyBackInStock,
+    updateItemsFromLiveData,
     itemCount: items.length,
-  }), [items, addItem, removeItem, toggleItem, isInWishlist]);
+    isSyncing,
+  }), [items, addItem, removeItem, toggleItem, isInWishlist, toggleNotifyBackInStock, updateItemsFromLiveData, isSyncing]);
 
   return (
     <WishlistContext.Provider value={value}>

@@ -3,6 +3,9 @@ import { createServer, type Server } from "node:http";
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 import { pool } from "./db";
+import { Expo, type ExpoPushMessage } from "expo-server-sdk";
+
+const expoServer = new Expo();
 
 const WC_BASE_URL = (process.env.WC_STORE_URL || "https://hdgaming.it") + "/wp-json/wc/v3";
 const WC_KEY = process.env.WC_CONSUMER_KEY || "";
@@ -91,6 +94,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({ products, totalPages: result.totalPages, total: result.total });
     } catch (error: any) {
       console.error("Products error:", error.message);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/products/batch", async (req: Request, res: Response) => {
+    try {
+      const ids = (req.query.ids as string) || '';
+      if (!ids) return res.json([]);
+      const { data } = await wcFetch("/products", { include: ids, per_page: "50" });
+      res.json(data);
+    } catch (error: any) {
+      console.error("Products batch error:", error.message);
       res.status(500).json({ error: error.message });
     }
   });
@@ -361,6 +376,190 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/wishlist/:customerId", async (req: Request, res: Response) => {
+    try {
+      const { customerId } = req.params;
+      const result = await pool.query(
+        "SELECT * FROM wishlist_items WHERE customer_id = $1 ORDER BY created_at DESC",
+        [customerId]
+      );
+      res.json(result.rows);
+    } catch (error: any) {
+      console.error("Get wishlist error:", error.message);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/wishlist", async (req: Request, res: Response) => {
+    try {
+      const { customerId, productId, productName, priceAtAdd, notifyBackInStock } = req.body;
+      if (!customerId || !productId) {
+        return res.status(400).json({ error: "customerId e productId obbligatori" });
+      }
+      const result = await pool.query(
+        `INSERT INTO wishlist_items (customer_id, product_id, product_name, price_at_add, notify_back_in_stock)
+         VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (customer_id, product_id) DO UPDATE SET
+           product_name = COALESCE($3, wishlist_items.product_name),
+           price_at_add = COALESCE($4, wishlist_items.price_at_add)
+         RETURNING *`,
+        [customerId, productId, productName || '', priceAtAdd || 0, notifyBackInStock || false]
+      );
+      res.json(result.rows[0]);
+    } catch (error: any) {
+      console.error("Add wishlist error:", error.message);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.delete("/api/wishlist/:customerId/:productId", async (req: Request, res: Response) => {
+    try {
+      const { customerId, productId } = req.params;
+      await pool.query(
+        "DELETE FROM wishlist_items WHERE customer_id = $1 AND product_id = $2",
+        [customerId, productId]
+      );
+      res.json({ success: true });
+    } catch (error: any) {
+      console.error("Remove wishlist error:", error.message);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.patch("/api/wishlist/:customerId/:productId", async (req: Request, res: Response) => {
+    try {
+      const { customerId, productId } = req.params;
+      const { notifyBackInStock } = req.body;
+      const result = await pool.query(
+        `UPDATE wishlist_items SET notify_back_in_stock = $1, notified_back_in_stock = CASE WHEN $1 = TRUE THEN FALSE ELSE notified_back_in_stock END
+         WHERE customer_id = $2 AND product_id = $3 RETURNING *`,
+        [notifyBackInStock, customerId, productId]
+      );
+      if (result.rows.length === 0) {
+        return res.status(404).json({ error: "Elemento non trovato" });
+      }
+      res.json(result.rows[0]);
+    } catch (error: any) {
+      console.error("Update wishlist error:", error.message);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/wishlist/product/:productId/count", async (req: Request, res: Response) => {
+    try {
+      const { productId } = req.params;
+      const result = await pool.query(
+        "SELECT COUNT(*) FROM wishlist_items WHERE product_id = $1",
+        [productId]
+      );
+      res.json({ count: parseInt(result.rows[0].count) });
+    } catch (error: any) {
+      console.error("Wishlist count error:", error.message);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   const httpServer = createServer(app);
+
+  startBackInStockChecker();
+
   return httpServer;
+}
+
+async function checkBackInStock() {
+  const client = await pool.connect();
+  try {
+    const lockResult = await client.query("SELECT pg_try_advisory_lock(42424242)");
+    if (!lockResult.rows[0].pg_try_advisory_lock) {
+      client.release();
+      return;
+    }
+
+    const pendingItems = await pool.query(
+      `SELECT wi.product_id, wi.product_name, wi.customer_id
+       FROM wishlist_items wi
+       WHERE wi.notify_back_in_stock = TRUE AND wi.notified_back_in_stock = FALSE`
+    );
+
+    if (pendingItems.rows.length === 0) return;
+
+    const productIds = [...new Set(pendingItems.rows.map((r: any) => r.product_id))];
+
+    const productStatuses: Record<number, string> = {};
+    for (let i = 0; i < productIds.length; i += 10) {
+      const batch = productIds.slice(i, i + 10);
+      try {
+        const { data } = await wcFetch("/products", {
+          include: batch.join(","),
+          per_page: "10",
+        });
+        for (const p of data) {
+          productStatuses[p.id] = p.stock_status;
+        }
+      } catch (e: any) {
+        console.error("Back-in-stock WC fetch error:", e.message);
+      }
+    }
+
+    const restockedProducts = productIds.filter(
+      (pid) => productStatuses[pid] === "instock" || productStatuses[pid] === "onbackorder"
+    );
+
+    if (restockedProducts.length === 0) return;
+
+    for (const productId of restockedProducts) {
+      const watchers = pendingItems.rows.filter((r: any) => r.product_id === productId);
+      const customerIds = watchers.map((w: any) => w.customer_id);
+      const productName = watchers[0]?.product_name || "Prodotto";
+
+      const tokensResult = await pool.query(
+        `SELECT token FROM push_tokens WHERE customer_id = ANY($1)`,
+        [customerIds]
+      );
+
+      const validTokens = tokensResult.rows
+        .map((r: any) => r.token)
+        .filter((t: string) => Expo.isExpoPushToken(t));
+
+      if (validTokens.length > 0) {
+        const messages: ExpoPushMessage[] = validTokens.map((token: string) => ({
+          to: token,
+          sound: "default" as const,
+          title: "Tornato disponibile!",
+          body: `${productName} è tornato disponibile!`,
+          data: { type: "back_in_stock", productId, screen: `/product/${productId}` },
+        }));
+
+        const chunks = expoServer.chunkPushNotifications(messages);
+        for (const chunk of chunks) {
+          try {
+            await expoServer.sendPushNotificationsAsync(chunk);
+          } catch (e) {
+            console.error("Back-in-stock push error:", e);
+          }
+        }
+      }
+
+      await pool.query(
+        `UPDATE wishlist_items SET notified_back_in_stock = TRUE
+         WHERE product_id = $1 AND notify_back_in_stock = TRUE AND notified_back_in_stock = FALSE`,
+        [productId]
+      );
+
+      console.log(`Back-in-stock notification sent for product ${productId} to ${validTokens.length} users`);
+    }
+  } catch (error: any) {
+    console.error("Back-in-stock checker error:", error.message);
+  } finally {
+    try {
+      await client.query("SELECT pg_advisory_unlock(42424242)");
+    } catch {}
+    client.release();
+  }
+}
+
+function startBackInStockChecker() {
+  setTimeout(() => checkBackInStock(), 60000);
+  setInterval(() => checkBackInStock(), 30 * 60 * 1000);
+  console.log("Back-in-stock checker started (runs every 30 minutes)");
 }

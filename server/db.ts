@@ -155,6 +155,20 @@ export async function initDatabase() {
       END $$;
     `);
 
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS wishlist_items (
+        id SERIAL PRIMARY KEY,
+        customer_id INT NOT NULL,
+        product_id INT NOT NULL,
+        product_name TEXT NOT NULL DEFAULT '',
+        price_at_add DECIMAL(10,2) DEFAULT 0,
+        notify_back_in_stock BOOLEAN DEFAULT FALSE,
+        notified_back_in_stock BOOLEAN DEFAULT FALSE,
+        created_at TIMESTAMP DEFAULT NOW(),
+        UNIQUE(customer_id, product_id)
+      );
+    `);
+
     const featuredCheck = await client.query('SELECT COUNT(*) FROM featured_categories');
     if (parseInt(featuredCheck.rows[0].count) === 0) {
       await client.query(

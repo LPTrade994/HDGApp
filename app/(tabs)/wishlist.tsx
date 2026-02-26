@@ -1,11 +1,14 @@
-import { StyleSheet, Text, View, FlatList, Pressable, Platform } from 'react-native';
+import { StyleSheet, Text, View, FlatList, Pressable, Platform, RefreshControl, ActivityIndicator, Switch } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
+import { useState, useCallback } from 'react';
 import Colors from '@/constants/colors';
 import { useWishlist, WishlistItem } from '@/contexts/WishlistContext';
 import { useCart } from '@/contexts/CartContext';
+import { useAuth } from '@/contexts/AuthContext';
+import { apiRequest } from '@/lib/query-client';
 
 function decodeHtml(html: string): string {
   return html
@@ -16,11 +19,61 @@ function decodeHtml(html: string): string {
     .replace(/<[^>]*>/g, '');
 }
 
+function StockBadge({ status }: { status?: string }) {
+  let label = 'Disponibile';
+  let bgColor = 'rgba(52, 199, 89, 0.15)';
+  let textColor = Colors.dark.success;
+
+  if (status === 'outofstock') {
+    label = 'Esaurito';
+    bgColor = 'rgba(255, 59, 48, 0.15)';
+    textColor = Colors.dark.error;
+  } else if (status === 'onbackorder') {
+    label = 'Pre-ordine';
+    bgColor = 'rgba(0, 122, 255, 0.15)';
+    textColor = '#007AFF';
+  }
+
+  return (
+    <View style={[styles.stockBadge, { backgroundColor: bgColor }]}>
+      <View style={[styles.stockDot, { backgroundColor: textColor }]} />
+      <Text style={[styles.stockBadgeText, { color: textColor }]}>{label}</Text>
+    </View>
+  );
+}
+
+function PriceChangeIndicator({ currentPrice, priceAtAdd }: { currentPrice: number; priceAtAdd?: number }) {
+  if (!priceAtAdd || priceAtAdd === 0 || currentPrice === priceAtAdd) return null;
+
+  const diff = currentPrice - priceAtAdd;
+  const pct = Math.abs((diff / priceAtAdd) * 100).toFixed(0);
+
+  if (diff < 0) {
+    return (
+      <View style={styles.priceChangeRow}>
+        <Ionicons name="arrow-down" size={12} color={Colors.dark.success} />
+        <Text style={[styles.priceChangeText, { color: Colors.dark.success }]}>
+          -{pct}%
+        </Text>
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.priceChangeRow}>
+      <Ionicons name="arrow-up" size={12} color={Colors.dark.error} />
+      <Text style={[styles.priceChangeText, { color: Colors.dark.error }]}>
+        +{pct}%
+      </Text>
+    </View>
+  );
+}
+
 function WishlistItemCard({ item }: { item: WishlistItem }) {
-  const { removeItem } = useWishlist();
+  const { removeItem, toggleNotifyBackInStock } = useWishlist();
   const { addItem } = useCart();
   const price = parseFloat(item.price || '0');
-  const regularPrice = parseFloat(item.regular_price || '0');
+  const isOutOfStock = item.stock_status === 'outofstock';
 
   return (
     <Pressable
@@ -42,38 +95,71 @@ function WishlistItemCard({ item }: { item: WishlistItem }) {
         )}
       </View>
       <View style={styles.cardInfo}>
-        <Text style={styles.cardName} numberOfLines={2}>{decodeHtml(item.name)}</Text>
-        <View style={styles.priceRow}>
-          {item.on_sale ? (
-            <>
-              <Text style={styles.salePrice}>{price.toFixed(2)} &euro;</Text>
-              <Text style={styles.oldPrice}>{regularPrice.toFixed(2)} &euro;</Text>
-            </>
-          ) : (
-            <Text style={styles.cardPrice}>{price.toFixed(2)} &euro;</Text>
-          )}
-        </View>
-        <View style={styles.cardActions}>
+        <View style={styles.cardTopRow}>
+          <Text style={styles.cardName} numberOfLines={2}>{decodeHtml(item.name)}</Text>
           <Pressable
-            style={styles.addCartBtn}
-            onPress={(e) => {
-              e.stopPropagation?.();
-              addItem({ ...item, images: [{ src: item.image }], stock_status: 'instock' });
-            }}
-          >
-            <Ionicons name="cart-outline" size={16} color="#fff" />
-            <Text style={styles.addCartText}>Aggiungi</Text>
-          </Pressable>
-          <Pressable
-            style={styles.removeWishBtn}
+            hitSlop={8}
             onPress={(e) => {
               e.stopPropagation?.();
               removeItem(item.id);
             }}
           >
-            <Ionicons name="heart-dislike-outline" size={18} color={Colors.dark.accent} />
+            <Ionicons name="close" size={18} color={Colors.dark.textTertiary} />
           </Pressable>
         </View>
+
+        <View style={styles.metaRow}>
+          <StockBadge status={item.stock_status} />
+          <PriceChangeIndicator currentPrice={price} priceAtAdd={item.price_at_add} />
+        </View>
+
+        <View style={styles.priceRow}>
+          {item.on_sale ? (
+            <>
+              <Text style={styles.salePrice}>{price.toFixed(2)} &euro;</Text>
+              <Text style={styles.oldPrice}>{parseFloat(item.regular_price || '0').toFixed(2)} &euro;</Text>
+            </>
+          ) : (
+            <Text style={styles.cardPrice}>{price.toFixed(2)} &euro;</Text>
+          )}
+          {item.price_at_add != null && item.price_at_add > 0 && price !== item.price_at_add && (
+            <Text style={styles.priceAtAddLabel}>
+              Aggiunto a {item.price_at_add.toFixed(2)} &euro;
+            </Text>
+          )}
+        </View>
+
+        {isOutOfStock ? (
+          <Pressable
+            style={[styles.notifyRow, item.notifyBackInStock && styles.notifyRowActive]}
+            onPress={(e) => {
+              e.stopPropagation?.();
+              toggleNotifyBackInStock(item.id);
+            }}
+          >
+            <Ionicons
+              name={item.notifyBackInStock ? 'notifications' : 'notifications-outline'}
+              size={14}
+              color={item.notifyBackInStock ? '#007AFF' : Colors.dark.textSecondary}
+            />
+            <Text style={[styles.notifyText, item.notifyBackInStock && styles.notifyTextActive]}>
+              {item.notifyBackInStock ? 'Avviso attivo' : 'Avvisami quando disponibile'}
+            </Text>
+          </Pressable>
+        ) : (
+          <View style={styles.cardActions}>
+            <Pressable
+              style={styles.addCartBtn}
+              onPress={(e) => {
+                e.stopPropagation?.();
+                addItem({ ...item, images: [{ src: item.image }], stock_status: item.stock_status || 'instock' });
+              }}
+            >
+              <Ionicons name="cart-outline" size={14} color="#fff" />
+              <Text style={styles.addCartText}>Aggiungi al carrello</Text>
+            </Pressable>
+          </View>
+        )}
       </View>
     </Pressable>
   );
@@ -81,23 +167,61 @@ function WishlistItemCard({ item }: { item: WishlistItem }) {
 
 export default function WishlistScreen() {
   const insets = useSafeAreaInsets();
-  const { items } = useWishlist();
+  const { items, isSyncing, updateItemsFromLiveData } = useWishlist();
+  const { isLoggedIn } = useAuth();
+  const [refreshing, setRefreshing] = useState(false);
   const topPadding = Platform.OS === 'web' ? 67 : insets.top;
+
+  const onRefresh = useCallback(async () => {
+    if (items.length === 0) return;
+    setRefreshing(true);
+    try {
+      const ids = items.map(i => i.id).join(',');
+      const res = await apiRequest('GET', `/api/products/batch?ids=${ids}`);
+      const liveProducts: any[] = await res.json();
+      if (Array.isArray(liveProducts) && liveProducts.length > 0) {
+        updateItemsFromLiveData(liveProducts);
+      }
+    } catch (e) {
+      console.error('Failed to refresh wishlist products:', e);
+    } finally {
+      setRefreshing(false);
+    }
+  }, [items, updateItemsFromLiveData]);
 
   return (
     <View style={styles.container}>
       <View style={[styles.header, { paddingTop: topPadding + 12 }]}>
         <Text style={styles.headerTitle}>Preferiti</Text>
         {items.length > 0 && (
-          <Text style={styles.countBadge}>{items.length}</Text>
+          <View style={styles.countBadgeWrap}>
+            <Text style={styles.countBadge}>{items.length}</Text>
+          </View>
+        )}
+        {isSyncing && (
+          <ActivityIndicator size="small" color={Colors.dark.accent} style={{ marginLeft: 8 }} />
         )}
       </View>
+
+      {!isLoggedIn && items.length > 0 && (
+        <Pressable style={styles.loginBanner} onPress={() => router.push('/(auth)/login')}>
+          <Ionicons name="sync-outline" size={16} color="#007AFF" />
+          <Text style={styles.loginBannerText}>Accedi per sincronizzare i tuoi preferiti e ricevere avvisi</Text>
+          <Ionicons name="chevron-forward" size={14} color="#007AFF" />
+        </Pressable>
+      )}
 
       {items.length === 0 ? (
         <View style={styles.empty}>
           <Ionicons name="heart-outline" size={64} color={Colors.dark.textTertiary} />
           <Text style={styles.emptyTitle}>Nessun preferito</Text>
-          <Text style={styles.emptySubtitle}>Salva i prodotti che ti piacciono</Text>
+          <Text style={styles.emptySubtitle}>Salva i prodotti che ti piacciono per monitorare prezzi e disponibilità</Text>
+          {!isLoggedIn && (
+            <Pressable style={styles.loginBtn} onPress={() => router.push('/(auth)/login')}>
+              <Ionicons name="log-in-outline" size={18} color="#fff" />
+              <Text style={styles.loginBtnText}>Accedi</Text>
+            </Pressable>
+          )}
           <Pressable style={styles.shopBtn} onPress={() => router.push('/(tabs)/search')}>
             <Text style={styles.shopBtnText}>Esplora prodotti</Text>
           </Pressable>
@@ -111,6 +235,14 @@ export default function WishlistScreen() {
           showsVerticalScrollIndicator={false}
           ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
           scrollEnabled={!!items.length}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              tintColor={Colors.dark.accent}
+              colors={[Colors.dark.accent]}
+            />
+          }
         />
       )}
     </View>
@@ -126,7 +258,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 20,
-    paddingBottom: 16,
+    paddingBottom: 12,
     gap: 10,
   },
   headerTitle: {
@@ -134,14 +266,33 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter_700Bold',
     color: Colors.dark.text,
   },
-  countBadge: {
-    fontSize: 13,
-    fontFamily: 'Inter_600SemiBold',
-    color: Colors.dark.accent,
+  countBadgeWrap: {
     backgroundColor: Colors.dark.accentLight,
     paddingHorizontal: 10,
     paddingVertical: 3,
     borderRadius: 12,
+  },
+  countBadge: {
+    fontSize: 13,
+    fontFamily: 'Inter_600SemiBold',
+    color: Colors.dark.accent,
+  },
+  loginBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginHorizontal: 20,
+    marginBottom: 12,
+    backgroundColor: 'rgba(0, 122, 255, 0.08)',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 10,
+    gap: 8,
+  },
+  loginBannerText: {
+    flex: 1,
+    fontSize: 12,
+    fontFamily: 'Inter_500Medium',
+    color: '#007AFF',
   },
   empty: {
     flex: 1,
@@ -149,6 +300,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 12,
     paddingBottom: 100,
+    paddingHorizontal: 40,
   },
   emptyTitle: {
     fontSize: 20,
@@ -160,18 +312,34 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontFamily: 'Inter_400Regular',
     color: Colors.dark.textSecondary,
+    textAlign: 'center',
   },
-  shopBtn: {
-    backgroundColor: Colors.dark.accent,
+  loginBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#007AFF',
     paddingHorizontal: 24,
     paddingVertical: 12,
     borderRadius: 24,
-    marginTop: 8,
+    marginTop: 4,
+  },
+  loginBtnText: {
+    fontSize: 15,
+    fontFamily: 'Inter_600SemiBold',
+    color: '#fff',
+  },
+  shopBtn: {
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: Colors.dark.borderLight,
   },
   shopBtnText: {
     fontSize: 15,
     fontFamily: 'Inter_600SemiBold',
-    color: '#fff',
+    color: Colors.dark.textSecondary,
   },
   listContent: {
     padding: 20,
@@ -185,9 +353,9 @@ const styles = StyleSheet.create({
   },
   cardImageWrap: {
     width: 110,
-    height: 130,
+    height: 150,
     backgroundColor: '#0A0A0A',
-    position: 'relative',
+    position: 'relative' as const,
   },
   cardImage: {
     width: '100%',
@@ -200,7 +368,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   saleBadge: {
-    position: 'absolute',
+    position: 'absolute' as const,
     top: 6,
     left: 6,
     backgroundColor: Colors.dark.accent,
@@ -218,16 +386,57 @@ const styles = StyleSheet.create({
     padding: 12,
     justifyContent: 'space-between',
   },
+  cardTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    gap: 8,
+  },
   cardName: {
+    flex: 1,
     fontSize: 14,
     fontFamily: 'Inter_500Medium',
     color: Colors.dark.text,
     lineHeight: 18,
   },
-  priceRow: {
+  metaRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 8,
+    marginTop: 6,
+  },
+  stockBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  stockDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 3,
+  },
+  stockBadgeText: {
+    fontSize: 10,
+    fontFamily: 'Inter_600SemiBold',
+  },
+  priceChangeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+  },
+  priceChangeText: {
+    fontSize: 11,
+    fontFamily: 'Inter_600SemiBold',
+  },
+  priceRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
     gap: 6,
+    marginTop: 4,
+    flexWrap: 'wrap',
   },
   cardPrice: {
     fontSize: 16,
@@ -243,12 +452,40 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontFamily: 'Inter_400Regular',
     color: Colors.dark.textTertiary,
-    textDecorationLine: 'line-through',
+    textDecorationLine: 'line-through' as const,
+  },
+  priceAtAddLabel: {
+    fontSize: 10,
+    fontFamily: 'Inter_400Regular',
+    color: Colors.dark.textTertiary,
+  },
+  notifyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 6,
+    backgroundColor: 'rgba(0, 122, 255, 0.08)',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    alignSelf: 'flex-start',
+  },
+  notifyRowActive: {
+    backgroundColor: 'rgba(0, 122, 255, 0.15)',
+  },
+  notifyText: {
+    fontSize: 11,
+    fontFamily: 'Inter_500Medium',
+    color: Colors.dark.textSecondary,
+  },
+  notifyTextActive: {
+    color: '#007AFF',
   },
   cardActions: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    marginTop: 6,
   },
   addCartBtn: {
     flexDirection: 'row',
@@ -256,20 +493,12 @@ const styles = StyleSheet.create({
     gap: 4,
     backgroundColor: Colors.dark.accent,
     paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingVertical: 7,
     borderRadius: 8,
   },
   addCartText: {
     fontSize: 12,
     fontFamily: 'Inter_600SemiBold',
     color: '#fff',
-  },
-  removeWishBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
-    backgroundColor: Colors.dark.accentLight,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
 });

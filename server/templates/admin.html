@@ -164,6 +164,10 @@ tr:last-child td{border-bottom:none}
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 015.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
       FAQ
     </div>
+    <div class="nav-item" onclick="showPage('wishlist')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z"/></svg>
+      Preferiti
+    </div>
     <div class="nav-section">Comunicazione</div>
     <div class="nav-item" onclick="showPage('notifications')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>
@@ -305,6 +309,28 @@ tr:last-child td{border-bottom:none}
       </div>
     </div>
 
+    <!-- WISHLIST / PREFERITI -->
+    <div class="page" id="page-wishlist">
+      <h1 class="page-title">Preferiti</h1>
+      <p class="page-subtitle">Analisi prodotti preferiti e notifiche mirate</p>
+      <div class="stat-grid" id="wishlist-stats-grid">
+        <div class="stat-card"><div class="value" id="wl-total-items">-</div><div class="label">Totale prodotti in wishlist</div></div>
+        <div class="stat-card"><div class="value" id="wl-unique-users">-</div><div class="label">Utenti con preferiti</div></div>
+        <div class="stat-card"><div class="value" id="wl-watching-oos">-</div><div class="label">In attesa di disponibilit&agrave;</div></div>
+        <div class="stat-card"><div class="value" id="wl-top-product">-</div><div class="label">Prodotto pi&ugrave; seguito</div></div>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <h3>Prodotti pi&ugrave; seguiti</h3>
+          <button class="btn-secondary btn-sm btn-icon" onclick="loadWishlist()">Aggiorna</button>
+        </div>
+        <table>
+          <thead><tr><th>Prodotto</th><th>ID</th><th>N. preferiti</th><th>In attesa restock</th><th>Azioni</th></tr></thead>
+          <tbody id="wishlist-products-table"><tr><td colspan="5" style="color:var(--text3);text-align:center">Caricamento...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
     <!-- SETTINGS -->
     <div class="page" id="page-settings">
       <h1 class="page-title">Impostazioni</h1>
@@ -414,6 +440,7 @@ function showPage(page) {
   if (page === 'categories') loadCategories();
   if (page === 'hidden-categories') loadHiddenCategories();
   if (page === 'faq') loadFaq();
+  if (page === 'wishlist') loadWishlist();
   if (page === 'notifications') loadNotifications();
   if (page === 'settings') loadSettings();
 }
@@ -437,6 +464,7 @@ async function loadDashboard() {
       <div class="stat-card"><div class="value">${stats.subscribers}</div><div class="label">Dispositivi registrati</div></div>
       <div class="stat-card"><div class="value">${stats.notifications_sent}</div><div class="label">Notifiche inviate</div></div>
       <div class="stat-card"><div class="value">${stats.active_faq}</div><div class="label">FAQ attive</div></div>
+      <div class="stat-card"><div class="value">${stats.total_wishlist_items || 0}</div><div class="label">Prodotti in preferiti</div></div>
     `;
     const notifs = await api('GET', '/api/admin/notifications');
     const recent = notifs.notifications.slice(0, 5);
@@ -823,6 +851,111 @@ async function sendNotification() {
     document.getElementById('notif-screen').value = '';
     loadNotifications();
   } catch (e) { status.textContent = ''; toast(e.message, 'error'); }
+}
+
+// ============ WISHLIST / PREFERITI ============
+let wishlistStats = null;
+async function loadWishlist() {
+  try {
+    wishlistStats = await api('GET', '/api/admin/wishlist/stats');
+    document.getElementById('wl-total-items').textContent = wishlistStats.total_items;
+    document.getElementById('wl-unique-users').textContent = wishlistStats.unique_users;
+    document.getElementById('wl-watching-oos').textContent = wishlistStats.watching_out_of_stock;
+    const topName = wishlistStats.top_products.length > 0 ? wishlistStats.top_products[0].product_name || 'N/A' : 'Nessuno';
+    document.getElementById('wl-top-product').textContent = topName.length > 20 ? topName.slice(0, 20) + '...' : topName;
+    renderWishlistTable();
+  } catch (e) { console.error(e); }
+}
+
+function renderWishlistTable() {
+  const tbody = document.getElementById('wishlist-products-table');
+  if (!wishlistStats || wishlistStats.top_products.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="5" style="color:var(--text3);text-align:center">Nessun prodotto nei preferiti</td></tr>';
+    return;
+  }
+  tbody.innerHTML = wishlistStats.top_products.map(p => `<tr>
+    <td><strong>${esc(p.product_name || 'Prodotto #' + p.product_id)}</strong></td>
+    <td>${p.product_id}</td>
+    <td>${p.wishlist_count}</td>
+    <td>${p.notify_count || 0}</td>
+    <td>
+      <button class="btn-primary btn-sm btn-icon" onclick="openWishlistNotifyModal(${p.product_id}, '${esc(p.product_name || '')}', ${p.wishlist_count})">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>
+        Notifica
+      </button>
+    </td>
+  </tr>`).join('');
+}
+
+function openWishlistNotifyModal(productId, productName, followerCount) {
+  document.getElementById('modal-container').innerHTML = `
+    <div class="modal-overlay" onclick="if(event.target===this)closeModal()">
+      <div class="modal">
+        <h2>Invia notifica mirata</h2>
+        <p style="color:var(--text2);font-size:13px;margin-bottom:16px">Invia a <strong>${followerCount}</strong> utenti che seguono <strong>${esc(productName || 'Prodotto #' + productId)}</strong></p>
+        <div class="field">
+          <label>Tipo notifica</label>
+          <select id="m-wl-type" onchange="updateWishlistNotifFields(${productId}, '${esc(productName || '')}')">
+            <option value="available">Tornato disponibile</option>
+            <option value="sale">In offerta</option>
+            <option value="custom">Messaggio personalizzato</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Titolo</label>
+          <input type="text" id="m-wl-title" value="${esc(productName || 'Prodotto')} - Tornato disponibile!">
+        </div>
+        <div class="field">
+          <label>Messaggio</label>
+          <textarea id="m-wl-body">${esc(productName || 'Il prodotto')} e' tornato disponibile! Aggiungilo al carrello prima che finisca.</textarea>
+        </div>
+        <div id="m-wl-status" style="font-size:13px;color:var(--text2);margin-top:8px"></div>
+        <div class="actions">
+          <button class="btn-secondary" onclick="closeModal()">Annulla</button>
+          <button class="btn-primary btn-icon" id="m-wl-send-btn" onclick="sendWishlistNotification(${productId})">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+            Invia
+          </button>
+        </div>
+      </div>
+    </div>`;
+}
+
+function updateWishlistNotifFields(productId, productName) {
+  const type = document.getElementById('m-wl-type').value;
+  const name = productName || 'Il prodotto';
+  if (type === 'available') {
+    document.getElementById('m-wl-title').value = name + ' - Tornato disponibile!';
+    document.getElementById('m-wl-body').value = name + ' e\' tornato disponibile! Aggiungilo al carrello prima che finisca.';
+  } else if (type === 'sale') {
+    document.getElementById('m-wl-title').value = name + ' - In offerta!';
+    document.getElementById('m-wl-body').value = name + ' e\' in offerta! Approfitta dello sconto prima che termini.';
+  } else {
+    document.getElementById('m-wl-title').value = '';
+    document.getElementById('m-wl-body').value = '';
+  }
+}
+
+async function sendWishlistNotification(productId) {
+  const title = document.getElementById('m-wl-title').value;
+  const body = document.getElementById('m-wl-body').value;
+  const statusEl = document.getElementById('m-wl-status');
+  const sendBtn = document.getElementById('m-wl-send-btn');
+  if (!title || !body) { toast('Compila titolo e messaggio', 'error'); return; }
+  statusEl.textContent = 'Invio in corso...';
+  sendBtn.disabled = true;
+  try {
+    const data = await api('POST', '/api/admin/wishlist/notify-product', { productId, title, body });
+    let msg = 'Inviata a ' + data.sent + '/' + data.total + ' dispositivi';
+    if (data.cleaned > 0) msg += ' (' + data.cleaned + ' token rimossi)';
+    statusEl.textContent = msg;
+    toast('Notifica inviata');
+    setTimeout(() => closeModal(), 1500);
+  } catch (e) {
+    statusEl.textContent = '';
+    sendBtn.disabled = false;
+    toast(e.message, 'error');
+  }
 }
 
 // ============ SETTINGS ============

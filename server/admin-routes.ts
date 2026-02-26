@@ -423,18 +423,117 @@ export function registerAdminRoutes(app: Express) {
   // ---- STATS ----
   app.get('/api/admin/stats', requireAdmin, async (_req: Request, res: Response) => {
     try {
-      const [tokenCount, notifCount, bannerCount, faqCount] = await Promise.all([
+      const [tokenCount, notifCount, bannerCount, faqCount, wishlistCount] = await Promise.all([
         pool.query('SELECT COUNT(*) FROM push_tokens'),
         pool.query('SELECT COUNT(*) FROM push_notifications_log'),
         pool.query('SELECT COUNT(*) FROM slider_banners WHERE active = true'),
         pool.query('SELECT COUNT(*) FROM faq_items WHERE active = true'),
+        pool.query('SELECT COUNT(*) FROM wishlist_items'),
       ]);
       res.json({
         subscribers: parseInt(tokenCount.rows[0].count),
         notifications_sent: parseInt(notifCount.rows[0].count),
         active_banners: parseInt(bannerCount.rows[0].count),
         active_faq: parseInt(faqCount.rows[0].count),
+        total_wishlist_items: parseInt(wishlistCount.rows[0].count),
       });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // ---- WISHLIST ADMIN ----
+  app.get('/api/admin/wishlist/stats', requireAdmin, async (_req: Request, res: Response) => {
+    try {
+      const [topProducts, totalItems, watchingOutOfStock, uniqueUsers] = await Promise.all([
+        pool.query(
+          `SELECT product_id, product_name, COUNT(*) as wishlist_count,
+           SUM(CASE WHEN notify_back_in_stock = TRUE THEN 1 ELSE 0 END) as notify_count
+           FROM wishlist_items GROUP BY product_id, product_name
+           ORDER BY wishlist_count DESC LIMIT 50`
+        ),
+        pool.query('SELECT COUNT(*) FROM wishlist_items'),
+        pool.query('SELECT COUNT(*) FROM wishlist_items WHERE notify_back_in_stock = TRUE'),
+        pool.query('SELECT COUNT(DISTINCT customer_id) FROM wishlist_items'),
+      ]);
+      res.json({
+        top_products: topProducts.rows,
+        total_items: parseInt(totalItems.rows[0].count),
+        watching_out_of_stock: parseInt(watchingOutOfStock.rows[0].count),
+        unique_users: parseInt(uniqueUsers.rows[0].count),
+      });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post('/api/admin/wishlist/notify-product', requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const { productId, title, body } = req.body;
+      if (!productId || !title || !body) {
+        return res.status(400).json({ error: 'productId, title e body sono obbligatori' });
+      }
+
+      const wishlistUsers = await pool.query(
+        `SELECT DISTINCT wi.customer_id FROM wishlist_items wi WHERE wi.product_id = $1`,
+        [productId]
+      );
+
+      if (wishlistUsers.rows.length === 0) {
+        return res.json({ success: true, sent: 0, total: 0 });
+      }
+
+      const customerIds = wishlistUsers.rows.map((r: any) => r.customer_id);
+      const tokensResult = await pool.query(
+        `SELECT token FROM push_tokens WHERE customer_id = ANY($1)`,
+        [customerIds]
+      );
+
+      const validTokens = tokensResult.rows
+        .map((r: any) => r.token)
+        .filter((t: string) => Expo.isExpoPushToken(t));
+
+      if (validTokens.length === 0) {
+        return res.json({ success: true, sent: 0, total: 0 });
+      }
+
+      const messages: ExpoPushMessage[] = validTokens.map((token: string) => ({
+        to: token,
+        sound: 'default' as const,
+        title,
+        body,
+        data: { type: 'wishlist_notification', productId, screen: `/product/${productId}` },
+      }));
+
+      let sentCount = 0;
+      const invalidTokens: string[] = [];
+      const chunks = expo.chunkPushNotifications(messages);
+      for (const chunk of chunks) {
+        try {
+          const tickets = await expo.sendPushNotificationsAsync(chunk);
+          for (let i = 0; i < tickets.length; i++) {
+            const ticket = tickets[i];
+            if (ticket.status === 'ok') {
+              sentCount++;
+            } else if (ticket.status === 'error' && ticket.details?.error === 'DeviceNotRegistered') {
+              invalidTokens.push(chunk[i].to as string);
+            }
+          }
+        } catch (e) {
+          console.error('Wishlist push chunk error:', e);
+        }
+      }
+
+      if (invalidTokens.length > 0) {
+        await pool.query(`DELETE FROM push_tokens WHERE token = ANY($1)`, [invalidTokens]);
+      }
+
+      await pool.query(
+        `INSERT INTO push_notifications_log (title, body, data, sent_count, category) VALUES ($1, $2, $3, $4, $5)`,
+        [title, body, JSON.stringify({ type: 'wishlist_targeted', productId }), sentCount, 'wishlist']
+      );
+
+      res.json({ success: true, sent: sentCount, total: validTokens.length, cleaned: invalidTokens.length });
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }

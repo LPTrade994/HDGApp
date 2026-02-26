@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View, ScrollView, Pressable, ActivityIndicator, Dimensions, Platform } from 'react-native';
+import { StyleSheet, Text, View, ScrollView, Pressable, ActivityIndicator, Dimensions, Platform, Modal } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
@@ -9,6 +9,7 @@ import * as Haptics from 'expo-haptics';
 import Colors from '@/constants/colors';
 import { useCart } from '@/contexts/CartContext';
 import { useWishlist } from '@/contexts/WishlistContext';
+import { useAuth } from '@/contexts/AuthContext';
 import { getQueryFn } from '@/lib/query-client';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -35,10 +36,12 @@ export default function ProductDetailScreen() {
   const topPadding = Platform.OS === 'web' ? 67 : insets.top;
   const bottomPadding = Platform.OS === 'web' ? 34 : insets.bottom;
   const { addItem, isInCart } = useCart();
-  const { isInWishlist, toggleItem } = useWishlist();
+  const { isInWishlist, toggleItem, addItem: addToWishlist, toggleNotifyBackInStock, items: wishlistItems } = useWishlist();
+  const { isLoggedIn } = useAuth();
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const [addedToCart, setAddedToCart] = useState(false);
+  const [showNotifyPrompt, setShowNotifyPrompt] = useState(false);
 
   const productQuery = useQuery<any>({
     queryKey: [`/api/products/${id}`],
@@ -46,8 +49,17 @@ export default function ProductDetailScreen() {
     enabled: !!id,
   });
 
+  const followerCountQuery = useQuery<any>({
+    queryKey: [`/api/wishlist/product/${id}/count`],
+    queryFn: getQueryFn({ on401: 'returnNull' }),
+    enabled: !!id,
+  });
+
   const product = productQuery.data;
+  const followerCount = followerCountQuery.data?.count ?? 0;
   const wishlisted = product ? isInWishlist(product.id) : false;
+  const wishlistItem = product ? wishlistItems.find(i => i.id === product.id) : null;
+  const notifyEnabled = wishlistItem?.notifyBackInStock ?? false;
 
   if (productQuery.isLoading) {
     return (
@@ -131,6 +143,28 @@ export default function ProductDetailScreen() {
   };
   const keypoints = parseShortDescription(product.short_description || '');
 
+  const handleWishlistToggle = () => {
+    if (!wishlisted && product) {
+      addToWishlist(product);
+      if (stockStatus === 'outofstock' && isLoggedIn) {
+        setShowNotifyPrompt(true);
+      }
+    } else if (product) {
+      toggleItem(product);
+    }
+  };
+
+  const handleNotifyYes = () => {
+    if (product) {
+      toggleNotifyBackInStock(product.id);
+    }
+    setShowNotifyPrompt(false);
+  };
+
+  const handleNotifyNo = () => {
+    setShowNotifyPrompt(false);
+  };
+
   const handleAddToCart = () => {
     if (Platform.OS !== 'web') {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -147,7 +181,7 @@ export default function ProductDetailScreen() {
           <Ionicons name="arrow-back" size={22} color={Colors.dark.text} />
         </Pressable>
         <View style={styles.topBarRight}>
-          <Pressable style={styles.topBarBtn} onPress={() => toggleItem(product)}>
+          <Pressable style={styles.topBarBtn} onPress={handleWishlistToggle}>
             <Ionicons
               name={wishlisted ? 'heart' : 'heart-outline'}
               size={22}
@@ -233,6 +267,34 @@ export default function ProductDetailScreen() {
             </View>
           </View>
 
+          {followerCount > 0 && (
+            <View style={styles.followerRow}>
+              <Ionicons name="people-outline" size={16} color={Colors.dark.textSecondary} />
+              <Text style={styles.followerText}>
+                {followerCount} {followerCount === 1 ? 'persona segue' : 'persone seguono'} questo prodotto
+              </Text>
+            </View>
+          )}
+
+          {wishlisted && stockStatus === 'outofstock' && isLoggedIn && (
+            <Pressable
+              style={[styles.notifyToggle, notifyEnabled && styles.notifyToggleActive]}
+              onPress={() => toggleNotifyBackInStock(product.id)}
+            >
+              <Ionicons
+                name={notifyEnabled ? 'notifications' : 'notifications-outline'}
+                size={18}
+                color={notifyEnabled ? '#fff' : Colors.dark.accent}
+              />
+              <Text style={[styles.notifyToggleText, notifyEnabled && styles.notifyToggleTextActive]}>
+                {notifyEnabled ? 'Notifica attiva' : 'Avvisami quando disponibile'}
+              </Text>
+              {notifyEnabled && (
+                <Ionicons name="checkmark-circle" size={16} color="#fff" style={{ marginLeft: 'auto' }} />
+              )}
+            </Pressable>
+          )}
+
           <View style={[styles.shippingInfo, { borderLeftColor: shippingInfo.color, borderLeftWidth: 3 }]}>
             <Ionicons name={shippingInfo.icon} size={20} color={shippingInfo.color} />
             <View style={{ flex: 1 }}>
@@ -297,6 +359,35 @@ export default function ProductDetailScreen() {
           </Text>
         </Pressable>
       </View>
+
+      <Modal
+        visible={showNotifyPrompt}
+        transparent
+        animationType="fade"
+        onRequestClose={handleNotifyNo}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalIconWrap}>
+              <Ionicons name="notifications-outline" size={32} color={Colors.dark.accent} />
+            </View>
+            <Text style={styles.modalTitle}>Prodotto non disponibile</Text>
+            <Text style={styles.modalMessage}>
+              Vuoi essere avvisato quando torna disponibile?
+            </Text>
+            <View style={styles.modalActions}>
+              <Pressable style={styles.modalBtnSecondary} onPress={handleNotifyNo}>
+                <Ionicons name="close" size={20} color={Colors.dark.textSecondary} />
+                <Text style={styles.modalBtnSecondaryText}>No</Text>
+              </Pressable>
+              <Pressable style={styles.modalBtnPrimary} onPress={handleNotifyYes}>
+                <Ionicons name="notifications" size={18} color="#fff" />
+                <Text style={styles.modalBtnPrimaryText}>Avvisami</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -556,6 +647,117 @@ const styles = StyleSheet.create({
     opacity: 0.5,
   },
   addToCartText: {
+    fontSize: 15,
+    fontFamily: 'Inter_600SemiBold',
+    color: '#fff',
+  },
+  followerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 4,
+  },
+  followerText: {
+    fontSize: 13,
+    fontFamily: 'Inter_400Regular',
+    color: Colors.dark.textSecondary,
+  },
+  notifyToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: Colors.dark.card,
+    borderWidth: 1,
+    borderColor: Colors.dark.accent,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  notifyToggleActive: {
+    backgroundColor: Colors.dark.accent,
+    borderColor: Colors.dark.accent,
+  },
+  notifyToggleText: {
+    fontSize: 14,
+    fontFamily: 'Inter_500Medium',
+    color: Colors.dark.accent,
+    flex: 1,
+  },
+  notifyToggleTextActive: {
+    color: '#fff',
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: Colors.dark.overlay,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 32,
+  },
+  modalContent: {
+    backgroundColor: Colors.dark.cardElevated,
+    borderRadius: 20,
+    padding: 28,
+    width: '100%',
+    maxWidth: 340,
+    alignItems: 'center',
+    gap: 12,
+  },
+  modalIconWrap: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: Colors.dark.accentLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontFamily: 'Inter_700Bold',
+    color: Colors.dark.text,
+    textAlign: 'center',
+  },
+  modalMessage: {
+    fontSize: 14,
+    fontFamily: 'Inter_400Regular',
+    color: Colors.dark.textSecondary,
+    textAlign: 'center',
+    lineHeight: 20,
+  },
+  modalActions: {
+    flexDirection: 'row',
+    gap: 12,
+    marginTop: 8,
+    width: '100%',
+  },
+  modalBtnSecondary: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 12,
+    borderRadius: 12,
+    backgroundColor: Colors.dark.card,
+    borderWidth: 1,
+    borderColor: Colors.dark.border,
+  },
+  modalBtnSecondaryText: {
+    fontSize: 15,
+    fontFamily: 'Inter_500Medium',
+    color: Colors.dark.textSecondary,
+  },
+  modalBtnPrimary: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 12,
+    borderRadius: 12,
+    backgroundColor: Colors.dark.accent,
+  },
+  modalBtnPrimaryText: {
     fontSize: 15,
     fontFamily: 'Inter_600SemiBold',
     color: '#fff',
