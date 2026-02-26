@@ -188,12 +188,15 @@ export default function SearchScreen() {
         </View>
       </View>
 
-      <FlatList
+      <ScrollView
         horizontal
-        data={[{ id: '', name: 'Tutti' }, ...categories]}
-        keyExtractor={(item) => String(item.id)}
-        renderItem={({ item }) => (
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.filtersScroll}
+        style={styles.filtersContainer}
+      >
+        {[{ id: '', name: 'Tutti' }, ...categories].map((item) => (
           <Pressable
+            key={String(item.id)}
             style={[
               styles.filterChip,
               selectedCategory === String(item.id) && styles.filterChipActive,
@@ -209,12 +212,8 @@ export default function SearchScreen() {
               {decodeHtml(item.name)}
             </Text>
           </Pressable>
-        )}
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.filtersScroll}
-        style={styles.filtersContainer}
-        scrollEnabled={!!categories.length}
-      />
+        ))}
+      </ScrollView>
 
       <FlatList
         data={allProducts}
@@ -452,10 +451,10 @@ const styles = StyleSheet.create({
     borderColor: Colors.dark.accent,
   },
   filterChipText: {
-    fontSize: 13,
+    fontSize: 14,
+    lineHeight: 18,
     fontFamily: 'Inter_500Medium',
     color: Colors.dark.textSecondary,
-    textTransform: 'capitalize',
   },
   filterChipTextActive: {
     color: Colors.dark.accent,
