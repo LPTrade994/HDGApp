@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams } from 'expo-router';
 import Colors from '@/constants/colors';
 import ProductCard from '@/components/ProductCard';
-import { ProductCardSkeleton } from '@/components/SkeletonLoader';
+import SkeletonLoader, { ProductCardSkeleton } from '@/components/SkeletonLoader';
 import { getQueryFn } from '@/lib/query-client';
 
 function decodeHtml(html: string): string {
@@ -242,25 +242,33 @@ export default function SearchScreen() {
         contentContainerStyle={styles.filtersScroll}
         style={styles.filtersContainer}
       >
-        {[{ id: '', name: 'Tutti' }, ...categories].map((item) => (
-          <Pressable
-            key={String(item.id)}
-            style={[
-              styles.filterChip,
-              selectedCategory === String(item.id) && styles.filterChipActive,
-            ]}
-            onPress={() => {
-              setSelectedCategory(selectedCategory === String(item.id) ? '' : String(item.id));
-            }}
-          >
-            <Text style={[
-              styles.filterChipText,
-              selectedCategory === String(item.id) && styles.filterChipTextActive,
-            ]}>
-              {decodeHtml(item.name)}
-            </Text>
-          </Pressable>
-        ))}
+        {categoriesQuery.isLoading ? (
+          <>
+            {[50, 75, 90, 80, 85, 70].map((w, i) => (
+              <SkeletonLoader key={i} width={w} height={34} borderRadius={17} />
+            ))}
+          </>
+        ) : (
+          [{id: '', name: 'Tutti'}, ...categories].map((item) => (
+            <Pressable
+              key={String(item.id)}
+              style={[
+                styles.filterChip,
+                selectedCategory === String(item.id) && styles.filterChipActive,
+              ]}
+              onPress={() => {
+                setSelectedCategory(selectedCategory === String(item.id) ? '' : String(item.id));
+              }}
+            >
+              <Text style={[
+                styles.filterChipText,
+                selectedCategory === String(item.id) && styles.filterChipTextActive,
+              ]}>
+                {decodeHtml(item.name)}
+              </Text>
+            </Pressable>
+          ))
+        )}
       </ScrollView>
 
       <FlatList
@@ -278,7 +286,7 @@ export default function SearchScreen() {
             <View style={styles.loadingGrid}>
               {Array.from({ length: 6 }).map((_, i) => (
                 <View key={i} style={[styles.gridItem, i % 2 === 0 ? { paddingRight: 8 } : { paddingLeft: 8 }]}>
-                  <ProductCardSkeleton />
+                  <ProductCardSkeleton fullWidth />
                 </View>
               ))}
             </View>

@@ -37,16 +37,18 @@ export default function SkeletonLoader({ width, height, borderRadius = 8, style 
   );
 }
 
-export function ProductCardSkeleton() {
+export function ProductCardSkeleton({ fullWidth }: { fullWidth?: boolean }) {
   return (
-    <View style={skeletonStyles.card}>
-      <SkeletonLoader width="100%" height={170} borderRadius={0} />
+    <View style={[skeletonStyles.card, fullWidth && skeletonStyles.cardFull]}>
+      <View style={skeletonStyles.imageArea}>
+        <SkeletonLoader width={60} height={60} borderRadius={8} />
+      </View>
       <View style={skeletonStyles.info}>
-        <SkeletonLoader width="90%" height={13} borderRadius={4} />
-        <SkeletonLoader width="65%" height={13} borderRadius={4} />
+        <SkeletonLoader width="85%" height={12} borderRadius={6} />
+        <SkeletonLoader width="60%" height={12} borderRadius={6} />
         <View style={skeletonStyles.bottomRow}>
-          <SkeletonLoader width="50%" height={18} borderRadius={4} />
-          <SkeletonLoader width={34} height={34} borderRadius={17} />
+          <SkeletonLoader width="40%" height={16} borderRadius={6} />
+          <SkeletonLoader width={32} height={32} borderRadius={16} />
         </View>
       </View>
     </View>
@@ -56,9 +58,23 @@ export function ProductCardSkeleton() {
 const skeletonStyles = StyleSheet.create({
   card: {
     width: 175,
-    backgroundColor: Colors.dark.card,
+    backgroundColor: '#141414',
     borderRadius: 18,
     overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.06)',
+  },
+  cardFull: {
+    width: '100%',
+  },
+  imageArea: {
+    width: '100%',
+    height: 170,
+    backgroundColor: '#0C0C0C',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderTopLeftRadius: 18,
+    borderTopRightRadius: 18,
   },
   info: {
     paddingHorizontal: 12,
