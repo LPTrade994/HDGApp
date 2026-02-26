@@ -142,11 +142,11 @@ export function registerAdminRoutes(app: Express) {
 
   app.post('/api/admin/featured-categories', requireAdmin, async (req: Request, res: Response) => {
     try {
-      const { wc_category_id, category_name, icon, sort_order, active } = req.body;
+      const { wc_category_id, category_name, icon, sort_order, active, image_url } = req.body;
       const result = await pool.query(
-        `INSERT INTO featured_categories (wc_category_id, category_name, icon, sort_order, active)
-         VALUES ($1, $2, $3, $4, $5) RETURNING *`,
-        [wc_category_id, category_name || '', icon || 'grid-outline', sort_order || 0, active !== false]
+        `INSERT INTO featured_categories (wc_category_id, category_name, icon, sort_order, active, image_url)
+         VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+        [wc_category_id, category_name || '', icon || 'grid-outline', sort_order || 0, active !== false, image_url || '']
       );
       res.json(result.rows[0]);
     } catch (error: any) {
@@ -156,10 +156,10 @@ export function registerAdminRoutes(app: Express) {
 
   app.put('/api/admin/featured-categories/:id', requireAdmin, async (req: Request, res: Response) => {
     try {
-      const { wc_category_id, category_name, icon, sort_order, active } = req.body;
+      const { wc_category_id, category_name, icon, sort_order, active, image_url } = req.body;
       const result = await pool.query(
-        `UPDATE featured_categories SET wc_category_id=$1, category_name=$2, icon=$3, sort_order=$4, active=$5 WHERE id=$6 RETURNING *`,
-        [wc_category_id, category_name, icon, sort_order, active, req.params.id]
+        `UPDATE featured_categories SET wc_category_id=$1, category_name=$2, icon=$3, sort_order=$4, active=$5, image_url=$6 WHERE id=$7 RETURNING *`,
+        [wc_category_id, category_name, icon, sort_order, active, image_url || '', req.params.id]
       );
       res.json(result.rows[0]);
     } catch (error: any) {

@@ -161,6 +161,20 @@ server/
   - Backend validates password presence, minimum length (6 chars), and hash comparison
   - Fixed white header bar with double back button on all profile sub-pages
   - All sub-pages (orders, order-detail, addresses, edit-profile, notifications, support, about) now use custom dark headers only
+- 2026-02-26: Homepage design refinement and category management
+  - Redesigned homepage with polished spacing, typography, and visual hierarchy
+  - Added free shipping info strip below header
+  - Category chips redesigned: rounded square containers with border styling
+  - Category chips support custom images/logos (image_url) in addition to Ionicons
+  - Added "NEW" badge to Novità section, trending-up icon to Più venduti
+  - "Vedi tutto" links now have chevron arrows for better affordance
+  - Offerte section has subtle red-tinted background for visual distinction
+  - Categories modal shows product counts per category and per subcategory
+  - Featured categories auto-populated with 12 categories on first run (PS5, PS4, Xbox, Switch, Consoles, Accessori, Controllers, Informatica, Trading Card, Merchandising, Prossime Uscite, Collector's Edition)
+  - Database: featured_categories table extended with image_url column
+  - Admin panel: category modal now includes image URL field with live preview
+  - Admin panel: category table shows logo image when available, falls back to icon
+  - App displays category custom image when set, falls back to Ionicon
 - 2026-02-22: Added web admin panel for managing dynamic app content
   - Admin panel at /admin with dark theme matching app design
   - PostgreSQL database for storing app configuration

@@ -217,7 +217,7 @@ tr:last-child td{border-bottom:none}
           <button class="btn-primary btn-sm btn-icon" onclick="openCategoryModal()">+ Aggiungi categoria</button>
         </div>
         <table>
-          <thead><tr><th>Ordine</th><th>Icona</th><th>Nome</th><th>ID WooCommerce</th><th>Stato</th><th>Azioni</th></tr></thead>
+          <thead><tr><th>Ordine</th><th>Logo/Icona</th><th>Nome</th><th>ID WooCommerce</th><th>Stato</th><th>Azioni</th></tr></thead>
           <tbody id="categories-table"></tbody>
         </table>
       </div>
@@ -551,10 +551,10 @@ async function loadCategories() {
 }
 function renderCategories() {
   document.getElementById('categories-table').innerHTML = categoriesData.length === 0
-    ? '<tr><td colspan="6" style="color:var(--text3);text-align:center">Nessuna categoria selezionata</td></tr>'
+    ? '<tr><td colspan="7" style="color:var(--text3);text-align:center">Nessuna categoria selezionata</td></tr>'
     : categoriesData.map(c => `<tr>
         <td>${c.sort_order}</td>
-        <td><ion-icon name="${esc(c.icon)}" style="font-size:20px;vertical-align:middle"></ion-icon></td>
+        <td>${c.image_url ? `<img src="${esc(c.image_url)}" style="width:28px;height:28px;object-fit:contain;border-radius:6px;vertical-align:middle">` : `<ion-icon name="${esc(c.icon)}" style="font-size:20px;vertical-align:middle"></ion-icon>`}</td>
         <td><strong>${esc(c.category_name)}</strong></td>
         <td>${c.wc_category_id}</td>
         <td>${c.active ? '<span class="badge badge-green">Attiva</span>' : '<span class="badge badge-red">Disattivata</span>'}</td>
@@ -578,6 +578,7 @@ const ALL_ICONS = ICON_OPTIONS.flatMap(s => s.icons);
 function openCategoryModal(id) {
   const c = id ? categoriesData.find(x => x.id === id) : null;
   const selectedIcon = c?.icon || 'grid-outline';
+  const imgUrl = c?.image_url || '';
   const iconSections = ICON_OPTIONS.map(section => `
     <div style="margin-bottom:8px">
       <div style="font-size:11px;color:var(--text3);font-weight:600;text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px">${section.section}</div>
@@ -596,7 +597,15 @@ function openCategoryModal(id) {
           <div class="field"><label>Ordine</label><input type="number" id="m-c-order" value="${c?.sort_order || 0}"></div>
         </div>
         <div class="field">
-          <label>Icona selezionata</label>
+          <label>Logo / Immagine personalizzata (URL)</label>
+          <input type="text" id="m-c-image" value="${esc(imgUrl)}" placeholder="https://esempio.com/logo.png" oninput="updateCatImagePreview()">
+          <div id="m-c-image-preview" style="margin-top:8px;display:${imgUrl ? 'flex' : 'none'};align-items:center;gap:10px">
+            <img id="m-c-image-thumb" src="${esc(imgUrl)}" style="width:48px;height:48px;object-fit:contain;border-radius:10px;background:var(--card2);padding:4px">
+            <span style="font-size:12px;color:var(--text3)">Se presente, il logo sostituisce l'icona nell'app</span>
+          </div>
+        </div>
+        <div class="field">
+          <label>Icona (usata se nessun logo è impostato)</label>
           <input type="hidden" id="m-c-icon" value="${esc(selectedIcon)}">
           <div class="icon-preview" id="m-c-icon-preview">
             <ion-icon name="${selectedIcon}"></ion-icon>
@@ -621,6 +630,18 @@ function openCategoryModal(id) {
     </div>`;
 }
 
+function updateCatImagePreview() {
+  const url = document.getElementById('m-c-image').value.trim();
+  const preview = document.getElementById('m-c-image-preview');
+  const thumb = document.getElementById('m-c-image-thumb');
+  if (url) {
+    preview.style.display = 'flex';
+    thumb.src = url;
+  } else {
+    preview.style.display = 'none';
+  }
+}
+
 function selectIcon(el, icon) {
   document.querySelectorAll('.icon-opt').forEach(o => o.classList.remove('selected'));
   el.classList.add('selected');
@@ -636,6 +657,7 @@ async function saveCategory(id) {
     category_name: document.getElementById('m-c-name').value,
     wc_category_id: parseInt(document.getElementById('m-c-wcid').value),
     icon: document.getElementById('m-c-icon').value,
+    image_url: document.getElementById('m-c-image').value.trim(),
     sort_order: parseInt(document.getElementById('m-c-order').value) || 0,
     active: document.getElementById('m-c-active').checked,
   };

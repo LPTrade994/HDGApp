@@ -150,9 +150,29 @@ export async function initDatabase() {
         ALTER TABLE push_tokens ADD COLUMN IF NOT EXISTS prefs JSONB DEFAULT '{"ordersEnabled":true,"promotionsEnabled":true,"newsEnabled":true}';
         ALTER TABLE push_tokens ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP DEFAULT NOW();
         ALTER TABLE push_notifications_log ADD COLUMN IF NOT EXISTS category TEXT DEFAULT 'all';
+        ALTER TABLE featured_categories ADD COLUMN IF NOT EXISTS image_url TEXT NOT NULL DEFAULT '';
       EXCEPTION WHEN OTHERS THEN NULL;
       END $$;
     `);
+
+    const featuredCheck = await client.query('SELECT COUNT(*) FROM featured_categories');
+    if (parseInt(featuredCheck.rows[0].count) === 0) {
+      await client.query(
+        `INSERT INTO featured_categories (wc_category_id, category_name, icon, sort_order, active, image_url) VALUES
+          (79, 'PS5', 'logo-playstation', 0, true, ''),
+          (80, 'PS4', 'logo-playstation', 1, true, ''),
+          (82, 'Xbox', 'logo-xbox', 2, true, ''),
+          (81, 'Switch', 'game-controller', 3, true, ''),
+          (97, 'Consoles', 'tv-outline', 4, true, ''),
+          (78, 'Accessori', 'headset', 5, true, ''),
+          (96, 'Controllers', 'game-controller-outline', 6, true, ''),
+          (76, 'Informatica', 'laptop', 7, true, ''),
+          (130, 'Trading Card', 'layers', 8, true, ''),
+          (77, 'Merchandising', 'gift', 9, true, ''),
+          (104, 'Prossime Uscite', 'time-outline', 10, true, ''),
+          (137, 'Collector''s Edition', 'trophy', 11, true, '')`
+      );
+    }
 
     console.log('Database initialized successfully');
   } finally {
