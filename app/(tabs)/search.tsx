@@ -39,7 +39,7 @@ const AVAILABILITY_OPTIONS: { value: AvailabilityOption; label: string; icon: st
 
 export default function SearchScreen() {
   const insets = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ categoryId?: string; categoryName?: string; sort?: string; onSale?: string }>();
+  const params = useLocalSearchParams<{ categoryId?: string; categoryName?: string; sort?: string; onSale?: string; stockStatus?: string }>();
   const topPadding = Platform.OS === 'web' ? 67 : insets.top;
   const [searchText, setSearchText] = useState('');
   const [selectedCategory, setSelectedCategory] = useState(params.categoryId || '');
@@ -55,9 +55,49 @@ export default function SearchScreen() {
   });
   const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
-  const [availability, setAvailability] = useState<AvailabilityOption>(
-    params.onSale === 'true' ? 'on_sale' : 'available'
-  );
+  const [availability, setAvailability] = useState<AvailabilityOption>(() => {
+    if (params.onSale === 'true') return 'on_sale';
+    if (params.stockStatus === 'onbackorder') return 'onbackorder';
+    return 'available';
+  });
+
+  useEffect(() => {
+    if (params.categoryId !== undefined) {
+      setSelectedCategory(params.categoryId || '');
+      setPage(1);
+      setAllProducts([]);
+    }
+  }, [params.categoryId]);
+
+  useEffect(() => {
+    if (params.sort !== undefined) {
+      let newSort: SortOption = 'popularity';
+      if (params.sort === 'date') newSort = 'date_desc';
+      else if (params.sort === 'popularity') newSort = 'popularity';
+      else if (params.sort === 'rating') newSort = 'rating';
+      setSortBy(newSort);
+      setPage(1);
+      setAllProducts([]);
+    }
+  }, [params.sort]);
+
+  useEffect(() => {
+    if (params.onSale !== undefined) {
+      setAvailability(params.onSale === 'true' ? 'on_sale' : 'available');
+      setPage(1);
+      setAllProducts([]);
+    }
+  }, [params.onSale]);
+
+  useEffect(() => {
+    if (params.stockStatus !== undefined) {
+      if (params.stockStatus === 'onbackorder') {
+        setAvailability('onbackorder');
+      }
+      setPage(1);
+      setAllProducts([]);
+    }
+  }, [params.stockStatus]);
 
   const [tempSort, setTempSort] = useState<SortOption>(sortBy);
   const [tempMinPrice, setTempMinPrice] = useState(minPrice);

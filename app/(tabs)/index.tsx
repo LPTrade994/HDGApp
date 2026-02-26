@@ -1,5 +1,5 @@
-import { useCallback, useState, useRef, useEffect } from 'react';
-import { StyleSheet, Text, View, ScrollView, FlatList, Pressable, RefreshControl, Platform, Dimensions, Modal, Animated, TextInput } from 'react-native';
+import { useCallback, useState, useRef, useEffect, useMemo } from 'react';
+import { StyleSheet, Text, View, ScrollView, FlatList, Pressable, RefreshControl, Platform, Dimensions, Modal, Animated } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
@@ -88,6 +88,11 @@ export default function HomeScreen() {
     queryFn: getQueryFn({ on401: 'throw' }),
   });
 
+  const backorderQuery = useQuery<any>({
+    queryKey: ['/api/products?per_page=20&stock_status=onbackorder&orderby=date&order=desc'],
+    queryFn: getQueryFn({ on401: 'throw' }),
+  });
+
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     await Promise.all([
@@ -96,6 +101,7 @@ export default function HomeScreen() {
       newProductsQuery.refetch(),
       saleProductsQuery.refetch(),
       popularQuery.refetch(),
+      backorderQuery.refetch(),
     ]);
     setRefreshing(false);
   }, []);
@@ -114,6 +120,23 @@ export default function HomeScreen() {
   const newProducts = newProductsQuery.data?.products || [];
   const saleProducts = saleProductsQuery.data?.products || [];
   const popularProducts = popularQuery.data?.products || [];
+
+  const allBackorderProducts = backorderQuery.data?.products || [];
+  const { preorderProducts, inArrivoProducts } = useMemo(() => {
+    const now = Date.now();
+    const preorder: any[] = [];
+    const inArrivo: any[] = [];
+    allBackorderProducts.forEach((p: any) => {
+      const releaseDateMeta = (p.meta_data || []).find((m: any) => m.key === 'data_di_rilascio_iso8601');
+      const releaseDate = releaseDateMeta?.value;
+      if (releaseDate && new Date(releaseDate).getTime() > now) {
+        preorder.push(p);
+      } else {
+        inArrivo.push(p);
+      }
+    });
+    return { preorderProducts: preorder, inArrivoProducts: inArrivo };
+  }, [allBackorderProducts]);
 
   const shippingThreshold = appConfigQuery.data?.settings?.free_shipping_threshold?.value || 39.99;
 
@@ -164,6 +187,68 @@ export default function HomeScreen() {
         </View>
         <Text style={styles.categoryLabel} numberOfLines={1}>{displayName}</Text>
       </Pressable>
+    );
+  };
+
+  const renderProductSection = (
+    title: string,
+    products: any[],
+    isLoading: boolean,
+    onSeeAll: () => void,
+    options?: {
+      icon?: string;
+      iconColor?: string;
+      badge?: string;
+      badgeColor?: string;
+      subtitle?: string;
+      bgTint?: boolean;
+    }
+  ) => {
+    if (!isLoading && products.length === 0) return null;
+    return (
+      <View style={styles.section}>
+        <View style={[options?.bgTint ? styles.sectionTinted : null]}>
+          <View style={styles.sectionHeader}>
+            <View style={styles.sectionTitleBlock}>
+              <View style={styles.sectionTitleRow}>
+                {options?.icon && (
+                  <Ionicons name={options.icon as any} size={22} color={options.iconColor || Colors.dark.accent} />
+                )}
+                <Text style={styles.sectionTitle}>{title}</Text>
+                {options?.badge && (
+                  <View style={[styles.sectionBadge, options.badgeColor ? { backgroundColor: options.badgeColor } : null]}>
+                    <Text style={styles.sectionBadgeText}>{options.badge}</Text>
+                  </View>
+                )}
+              </View>
+              {options?.subtitle && (
+                <Text style={styles.sectionSubtitle}>{options.subtitle}</Text>
+              )}
+            </View>
+            <Pressable onPress={onSeeAll} style={styles.seeAllBtn}>
+              <Text style={styles.seeAll}>Mostra tutto</Text>
+              <Ionicons name="chevron-forward" size={14} color={Colors.dark.textSecondary} />
+            </Pressable>
+          </View>
+          <FlatList
+            horizontal
+            data={isLoading ? [] : products}
+            keyExtractor={(item) => String(item.id)}
+            renderItem={({ item }) => <ProductCard product={item} />}
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.productScroll}
+            ItemSeparatorComponent={() => <View style={{ width: 12 }} />}
+            ListEmptyComponent={
+              isLoading ? (
+                <View style={styles.skeletonRow}>
+                  {Array.from({ length: 3 }).map((_, i) => <ProductCardSkeleton key={i} />)}
+                </View>
+              ) : null
+            }
+            scrollEnabled={!!products.length}
+          />
+        </View>
+      </View>
     );
   };
 
@@ -300,10 +385,12 @@ export default function HomeScreen() {
 
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Categorie</Text>
+            <View style={styles.sectionTitleBlock}>
+              <Text style={styles.sectionTitle}>Categorie</Text>
+            </View>
             <Pressable onPress={() => { setExpandedCategory(null); setShowCategoriesModal(true); }} style={styles.seeAllBtn}>
-              <Text style={styles.seeAll}>Vedi tutto</Text>
-              <Ionicons name="chevron-forward" size={14} color={Colors.dark.accent} />
+              <Text style={styles.seeAll}>Mostra tutto</Text>
+              <Ionicons name="chevron-forward" size={14} color={Colors.dark.textSecondary} />
             </Pressable>
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoriesScroll}>
@@ -320,86 +407,44 @@ export default function HomeScreen() {
           </ScrollView>
         </View>
 
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <View style={styles.sectionTitleRow}>
-              <Text style={styles.sectionTitle}>Novità</Text>
-              <View style={styles.newBadge}><Text style={styles.newBadgeText}>NEW</Text></View>
-            </View>
-            <Pressable onPress={() => router.push({ pathname: '/(tabs)/search', params: { sort: 'date' } })} style={styles.seeAllBtn}>
-              <Text style={styles.seeAll}>Vedi tutto</Text>
-              <Ionicons name="chevron-forward" size={14} color={Colors.dark.accent} />
-            </Pressable>
-          </View>
-          <FlatList
-            horizontal
-            data={newProductsQuery.isLoading ? [] : newProducts}
-            keyExtractor={(item) => String(item.id)}
-            renderItem={({ item }) => <ProductCard product={item} />}
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.productScroll}
-            ItemSeparatorComponent={() => <View style={{ width: 12 }} />}
-            ListEmptyComponent={
-              newProductsQuery.isLoading ? (
-                <View style={styles.skeletonRow}>
-                  {Array.from({ length: 3 }).map((_, i) => <ProductCardSkeleton key={i} />)}
-                </View>
-              ) : null
-            }
-            scrollEnabled={!!newProducts.length}
-          />
-        </View>
-
-        {saleProducts.length > 0 && (
-          <View style={styles.section}>
-            <View style={[styles.saleSection]}>
-              <View style={styles.sectionHeader}>
-                <View style={styles.sectionTitleRow}>
-                  <Ionicons name="flash" size={20} color={Colors.dark.accent} />
-                  <Text style={styles.sectionTitle}>Offerte</Text>
-                </View>
-                <Pressable onPress={() => router.push({ pathname: '/(tabs)/search', params: { onSale: 'true' } })} style={styles.seeAllBtn}>
-                  <Text style={styles.seeAll}>Vedi tutto</Text>
-                  <Ionicons name="chevron-forward" size={14} color={Colors.dark.accent} />
-                </Pressable>
-              </View>
-              <FlatList
-                horizontal
-                data={saleProducts}
-                keyExtractor={(item) => String(item.id)}
-                renderItem={({ item }) => <ProductCard product={item} />}
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.productScroll}
-                ItemSeparatorComponent={() => <View style={{ width: 12 }} />}
-                scrollEnabled={!!saleProducts.length}
-              />
-            </View>
-          </View>
+        {renderProductSection(
+          'Novità',
+          newProducts,
+          newProductsQuery.isLoading,
+          () => router.push({ pathname: '/(tabs)/search', params: { sort: 'date' } }),
+          { badge: 'NEW', badgeColor: Colors.dark.accent }
         )}
 
-        {popularProducts.length > 0 && (
-          <View style={styles.section}>
-            <View style={styles.sectionHeader}>
-              <View style={styles.sectionTitleRow}>
-                <Ionicons name="trending-up" size={20} color={Colors.dark.accent} />
-                <Text style={styles.sectionTitle}>Più venduti</Text>
-              </View>
-              <Pressable onPress={() => router.push({ pathname: '/(tabs)/search', params: { sort: 'popularity' } })} style={styles.seeAllBtn}>
-                <Text style={styles.seeAll}>Vedi tutto</Text>
-                <Ionicons name="chevron-forward" size={14} color={Colors.dark.accent} />
-              </Pressable>
-            </View>
-            <FlatList
-              horizontal
-              data={popularProducts}
-              keyExtractor={(item) => String(item.id)}
-              renderItem={({ item }) => <ProductCard product={item} />}
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.productScroll}
-              ItemSeparatorComponent={() => <View style={{ width: 12 }} />}
-              scrollEnabled={!!popularProducts.length}
-            />
-          </View>
+        {renderProductSection(
+          'Offerte',
+          saleProducts,
+          saleProductsQuery.isLoading,
+          () => router.push({ pathname: '/(tabs)/search', params: { onSale: 'true' } }),
+          { icon: 'flash', bgTint: true }
+        )}
+
+        {renderProductSection(
+          'Pre-ordini',
+          preorderProducts,
+          backorderQuery.isLoading,
+          () => router.push({ pathname: '/(tabs)/search', params: { stockStatus: 'onbackorder' } }),
+          { icon: 'calendar-outline', subtitle: 'Prenota ora, ricevi al lancio' }
+        )}
+
+        {renderProductSection(
+          'In arrivo',
+          inArrivoProducts,
+          backorderQuery.isLoading,
+          () => router.push({ pathname: '/(tabs)/search', params: { stockStatus: 'onbackorder' } }),
+          { icon: 'rocket-outline', iconColor: '#4A9EFF', subtitle: 'Prezzi speciali su ordini anticipati', bgTint: true }
+        )}
+
+        {renderProductSection(
+          'Più venduti',
+          popularProducts,
+          popularQuery.isLoading,
+          () => router.push({ pathname: '/(tabs)/search', params: { sort: 'popularity' } }),
+          { icon: 'trending-up' }
         )}
       </Animated.ScrollView>
 
@@ -713,49 +758,60 @@ const styles = StyleSheet.create({
   },
   sectionHeader: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    marginBottom: 14,
+    marginBottom: 16,
+  },
+  sectionTitleBlock: {
+    flex: 1,
+    marginRight: 12,
   },
   sectionTitle: {
-    fontSize: 20,
+    fontSize: 24,
     fontFamily: 'Inter_700Bold',
     color: Colors.dark.text,
-    letterSpacing: -0.3,
+    letterSpacing: -0.5,
   },
   sectionTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
-  seeAllBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
-  },
-  seeAll: {
+  sectionSubtitle: {
     fontSize: 13,
-    fontFamily: 'Inter_500Medium',
-    color: Colors.dark.accent,
+    fontFamily: 'Inter_400Regular',
+    color: Colors.dark.textSecondary,
+    marginTop: 2,
   },
-  newBadge: {
+  sectionBadge: {
     backgroundColor: Colors.dark.accent,
-    paddingHorizontal: 6,
+    paddingHorizontal: 7,
     paddingVertical: 2,
-    borderRadius: 4,
+    borderRadius: 5,
   },
-  newBadgeText: {
-    fontSize: 9,
+  sectionBadgeText: {
+    fontSize: 10,
     fontFamily: 'Inter_700Bold',
     color: '#fff',
     letterSpacing: 0.5,
   },
-  saleSection: {
-    paddingVertical: 16,
+  sectionTinted: {
+    paddingVertical: 18,
     backgroundColor: 'rgba(238, 49, 36, 0.04)',
     borderRadius: 16,
     marginHorizontal: 0,
+  },
+  seeAllBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    marginTop: 4,
+  },
+  seeAll: {
+    fontSize: 13,
+    fontFamily: 'Inter_500Medium',
+    color: Colors.dark.textSecondary,
   },
   categoriesScroll: {
     paddingHorizontal: 16,
