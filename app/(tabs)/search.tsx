@@ -236,52 +236,56 @@ export default function SearchScreen() {
         </View>
       </View>
 
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.filtersScroll}
-        style={styles.filtersContainer}
-      >
-        {categoriesQuery.isLoading ? (
-          <>
-            {[50, 75, 90, 80, 85, 70].map((w, i) => (
-              <SkeletonLoader key={i} width={w} height={34} borderRadius={17} />
-            ))}
-          </>
-        ) : (
-          [{id: '', name: 'Tutti'}, ...categories].map((item) => (
-            <Pressable
-              key={String(item.id)}
-              style={[
-                styles.filterChip,
-                selectedCategory === String(item.id) && styles.filterChipActive,
-              ]}
-              onPress={() => {
-                setSelectedCategory(selectedCategory === String(item.id) ? '' : String(item.id));
-              }}
-            >
-              <Text style={[
-                styles.filterChipText,
-                selectedCategory === String(item.id) && styles.filterChipTextActive,
-              ]}>
-                {decodeHtml(item.name)}
-              </Text>
-            </Pressable>
-          ))
-        )}
-      </ScrollView>
-
       <FlatList
         data={allProducts}
         keyExtractor={(item, index) => `${item.id}-${index}`}
         renderItem={renderItem}
         numColumns={2}
         style={{ flex: 1 }}
-        contentContainerStyle={[styles.gridContent, { flexGrow: 0 }]}
+        contentContainerStyle={styles.gridContent}
         showsVerticalScrollIndicator={false}
         onEndReached={loadMore}
         onEndReachedThreshold={0.5}
-        scrollEnabled={!!allProducts.length}
+        scrollEnabled={true}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        ListHeaderComponent={
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.filtersScroll}
+            style={styles.filtersContainer}
+            keyboardShouldPersistTaps="handled"
+          >
+            {categoriesQuery.isLoading ? (
+              <>
+                {[50, 75, 90, 80, 85, 70].map((w, i) => (
+                  <SkeletonLoader key={i} width={w} height={34} borderRadius={17} />
+                ))}
+              </>
+            ) : (
+              [{id: '', name: 'Tutti'}, ...categories].map((item) => (
+                <Pressable
+                  key={String(item.id)}
+                  style={[
+                    styles.filterChip,
+                    selectedCategory === String(item.id) && styles.filterChipActive,
+                  ]}
+                  onPress={() => {
+                    setSelectedCategory(selectedCategory === String(item.id) ? '' : String(item.id));
+                  }}
+                >
+                  <Text style={[
+                    styles.filterChipText,
+                    selectedCategory === String(item.id) && styles.filterChipTextActive,
+                  ]}>
+                    {decodeHtml(item.name)}
+                  </Text>
+                </Pressable>
+              ))
+            )}
+          </ScrollView>
+        }
         ListEmptyComponent={
           productsQuery.isLoading ? (
             <View style={styles.loadingGrid}>
@@ -441,7 +445,7 @@ const styles = StyleSheet.create({
   },
   header: {
     paddingHorizontal: 20,
-    paddingBottom: 12,
+    paddingBottom: 4,
   },
   searchRow: {
     flexDirection: 'row',
@@ -491,7 +495,7 @@ const styles = StyleSheet.create({
   filtersContainer: {
     height: 44,
     flexShrink: 0,
-    marginBottom: 4,
+    marginBottom: 12,
   },
   filtersScroll: {
     paddingHorizontal: 20,
@@ -523,7 +527,8 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter_600SemiBold',
   },
   gridContent: {
-    padding: 20,
+    paddingHorizontal: 20,
+    paddingTop: 8,
     paddingBottom: 100,
   },
   gridItem: {

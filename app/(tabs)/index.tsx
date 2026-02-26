@@ -52,6 +52,7 @@ export default function HomeScreen() {
   const { itemCount } = useCart();
   const [headerSearch, setHeaderSearch] = useState('');
   const searchInputRef = useRef<TextInput>(null);
+  const [searchBarVisible, setSearchBarVisible] = useState(false);
 
   const handleSearchSubmit = () => {
     const q = headerSearch.trim();
@@ -268,7 +269,7 @@ export default function HomeScreen() {
       <View style={[styles.stickyHeader, { paddingTop: topPadding + 8 }]}>
         <View style={styles.stickyHeaderInner}>
           <View style={styles.stickyHeaderLeft}>
-            <Animated.View style={[styles.logoLayer, { opacity: logoOpacity }]}>
+            <Animated.View style={[styles.logoLayer, { opacity: logoOpacity }]} pointerEvents={searchBarVisible ? 'none' : 'auto'}>
               <Image
                 source={require('@/assets/images/logo.png')}
                 style={styles.headerLogo}
@@ -276,7 +277,7 @@ export default function HomeScreen() {
                 contentPosition="left"
               />
             </Animated.View>
-            <Animated.View style={[styles.searchLayer, { opacity: searchBarOpacity }]}>
+            <Animated.View style={[styles.searchLayer, { opacity: searchBarOpacity }]} pointerEvents={searchBarVisible ? 'auto' : 'none'}>
               <View style={styles.searchBarBtn}>
                 <Ionicons name="search" size={17} color={Colors.dark.textSecondary} />
                 <TextInput
@@ -326,9 +327,13 @@ export default function HomeScreen() {
         contentContainerStyle={{ paddingBottom: 100, paddingTop: topPadding + 66 }}
         showsVerticalScrollIndicator={false}
         scrollEventThrottle={16}
+        keyboardShouldPersistTaps="handled"
         onScroll={Animated.event(
           [{ nativeEvent: { contentOffset: { y: scrollY } } }],
-          { useNativeDriver: false }
+          { useNativeDriver: false, listener: (e: any) => {
+            const y = e.nativeEvent.contentOffset.y;
+            setSearchBarVisible(y > HEADER_SCROLL_THRESHOLD * 0.5);
+          }}
         )}
         refreshControl={
           <RefreshControl
