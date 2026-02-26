@@ -65,7 +65,9 @@ export async function initDatabase() {
         token TEXT UNIQUE NOT NULL,
         platform TEXT,
         customer_id INT,
-        created_at TIMESTAMP DEFAULT NOW()
+        prefs JSONB DEFAULT '{"ordersEnabled":true,"promotionsEnabled":true,"newsEnabled":true}',
+        created_at TIMESTAMP DEFAULT NOW(),
+        updated_at TIMESTAMP DEFAULT NOW()
       );
 
       CREATE TABLE IF NOT EXISTS customer_passwords (
@@ -142,6 +144,15 @@ export async function initDatabase() {
           ('La spedizione è gratuita?', 'Sì, la spedizione è gratuita per ordini superiori a 39,99€. Per ordini inferiori, il costo è di 5,99€.', 3)`
       );
     }
+
+    await client.query(`
+      DO $$ BEGIN
+        ALTER TABLE push_tokens ADD COLUMN IF NOT EXISTS prefs JSONB DEFAULT '{"ordersEnabled":true,"promotionsEnabled":true,"newsEnabled":true}';
+        ALTER TABLE push_tokens ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP DEFAULT NOW();
+        ALTER TABLE push_notifications_log ADD COLUMN IF NOT EXISTS category TEXT DEFAULT 'all';
+      EXCEPTION WHEN OTHERS THEN NULL;
+      END $$;
+    `);
 
     console.log('Database initialized successfully');
   } finally {

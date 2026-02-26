@@ -8,11 +8,21 @@ import { KeyboardProvider } from "react-native-keyboard-controller";
 import { StatusBar } from "expo-status-bar";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { queryClient } from "@/lib/query-client";
-import { AuthProvider } from "@/contexts/AuthContext";
+import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { CartProvider } from "@/contexts/CartContext";
 import { WishlistProvider } from "@/contexts/WishlistContext";
+import { NotificationProvider } from "@/contexts/NotificationContext";
 
 SplashScreen.preventAutoHideAsync();
+
+function NotificationWrapper({ children }: { children: React.ReactNode }) {
+  const { customer } = useAuth();
+  return (
+    <NotificationProvider customerId={customer?.id}>
+      {children}
+    </NotificationProvider>
+  );
+}
 
 function RootLayoutNav() {
   return (
@@ -119,16 +129,18 @@ export default function RootLayout() {
     <ErrorBoundary>
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
-          <CartProvider>
-            <WishlistProvider>
-              <GestureHandlerRootView>
-                <KeyboardProvider>
-                  <StatusBar style="light" />
-                  <RootLayoutNav />
-                </KeyboardProvider>
-              </GestureHandlerRootView>
-            </WishlistProvider>
-          </CartProvider>
+          <NotificationWrapper>
+            <CartProvider>
+              <WishlistProvider>
+                <GestureHandlerRootView>
+                  <KeyboardProvider>
+                    <StatusBar style="light" />
+                    <RootLayoutNav />
+                  </KeyboardProvider>
+                </GestureHandlerRootView>
+              </WishlistProvider>
+            </CartProvider>
+          </NotificationWrapper>
         </AuthProvider>
       </QueryClientProvider>
     </ErrorBoundary>

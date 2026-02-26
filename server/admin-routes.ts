@@ -259,39 +259,73 @@ export function registerAdminRoutes(app: Express) {
 
   app.post('/api/admin/notifications/send', requireAdmin, async (req: Request, res: Response) => {
     try {
-      const { title, body, data } = req.body;
+      const { title, body, data, category } = req.body;
       if (!title || !body) {
         return res.status(400).json({ error: 'Titolo e messaggio sono obbligatori' });
       }
 
-      const tokensResult = await pool.query('SELECT token FROM push_tokens');
-      const tokens = tokensResult.rows.map(r => r.token).filter(t => Expo.isExpoPushToken(t));
+      const notifCategory = category || 'all';
 
-      const messages: ExpoPushMessage[] = tokens.map(token => ({
+      const CATEGORY_PREF_MAP: Record<string, string> = {
+        'orders': 'ordersEnabled',
+        'promotions': 'promotionsEnabled',
+        'news': 'newsEnabled',
+        'all': '',
+      };
+
+      const tokensResult = await pool.query('SELECT token, prefs FROM push_tokens');
+      const prefKey = CATEGORY_PREF_MAP[notifCategory] || '';
+
+      const eligibleTokens = tokensResult.rows
+        .filter(r => {
+          if (!Expo.isExpoPushToken(r.token)) return false;
+          if (!prefKey) return true;
+          const userPrefs = r.prefs || {};
+          return userPrefs[prefKey] !== false;
+        })
+        .map(r => r.token);
+
+      const messages: ExpoPushMessage[] = eligibleTokens.map(token => ({
         to: token,
         sound: 'default' as const,
         title,
         body,
-        data: data || {},
+        data: { ...(data || {}), category: notifCategory },
       }));
 
       let sentCount = 0;
+      const invalidTokens: string[] = [];
       const chunks = expo.chunkPushNotifications(messages);
       for (const chunk of chunks) {
         try {
-          const receipts = await expo.sendPushNotificationsAsync(chunk);
-          sentCount += receipts.length;
+          const tickets = await expo.sendPushNotificationsAsync(chunk);
+          for (let i = 0; i < tickets.length; i++) {
+            const ticket = tickets[i];
+            if (ticket.status === 'ok') {
+              sentCount++;
+            } else if (ticket.status === 'error' && ticket.details?.error === 'DeviceNotRegistered') {
+              invalidTokens.push(chunk[i].to as string);
+            }
+          }
         } catch (e) {
           console.error('Push notification chunk error:', e);
         }
       }
 
+      if (invalidTokens.length > 0) {
+        await pool.query(
+          `DELETE FROM push_tokens WHERE token = ANY($1)`,
+          [invalidTokens]
+        );
+        console.log(`Cleaned ${invalidTokens.length} invalid push tokens`);
+      }
+
       await pool.query(
-        `INSERT INTO push_notifications_log (title, body, data, sent_count) VALUES ($1, $2, $3, $4)`,
-        [title, body, JSON.stringify(data || {}), sentCount]
+        `INSERT INTO push_notifications_log (title, body, data, sent_count, category) VALUES ($1, $2, $3, $4, $5)`,
+        [title, body, JSON.stringify(data || {}), sentCount, notifCategory]
       );
 
-      res.json({ success: true, sent: sentCount, total: tokens.length });
+      res.json({ success: true, sent: sentCount, total: eligibleTokens.length, cleaned: invalidTokens.length });
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }
@@ -327,9 +361,24 @@ export function registerAdminRoutes(app: Express) {
       if (!token) return res.status(400).json({ error: 'Token mancante' });
 
       await pool.query(
-        `INSERT INTO push_tokens (token, platform, customer_id) VALUES ($1, $2, $3)
-         ON CONFLICT (token) DO UPDATE SET platform = $2, customer_id = $3`,
+        `INSERT INTO push_tokens (token, platform, customer_id, updated_at) VALUES ($1, $2, $3, NOW())
+         ON CONFLICT (token) DO UPDATE SET platform = $2, customer_id = $3, updated_at = NOW()`,
         [token, platform || null, customer_id || null]
+      );
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post('/api/push-token/prefs', async (req: Request, res: Response) => {
+    try {
+      const { token, prefs } = req.body;
+      if (!token) return res.status(400).json({ error: 'Token mancante' });
+
+      await pool.query(
+        `UPDATE push_tokens SET prefs = $1, updated_at = NOW() WHERE token = $2`,
+        [JSON.stringify(prefs), token]
       );
       res.json({ success: true });
     } catch (error: any) {

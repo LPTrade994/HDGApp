@@ -1,71 +1,14 @@
-import { useState, useEffect, useRef } from 'react';
 import { StyleSheet, Text, View, ScrollView, Pressable, Switch, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import * as Notifications from 'expo-notifications';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import Colors from '@/constants/colors';
-
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowAlert: true,
-    shouldPlaySound: true,
-    shouldSetBadge: true,
-  }),
-});
-
-const PREFS_KEY = 'hdg_notification_prefs';
-
-interface NotifPrefs {
-  ordersEnabled: boolean;
-  promotionsEnabled: boolean;
-  newsEnabled: boolean;
-}
-
-const defaultPrefs: NotifPrefs = {
-  ordersEnabled: true,
-  promotionsEnabled: true,
-  newsEnabled: true,
-};
+import { useNotifications } from '@/contexts/NotificationContext';
 
 export default function NotificationsScreen() {
   const insets = useSafeAreaInsets();
   const topPadding = Platform.OS === 'web' ? 67 : insets.top;
-  const [permissionGranted, setPermissionGranted] = useState<boolean | null>(null);
-  const [prefs, setPrefs] = useState<NotifPrefs>(defaultPrefs);
-
-  useEffect(() => {
-    checkPermission();
-    loadPrefs();
-  }, []);
-
-  async function checkPermission() {
-    if (Platform.OS === 'web') {
-      setPermissionGranted(true);
-      return;
-    }
-    const { status } = await Notifications.getPermissionsAsync();
-    setPermissionGranted(status === 'granted');
-  }
-
-  async function requestPermission() {
-    const { status } = await Notifications.requestPermissionsAsync();
-    setPermissionGranted(status === 'granted');
-  }
-
-  async function loadPrefs() {
-    try {
-      const stored = await AsyncStorage.getItem(PREFS_KEY);
-      if (stored) setPrefs(JSON.parse(stored));
-    } catch {}
-  }
-
-  async function updatePref(key: keyof NotifPrefs, value: boolean) {
-    const updated = { ...prefs, [key]: value };
-    setPrefs(updated);
-    await AsyncStorage.setItem(PREFS_KEY, JSON.stringify(updated));
-  }
+  const { permissionGranted, prefs, updatePref, requestPermission } = useNotifications();
 
   return (
     <View style={styles.container}>
@@ -80,19 +23,30 @@ export default function NotificationsScreen() {
       <ScrollView style={styles.scroll} contentContainerStyle={{ paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
         {permissionGranted === false && Platform.OS !== 'web' && (
           <View style={styles.permissionCard}>
-            <Ionicons name="notifications-off-outline" size={32} color={Colors.dark.warning} />
+            <View style={styles.permissionIconWrap}>
+              <Ionicons name="notifications-off-outline" size={32} color={Colors.dark.warning} />
+            </View>
             <Text style={styles.permissionTitle}>Notifiche disabilitate</Text>
             <Text style={styles.permissionText}>
               Attiva le notifiche per ricevere aggiornamenti sui tuoi ordini e sulle promozioni.
             </Text>
             <Pressable style={styles.permissionBtn} onPress={requestPermission}>
+              <Ionicons name="notifications-outline" size={18} color="#fff" />
               <Text style={styles.permissionBtnText}>Attiva notifiche</Text>
             </Pressable>
           </View>
         )}
 
+        {permissionGranted === true && Platform.OS !== 'web' && (
+          <View style={styles.statusCard}>
+            <View style={[styles.statusDot, { backgroundColor: Colors.dark.success }]} />
+            <Text style={styles.statusText}>Notifiche attive</Text>
+          </View>
+        )}
+
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Preferenze notifiche</Text>
+          <Text style={styles.sectionSubtitle}>Scegli quali notifiche vuoi ricevere</Text>
 
           <View style={styles.prefCard}>
             <View style={styles.prefItem}>
@@ -102,7 +56,7 @@ export default function NotificationsScreen() {
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.prefTitle}>Ordini</Text>
-                  <Text style={styles.prefDesc}>Aggiornamenti sullo stato degli ordini</Text>
+                  <Text style={styles.prefDesc}>Conferme, aggiornamenti spedizione, consegna</Text>
                 </View>
               </View>
               <Switch
@@ -142,7 +96,7 @@ export default function NotificationsScreen() {
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.prefTitle}>Novità</Text>
-                  <Text style={styles.prefDesc}>Nuovi prodotti e uscite imminenti</Text>
+                  <Text style={styles.prefDesc}>Nuovi prodotti, uscite e restocks</Text>
                 </View>
               </View>
               <Switch
@@ -158,7 +112,7 @@ export default function NotificationsScreen() {
         <View style={styles.infoSection}>
           <Ionicons name="information-circle-outline" size={18} color={Colors.dark.textTertiary} />
           <Text style={styles.infoText}>
-            Puoi modificare le impostazioni delle notifiche in qualsiasi momento. Le notifiche sugli ordini ti terranno aggiornato sui tuoi acquisti.
+            Le tue preferenze vengono sincronizzate automaticamente. Le notifiche sugli ordini ti terranno aggiornato sui tuoi acquisti.
           </Text>
         </View>
       </ScrollView>
@@ -202,6 +156,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     marginBottom: 16,
+    borderWidth: 1,
+    borderColor: Colors.dark.border,
+  },
+  permissionIconWrap: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: `${Colors.dark.warning}15`,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
   },
   permissionTitle: {
     fontSize: 18,
@@ -216,6 +181,9 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   permissionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
     backgroundColor: Colors.dark.accent,
     paddingHorizontal: 24,
     paddingVertical: 12,
@@ -227,19 +195,50 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter_600SemiBold',
     color: '#fff',
   },
+  statusCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginHorizontal: 20,
+    marginBottom: 16,
+    backgroundColor: Colors.dark.card,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Colors.dark.border,
+  },
+  statusDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  statusText: {
+    fontSize: 14,
+    fontFamily: 'Inter_500Medium',
+    color: Colors.dark.success,
+  },
   section: {
     paddingHorizontal: 20,
-    gap: 12,
+    gap: 8,
   },
   sectionTitle: {
     fontSize: 18,
     fontFamily: 'Inter_700Bold',
     color: Colors.dark.text,
   },
+  sectionSubtitle: {
+    fontSize: 13,
+    fontFamily: 'Inter_400Regular',
+    color: Colors.dark.textSecondary,
+    marginBottom: 4,
+  },
   prefCard: {
     backgroundColor: Colors.dark.card,
     borderRadius: 16,
     overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: Colors.dark.border,
   },
   prefItem: {
     flexDirection: 'row',

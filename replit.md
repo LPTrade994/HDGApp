@@ -18,7 +18,7 @@ E-commerce mobile app for HDGaming.it, connected to WooCommerce for product sync
 ## Project Structure
 ```
 app/
-  _layout.tsx           - Root layout with providers (Auth, Cart, Wishlist)
+  _layout.tsx           - Root layout with providers (Auth, Notification, Cart, Wishlist)
   (tabs)/
     _layout.tsx         - Tab navigation (Home, Profilo, Carrello, Preferiti)
     index.tsx           - Home screen (hero, categories, new/sale/popular products)
@@ -37,7 +37,7 @@ app/
   payment-methods.tsx   - Available payment methods info page
   edit-profile.tsx      - Edit customer name
   addresses.tsx         - Manage billing/shipping addresses (synced with WooCommerce)
-  notifications.tsx     - Push notification preferences (expo-notifications)
+  notifications.tsx     - Push notification preferences (uses NotificationContext)
   support.tsx           - Customer support contacts and FAQ
   about.tsx             - About HDGaming.it page
   
@@ -45,6 +45,7 @@ contexts/
   AuthContext.tsx        - Customer auth state (WooCommerce customer)
   CartContext.tsx        - Cart management (AsyncStorage)
   WishlistContext.tsx    - Wishlist management (AsyncStorage)
+  NotificationContext.tsx - Push notification management (token registration, preferences, deep-linking)
 
 components/
   ProductCard.tsx       - Product card with wishlist/cart actions
@@ -92,7 +93,8 @@ server/
 - GET /api/customers/:id - Get customer data
 - PUT /api/customers/:id - Update customer profile/addresses
 - GET /api/app-config - Public dynamic config (banners, FAQ, settings, featured categories)
-- POST /api/push-token - Register push notification token
+- POST /api/push-token - Register push notification token (with platform and customer_id)
+- POST /api/push-token/prefs - Update notification preferences for a token
 - POST /api/admin/login - Admin login
 - GET/POST/PUT/DELETE /api/admin/banners - Banner CRUD (auth required)
 - GET/POST/PUT/DELETE /api/admin/featured-categories - Featured categories CRUD (auth required)
@@ -105,6 +107,15 @@ server/
 - GET/PUT /api/admin/hidden-categories - Manage hidden category IDs (auth required)
 
 ## Recent Changes
+- 2026-02-26: Complete push notification system
+  - NotificationContext: auto-registers Expo push tokens with backend, syncs customer_id on login
+  - Notification tap deep-linking: tapping a notification opens the relevant screen (order detail, product, orders, search)
+  - User preferences (orders/promotions/news) synced to backend via POST /api/push-token/prefs
+  - Backend: category-based notification sending — admin can target orders/promotions/news/all users
+  - Backend: filters tokens by user preferences when sending category-specific notifications
+  - Backend: auto-cleans invalid/expired push tokens (DeviceNotRegistered) on send
+  - Admin panel: category selector, deep-link screen picker, category badges in notification history
+  - Database: push_tokens table extended with prefs JSONB and updated_at; push_notifications_log has category column
 - 2026-02-25: Order funnel refinements — cart images, payment methods cleanup, address UX
   - Cart product images changed from cover to contain (show full image without cropping)
   - Payment gateways: filtered blank/duplicate entries, removed hidden gateways (Revolut Pay, separate Apple/Google Pay plugins)

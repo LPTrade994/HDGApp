@@ -267,6 +267,15 @@ tr:last-child td{border-bottom:none}
       <div class="card">
         <div class="card-header"><h3>Invia nuova notifica</h3></div>
         <div class="field">
+          <label>Categoria</label>
+          <select id="notif-category" style="width:100%;padding:10px 12px;background:var(--card);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px">
+            <option value="all">Tutti gli utenti</option>
+            <option value="orders">Ordini</option>
+            <option value="promotions">Promozioni</option>
+            <option value="news">Novità</option>
+          </select>
+        </div>
+        <div class="field" style="margin-top:12px">
           <label>Titolo</label>
           <input type="text" id="notif-title" placeholder="Es: Nuova offerta speciale!">
         </div>
@@ -274,10 +283,18 @@ tr:last-child td{border-bottom:none}
           <label>Messaggio</label>
           <textarea id="notif-body" placeholder="Es: Scopri i nostri nuovi prodotti con sconti fino al 50%"></textarea>
         </div>
+        <div class="field" style="margin-top:12px">
+          <label>Schermata di destinazione (opzionale)</label>
+          <select id="notif-screen" style="width:100%;padding:10px 12px;background:var(--card);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px">
+            <option value="">Nessuna</option>
+            <option value="search">Ricerca prodotti</option>
+            <option value="orders">I miei ordini</option>
+          </select>
+        </div>
         <div style="margin-top:16px;display:flex;gap:10px;align-items:center">
           <button class="btn-primary btn-icon" onclick="sendNotification()">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
-            Invia a tutti
+            Invia notifica
           </button>
           <span id="notif-status" style="font-size:13px;color:var(--text2)"></span>
         </div>
@@ -425,7 +442,7 @@ async function loadDashboard() {
     const recent = notifs.notifications.slice(0, 5);
     document.getElementById('recent-notifs').innerHTML = recent.length === 0
       ? '<p style="color:var(--text3)">Nessuna notifica inviata</p>'
-      : recent.map(n => `<div class="notif-card"><div class="notif-title">${esc(n.title)}</div><div class="notif-body">${esc(n.body)}</div><div class="notif-meta"><span>Inviata a ${n.sent_count} dispositivi</span><span>${new Date(n.created_at).toLocaleString('it-IT')}</span></div></div>`).join('');
+      : recent.map(n => {const catLabels={all:'Tutti',orders:'Ordini',promotions:'Promozioni',news:'Novità'};const catLabel=catLabels[n.category]||'Tutti';return `<div class="notif-card"><div style="display:flex;align-items:center;gap:8px"><div class="notif-title">${esc(n.title)}</div><span style="font-size:11px;padding:2px 8px;border-radius:6px;background:var(--accent);color:#fff;font-weight:500">${catLabel}</span></div><div class="notif-body">${esc(n.body)}</div><div class="notif-meta"><span>Inviata a ${n.sent_count} dispositivi</span><span>${new Date(n.created_at).toLocaleString('it-IT')}</span></div></div>`;}).join('');
   } catch (e) { console.error(e); }
 }
 
@@ -755,22 +772,33 @@ async function loadNotifications() {
     document.getElementById('notif-sent-total').textContent = data.notifications.length;
     document.getElementById('notif-history').innerHTML = data.notifications.length === 0
       ? '<p style="color:var(--text3)">Nessuna notifica inviata</p>'
-      : data.notifications.map(n => `<div class="notif-card"><div class="notif-title">${esc(n.title)}</div><div class="notif-body">${esc(n.body)}</div><div class="notif-meta"><span>Inviata a ${n.sent_count} dispositivi</span><span>${new Date(n.created_at).toLocaleString('it-IT')}</span></div></div>`).join('');
+      : data.notifications.map(n => {
+        const catLabels = {all:'Tutti',orders:'Ordini',promotions:'Promozioni',news:'Novità'};
+        const catLabel = catLabels[n.category] || 'Tutti';
+        return `<div class="notif-card"><div style="display:flex;align-items:center;gap:8px"><div class="notif-title">${esc(n.title)}</div><span style="font-size:11px;padding:2px 8px;border-radius:6px;background:var(--accent);color:#fff;font-weight:500">${catLabel}</span></div><div class="notif-body">${esc(n.body)}</div><div class="notif-meta"><span>Inviata a ${n.sent_count} dispositivi</span><span>${new Date(n.created_at).toLocaleString('it-IT')}</span></div></div>`;
+      }).join('');
   } catch (e) { console.error(e); }
 }
 
 async function sendNotification() {
   const title = document.getElementById('notif-title').value;
   const body = document.getElementById('notif-body').value;
+  const category = document.getElementById('notif-category').value;
+  const screen = document.getElementById('notif-screen').value;
   if (!title || !body) { toast('Compila titolo e messaggio', 'error'); return; }
   const status = document.getElementById('notif-status');
   status.textContent = 'Invio in corso...';
+  const sendData = { screen: screen || undefined };
   try {
-    const data = await api('POST', '/api/admin/notifications/send', { title, body });
-    status.textContent = `Inviata a ${data.sent}/${data.total} dispositivi`;
+    const data = await api('POST', '/api/admin/notifications/send', { title, body, category, data: sendData });
+    let msg = `Inviata a ${data.sent}/${data.total} dispositivi`;
+    if (data.cleaned > 0) msg += ` (${data.cleaned} token rimossi)`;
+    status.textContent = msg;
     toast('Notifica inviata');
     document.getElementById('notif-title').value = '';
     document.getElementById('notif-body').value = '';
+    document.getElementById('notif-category').value = 'all';
+    document.getElementById('notif-screen').value = '';
     loadNotifications();
   } catch (e) { status.textContent = ''; toast(e.message, 'error'); }
 }
