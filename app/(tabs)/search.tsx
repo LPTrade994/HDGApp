@@ -18,14 +18,15 @@ function decodeHtml(html: string): string {
     .replace(/<[^>]*>/g, '');
 }
 
-type SortOption = 'date_desc' | 'price_asc' | 'price_desc' | 'popularity';
+type SortOption = 'popularity' | 'date_desc' | 'price_asc' | 'price_desc' | 'rating';
 type AvailabilityOption = 'all' | 'instock' | 'on_sale';
 
 const SORT_OPTIONS: { value: SortOption; label: string }[] = [
+  { value: 'popularity', label: 'Più popolari' },
   { value: 'date_desc', label: 'Novità' },
   { value: 'price_asc', label: 'Prezzo crescente' },
   { value: 'price_desc', label: 'Prezzo decrescente' },
-  { value: 'popularity', label: 'Popolarità' },
+  { value: 'rating', label: 'Più venduti' },
 ];
 
 const AVAILABILITY_OPTIONS: { value: AvailabilityOption; label: string }[] = [
@@ -44,9 +45,12 @@ export default function SearchScreen() {
   const [allProducts, setAllProducts] = useState<any[]>([]);
 
   const [showFilters, setShowFilters] = useState(false);
-  const [sortBy, setSortBy] = useState<SortOption>(
-    params.sort === 'popularity' ? 'popularity' : 'date_desc'
-  );
+  const [sortBy, setSortBy] = useState<SortOption>(() => {
+    if (params.sort === 'date') return 'date_desc';
+    if (params.sort === 'popularity') return 'popularity';
+    if (params.sort === 'rating') return 'rating';
+    return 'popularity';
+  });
   const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
   const [availability, setAvailability] = useState<AvailabilityOption>(
@@ -60,7 +64,7 @@ export default function SearchScreen() {
   const [tempCategory, setTempCategory] = useState(selectedCategory);
 
   const activeFilterCount = [
-    sortBy !== 'date_desc' ? 1 : 0,
+    sortBy !== 'popularity' ? 1 : 0,
     minPrice ? 1 : 0,
     maxPrice ? 1 : 0,
     availability !== 'all' ? 1 : 0,
@@ -74,10 +78,11 @@ export default function SearchScreen() {
     if (availability === 'instock') parts.push('stock_status=instock');
     if (minPrice) parts.push(`min_price=${minPrice}`);
     if (maxPrice) parts.push(`max_price=${maxPrice}`);
-    if (sortBy === 'date_desc') parts.push('orderby=date&order=desc');
+    if (sortBy === 'popularity') parts.push('orderby=popularity&order=desc');
+    else if (sortBy === 'date_desc') parts.push('orderby=date&order=desc');
     else if (sortBy === 'price_asc') parts.push('orderby=price&order=asc');
     else if (sortBy === 'price_desc') parts.push('orderby=price&order=desc');
-    else if (sortBy === 'popularity') parts.push('orderby=popularity&order=desc');
+    else if (sortBy === 'rating') parts.push('orderby=rating&order=desc');
     return parts.join('&');
   };
 
@@ -134,7 +139,7 @@ export default function SearchScreen() {
   };
 
   const resetFilters = () => {
-    setTempSort('date_desc');
+    setTempSort('popularity');
     setTempMinPrice('');
     setTempMaxPrice('');
     setTempAvailability('all');
@@ -168,7 +173,7 @@ export default function SearchScreen() {
               </Pressable>
             )}
           </View>
-          <Pressable onPress={openFilters} style={styles.filterBtn}>
+          <Pressable onPress={openFilters} style={styles.filterBtn} testID="filter-button">
             <Ionicons name="options-outline" size={20} color={activeFilterCount > 0 ? Colors.dark.accent : Colors.dark.textSecondary} />
             {activeFilterCount > 0 && (
               <View style={styles.filterBadge}>

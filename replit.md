@@ -130,11 +130,12 @@ server/
   - Payment methods info page accessible from profile
   - Persistent sticky header on homepage with animated logo-to-search-bar transition on scroll
   - Cart badge with item count in header
-  - Tab bar reordered: Home, Profilo, Carrello, Preferiti (search removed from tabs, accessible via header)
+  - Tab bar: Home, Cerca, Carrello, Preferiti, Profilo (5 tabs with search restored)
   - Registration fix: WooCommerce requires username+password fields for customer creation
   - Existing WooCommerce accounts can now register on the app (links account + sets app password)
 - 2026-02-25: Advanced filter system, ProductCard refinements, UI improvements
-  - Search screen: full filter modal with sort (date, price asc/desc, popularity), price range (min/max), availability (all/in-stock/on-sale), category selection
+  - Search screen: full filter modal with sort (popularity default, date, price asc/desc, rating/più venduti), price range (min/max), availability (all/in-stock/on-sale), category selection
+  - Default sort: Più popolari (popularity) — shows best-selling products first
   - Active filter count badge on filter icon
   - ProductCard: shows green "Disponibile" for in-stock, red "Non disponibile" for out-of-stock
   - Cards now have subtle border and darker background (#141414) for better separation from pure black
