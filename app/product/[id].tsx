@@ -193,7 +193,7 @@ export default function ProductDetailScreen() {
 
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={{ paddingBottom: 120 + bottomPadding }}
+        contentContainerStyle={{ paddingBottom: 120 + bottomPadding, paddingTop: topPadding }}
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.imageGallery}>
@@ -428,7 +428,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 16,
-    paddingBottom: 8,
+    paddingBottom: 10,
+    backgroundColor: 'rgba(0,0,0,0.35)',
   },
   topBarBtn: {
     width: 40,
@@ -449,11 +450,13 @@ const styles = StyleSheet.create({
     width: SCREEN_WIDTH,
     height: SCREEN_WIDTH * 0.85,
     backgroundColor: '#0A0A0A',
+    marginBottom: 4,
   },
   imageSlide: {
     width: SCREEN_WIDTH,
     height: SCREEN_WIDTH * 0.85,
-    padding: 16,
+    padding: 20,
+    paddingTop: 24,
   },
   productImage: {
     width: '100%',
@@ -484,7 +487,12 @@ const styles = StyleSheet.create({
   },
   details: {
     padding: 20,
-    gap: 16,
+    paddingTop: 22,
+    gap: 12,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    marginTop: -16,
+    backgroundColor: Colors.dark.background,
   },
   categoryText: {
     fontSize: 12,
@@ -492,12 +500,13 @@ const styles = StyleSheet.create({
     color: Colors.dark.accent,
     textTransform: 'uppercase',
     letterSpacing: 1,
+    marginBottom: 2,
   },
   productName: {
-    fontSize: 24,
+    fontSize: 22,
     fontFamily: 'Inter_700Bold',
     color: Colors.dark.text,
-    lineHeight: 30,
+    lineHeight: 28,
   },
   priceSection: {
     gap: 8,
@@ -544,14 +553,16 @@ const styles = StyleSheet.create({
     color: Colors.dark.textSecondary,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
+    marginTop: -4,
   },
   shippingInfo: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 10,
+    gap: 12,
     backgroundColor: Colors.dark.card,
-    padding: 14,
-    borderRadius: 12,
+    padding: 16,
+    borderRadius: 14,
+    marginTop: 4,
   },
   shippingText: {
     fontSize: 13,
@@ -566,12 +577,15 @@ const styles = StyleSheet.create({
   },
   keypointsSection: {
     gap: 10,
+    marginTop: 4,
+    backgroundColor: Colors.dark.card,
+    borderRadius: 14,
+    padding: 16,
   },
   keypointRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 8,
-    paddingLeft: 4,
   },
   keypointText: {
     fontSize: 14,
@@ -582,6 +596,7 @@ const styles = StyleSheet.create({
   },
   descriptionSection: {
     gap: 8,
+    marginTop: 4,
   },
   sectionLabel: {
     fontSize: 16,
