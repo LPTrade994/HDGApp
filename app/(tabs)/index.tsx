@@ -849,7 +849,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     marginHorizontal: 12,
     paddingVertical: 18,
-    overflow: 'hidden',
   },
   seeAllBtn: {
     flexDirection: 'row',
