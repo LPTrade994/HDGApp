@@ -213,13 +213,21 @@ export default function HomeScreen() {
       badge?: string;
       badgeColor?: string;
       subtitle?: string;
-      bgTint?: boolean;
+      gradientColors?: [string, string];
+      borderAccent?: string;
     }
   ) => {
     if (!isLoading && products.length === 0) return null;
+    const gradientColors = options?.gradientColors || ['rgba(255,255,255,0.03)', 'transparent'];
+    const borderColor = options?.borderAccent || 'rgba(255,255,255,0.06)';
     return (
       <View style={styles.section}>
-        <View style={[options?.bgTint ? styles.sectionTinted : null]}>
+        <LinearGradient
+          colors={gradientColors}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={[styles.sectionGradientBox, { borderColor }]}
+        >
           <View style={styles.sectionHeader}>
             <View style={styles.sectionTitleBlock}>
               <View style={styles.sectionTitleRow}>
@@ -259,7 +267,7 @@ export default function HomeScreen() {
             }
             scrollEnabled={!!products.length}
           />
-        </View>
+        </LinearGradient>
       </View>
     );
   };
@@ -413,27 +421,34 @@ export default function HomeScreen() {
         </View>
 
         <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <View style={styles.sectionTitleBlock}>
-              <Text style={styles.sectionTitle}>Categorie</Text>
+          <LinearGradient
+            colors={['rgba(255,255,255,0.05)', 'rgba(255,255,255,0.01)']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={[styles.sectionGradientBox, { borderColor: 'rgba(255,255,255,0.08)' }]}
+          >
+            <View style={styles.sectionHeader}>
+              <View style={styles.sectionTitleBlock}>
+                <Text style={styles.sectionTitle}>Categorie</Text>
+              </View>
+              <Pressable onPress={() => { setExpandedCategory(null); setShowCategoriesModal(true); }} style={styles.seeAllBtn}>
+                <Text style={styles.seeAll}>Mostra tutto</Text>
+                <Ionicons name="chevron-forward" size={14} color={Colors.dark.textSecondary} />
+              </Pressable>
             </View>
-            <Pressable onPress={() => { setExpandedCategory(null); setShowCategoriesModal(true); }} style={styles.seeAllBtn}>
-              <Text style={styles.seeAll}>Mostra tutto</Text>
-              <Ionicons name="chevron-forward" size={14} color={Colors.dark.textSecondary} />
-            </Pressable>
-          </View>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoriesScroll}>
-            {categoriesQuery.isLoading ? (
-              Array.from({ length: 6 }).map((_, i) => (
-                <View key={i} style={styles.categoryChip}>
-                  <View style={[styles.categoryIconWrap, { backgroundColor: Colors.dark.skeleton }]} />
-                  <View style={{ width: 46, height: 10, borderRadius: 5, backgroundColor: Colors.dark.skeleton, marginTop: 2 }} />
-                </View>
-              ))
-            ) : (
-              categories.map(renderCategoryItem)
-            )}
-          </ScrollView>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoriesScroll}>
+              {categoriesQuery.isLoading ? (
+                Array.from({ length: 6 }).map((_, i) => (
+                  <View key={i} style={styles.categoryChip}>
+                    <View style={[styles.categoryIconWrap, { backgroundColor: Colors.dark.skeleton }]} />
+                    <View style={{ width: 46, height: 10, borderRadius: 5, backgroundColor: Colors.dark.skeleton, marginTop: 2 }} />
+                  </View>
+                ))
+              ) : (
+                categories.map(renderCategoryItem)
+              )}
+            </ScrollView>
+          </LinearGradient>
         </View>
 
         {renderProductSection(
@@ -441,7 +456,7 @@ export default function HomeScreen() {
           newProducts,
           newProductsQuery.isLoading,
           () => router.push({ pathname: '/(tabs)/search', params: { sort: 'date' } }),
-          { badge: 'NEW', badgeColor: Colors.dark.accent }
+          { badge: 'NEW', badgeColor: Colors.dark.accent, gradientColors: ['rgba(238,49,36,0.10)', 'rgba(238,49,36,0.02)'], borderAccent: 'rgba(238,49,36,0.15)' }
         )}
 
         {renderProductSection(
@@ -449,7 +464,7 @@ export default function HomeScreen() {
           saleProducts,
           saleProductsQuery.isLoading,
           () => router.push({ pathname: '/(tabs)/search', params: { onSale: 'true' } }),
-          { icon: 'flash', bgTint: true }
+          { icon: 'flash', iconColor: '#FFB300', gradientColors: ['rgba(255,179,0,0.10)', 'rgba(255,152,0,0.02)'], borderAccent: 'rgba(255,179,0,0.15)' }
         )}
 
         {renderProductSection(
@@ -457,7 +472,7 @@ export default function HomeScreen() {
           preorderProducts,
           backorderQuery.isLoading,
           () => router.push({ pathname: '/(tabs)/search', params: { stockStatus: 'onbackorder' } }),
-          { icon: 'calendar-outline', subtitle: 'Prenota ora, ricevi al lancio' }
+          { icon: 'calendar-outline', iconColor: '#B388FF', subtitle: 'Prenota ora, ricevi al lancio', gradientColors: ['rgba(149,117,255,0.10)', 'rgba(149,117,255,0.02)'], borderAccent: 'rgba(149,117,255,0.15)' }
         )}
 
         {renderProductSection(
@@ -465,7 +480,7 @@ export default function HomeScreen() {
           inArrivoProducts,
           backorderQuery.isLoading,
           () => router.push({ pathname: '/(tabs)/search', params: { stockStatus: 'onbackorder' } }),
-          { icon: 'rocket-outline', iconColor: '#4A9EFF', subtitle: 'Prezzi speciali su ordini anticipati', bgTint: true }
+          { icon: 'rocket-outline', iconColor: '#4A9EFF', subtitle: 'Prezzi speciali su ordini anticipati', gradientColors: ['rgba(74,158,255,0.10)', 'rgba(74,158,255,0.02)'], borderAccent: 'rgba(74,158,255,0.15)' }
         )}
 
         {renderProductSection(
@@ -473,7 +488,7 @@ export default function HomeScreen() {
           popularProducts,
           popularQuery.isLoading,
           () => router.push({ pathname: '/(tabs)/search', params: { sort: 'popularity' } }),
-          { icon: 'trending-up' }
+          { icon: 'trending-up', iconColor: '#34C759', gradientColors: ['rgba(52,199,89,0.10)', 'rgba(52,199,89,0.02)'], borderAccent: 'rgba(52,199,89,0.15)' }
         )}
       </Animated.ScrollView>
 
@@ -829,11 +844,12 @@ const styles = StyleSheet.create({
     color: '#fff',
     letterSpacing: 0.5,
   },
-  sectionTinted: {
-    paddingVertical: 18,
-    backgroundColor: 'rgba(238, 49, 36, 0.04)',
+  sectionGradientBox: {
     borderRadius: 16,
-    marginHorizontal: 0,
+    borderWidth: 1,
+    marginHorizontal: 12,
+    paddingVertical: 18,
+    overflow: 'hidden',
   },
   seeAllBtn: {
     flexDirection: 'row',
