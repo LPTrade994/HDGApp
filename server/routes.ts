@@ -197,7 +197,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/auth/google/start", (req: Request, res: Response) => {
     const domain = process.env.REPLIT_DEV_DOMAIN || process.env.REPLIT_DOMAINS?.split(",")[0] || req.headers.host || "";
-    const callbackUrl = `https://${domain}:5000/api/auth/google/callback`;
+    const callbackUrl = `https://${domain}/google-callback`;
     console.log("Google OAuth redirect_uri:", callbackUrl);
     const state = crypto.randomBytes(32).toString("hex");
 
@@ -214,15 +214,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.redirect(`https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`);
   });
 
-  app.get("/api/auth/google/callback", async (req: Request, res: Response) => {
+  app.post("/api/auth/google/complete", async (req: Request, res: Response) => {
     try {
-      const { code } = req.query;
+      const { code, redirect_uri } = req.body;
       if (!code) {
-        return res.status(400).send("Autorizzazione negata");
+        return res.status(400).json({ error: "Codice mancante" });
       }
-
-      const domain = process.env.REPLIT_DEV_DOMAIN || process.env.REPLIT_DOMAINS?.split(",")[0] || req.headers.host || "";
-      const callbackUrl = `https://${domain}:5000/api/auth/google/callback`;
 
       const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
         method: "POST",
@@ -231,14 +228,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
           code: String(code),
           client_id: GOOGLE_CLIENT_ID,
           client_secret: GOOGLE_CLIENT_SECRET,
-          redirect_uri: callbackUrl,
+          redirect_uri: redirect_uri || "",
           grant_type: "authorization_code",
         }),
       });
       const tokenData = await tokenRes.json() as any;
       if (!tokenData.access_token) {
         console.error("Google token exchange failed:", tokenData);
-        return res.status(400).send("Errore durante l'autenticazione con Google");
+        return res.status(400).json({ error: "Errore scambio token con Google" });
       }
 
       const userInfoRes = await fetch("https://www.googleapis.com/oauth2/v2/userinfo", {
@@ -246,7 +243,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
       const userInfo = await userInfoRes.json() as any;
       if (!userInfo.email) {
-        return res.status(400).send("Email non disponibile dal profilo Google");
+        return res.status(400).json({ error: "Email non disponibile dal profilo Google" });
       }
 
       const { data } = await wcFetch("/customers", { email: userInfo.email, per_page: "1" });
@@ -279,12 +276,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const onetimeToken = crypto.randomBytes(32).toString("hex");
-      googleOAuthTokens.set(onetimeToken, { customer, expires: Date.now() + 60000 });
+      googleOAuthTokens.set(onetimeToken, { customer, expires: Date.now() + 120000 });
 
-      res.redirect(`hdgaming://oauth-callback?token=${onetimeToken}`);
+      res.json({ token: onetimeToken });
     } catch (error: any) {
-      console.error("Google OAuth callback error:", error.message);
-      res.status(500).send("Errore durante il login con Google. Riprova.");
+      console.error("Google complete error:", error.message);
+      res.status(500).json({ error: "Errore durante il login con Google" });
     }
   });
 

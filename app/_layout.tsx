@@ -106,6 +106,12 @@ function RootLayoutNav() {
         }}
       />
       <Stack.Screen
+        name="google-callback"
+        options={{
+          headerShown: false,
+        }}
+      />
+      <Stack.Screen
         name="admin"
         options={{
           headerShown: false,
