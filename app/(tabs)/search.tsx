@@ -86,8 +86,8 @@ export default function SearchScreen() {
       setSelectedPlatform('');
       setSelectedProductType('');
       setSearchText('');
+      setProductIds('');
       setPage(1);
-      setAllProducts([]);
     }
   }, [params.categoryId]);
 
@@ -99,8 +99,8 @@ export default function SearchScreen() {
       else if (params.sort === 'rating') newSort = 'rating';
       setSortBy(newSort);
       setSearchText('');
+      setProductIds('');
       setPage(1);
-      setAllProducts([]);
     }
   }, [params.sort]);
 
@@ -108,8 +108,8 @@ export default function SearchScreen() {
     if (params.onSale !== undefined) {
       setAvailability(params.onSale === 'true' ? 'on_sale' : 'available');
       setSearchText('');
+      setProductIds('');
       setPage(1);
-      setAllProducts([]);
     }
   }, [params.onSale]);
 
@@ -119,8 +119,8 @@ export default function SearchScreen() {
         setAvailability('onbackorder');
       }
       setSearchText('');
+      setProductIds('');
       setPage(1);
-      setAllProducts([]);
     }
   }, [params.stockStatus]);
 
@@ -134,7 +134,6 @@ export default function SearchScreen() {
       setAvailability('available');
       setProductIds('');
       setPage(1);
-      setAllProducts([]);
     }
   }, [params.q]);
 
@@ -146,7 +145,6 @@ export default function SearchScreen() {
       setSelectedPlatform('');
       setSelectedProductType('');
       setPage(1);
-      setAllProducts([]);
     }
   }, [params.productIds]);
 
@@ -218,7 +216,6 @@ export default function SearchScreen() {
 
   useEffect(() => {
     setPage(1);
-    setAllProducts([]);
   }, [searchText, selectedCategory, sortBy, minPrice, maxPrice, availability, selectedPlatform, selectedProductType, productIds]);
 
   const categories = (categoriesQuery.data || []).filter((c: any) => c.parent === 0);
@@ -279,7 +276,7 @@ export default function SearchScreen() {
               placeholder="Cerca prodotti..."
               placeholderTextColor={Colors.dark.textTertiary}
               value={searchText}
-              onChangeText={setSearchText}
+              onChangeText={(text) => { setSearchText(text); if (productIds) setProductIds(''); }}
               returnKeyType="search"
               autoCorrect={false}
             />
