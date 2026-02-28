@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
-import { StyleSheet, Text, View, TextInput, Pressable, ActivityIndicator, Platform } from 'react-native';
+import { StyleSheet, Text, View, TextInput, Pressable, ActivityIndicator, Platform, ScrollView, KeyboardAvoidingView } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as WebBrowser from 'expo-web-browser';
 import * as AuthSession from 'expo-auth-session';
 import Colors from '@/constants/colors';
@@ -19,6 +20,8 @@ const discovery = {
 
 export default function LoginScreen() {
   const { login, loginWithGoogle } = useAuth();
+  const insets = useSafeAreaInsets();
+  const topPadding = Platform.OS === 'web' ? 67 : insets.top;
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -88,6 +91,8 @@ export default function LoginScreen() {
         setError('Account non trovato. Controlla la mail o registrati.');
       } else if (msg.includes('errata') || msg.includes('401')) {
         setError('Password errata. Riprova.');
+      } else if (msg.includes('non configurato')) {
+        setError('Account non configurato per l\'app. Prova a registrarti.');
       } else {
         setError('Errore di connessione. Riprova.');
       }
@@ -99,8 +104,20 @@ export default function LoginScreen() {
   const isLoading = loading || googleLoading;
 
   return (
-    <View style={styles.container}>
-      <View style={styles.content}>
+    <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <View style={[styles.topBar, { paddingTop: topPadding + 4 }]}>
+        <Pressable style={styles.closeBtn} onPress={() => router.back()} hitSlop={8}>
+          <Ionicons name="close" size={20} color={Colors.dark.text} />
+        </Pressable>
+        <View style={{ width: 36 }} />
+      </View>
+
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
         <View style={styles.iconWrap}>
           <Ionicons name="person-circle-outline" size={64} color={Colors.dark.accent} />
         </View>
@@ -185,15 +202,15 @@ export default function LoginScreen() {
             <Text style={styles.loginBtnText}>Accedi</Text>
           )}
         </Pressable>
-      </View>
 
-      <View style={styles.footer}>
-        <Text style={styles.footerText}>Non hai un account?</Text>
-        <Pressable onPress={() => router.replace('/(auth)/register')}>
-          <Text style={styles.footerLink}>Registrati</Text>
-        </Pressable>
-      </View>
-    </View>
+        <View style={styles.registerRow}>
+          <Text style={styles.registerText}>Non hai un account?</Text>
+          <Pressable onPress={() => router.replace('/(auth)/register')}>
+            <Text style={styles.registerLink}>Registrati</Text>
+          </Pressable>
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -202,10 +219,29 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.dark.background,
   },
-  content: {
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingBottom: 8,
+  },
+  closeBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: Colors.dark.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  scroll: {
     flex: 1,
+  },
+  content: {
     padding: 24,
+    paddingTop: 8,
     gap: 16,
+    paddingBottom: 40,
   },
   iconWrap: {
     alignItems: 'center',
@@ -316,6 +352,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontFamily: 'Inter_400Regular',
     color: Colors.dark.error,
+    flex: 1,
   },
   loginBtn: {
     backgroundColor: Colors.dark.accent,
@@ -332,18 +369,18 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter_600SemiBold',
     color: '#fff',
   },
-  footer: {
+  registerRow: {
     flexDirection: 'row',
     justifyContent: 'center',
     gap: 6,
-    padding: 24,
+    marginTop: 8,
   },
-  footerText: {
+  registerText: {
     fontSize: 14,
     fontFamily: 'Inter_400Regular',
     color: Colors.dark.textSecondary,
   },
-  footerLink: {
+  registerLink: {
     fontSize: 14,
     fontFamily: 'Inter_600SemiBold',
     color: Colors.dark.accent,

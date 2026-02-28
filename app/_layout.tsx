@@ -106,13 +106,6 @@ function RootLayoutNav() {
         }}
       />
       <Stack.Screen
-        name="billing-info"
-        options={{
-          headerShown: false,
-          animation: "slide_from_right",
-        }}
-      />
-      <Stack.Screen
         name="admin"
         options={{
           headerShown: false,

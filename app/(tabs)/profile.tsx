@@ -66,7 +66,6 @@ export default function ProfileScreen() {
         { icon: 'receipt-outline' as const, label: 'I miei ordini', route: '/orders', badge: ordersCount || undefined },
         { icon: 'location-outline' as const, label: 'Indirizzi', route: '/addresses' },
         { icon: 'card-outline' as const, label: 'Metodi di pagamento', route: '/payment-methods' },
-        { icon: 'document-text-outline' as const, label: 'Dati di fatturazione', route: '/billing-info' },
       ],
     },
     {

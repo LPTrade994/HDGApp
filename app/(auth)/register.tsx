@@ -2,11 +2,14 @@ import { useState } from 'react';
 import { StyleSheet, Text, View, TextInput, Pressable, ActivityIndicator, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Colors from '@/constants/colors';
 import { useAuth } from '@/contexts/AuthContext';
 
 export default function RegisterScreen() {
   const { register } = useAuth();
+  const insets = useSafeAreaInsets();
+  const topPadding = Platform.OS === 'web' ? 67 : insets.top;
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
@@ -52,11 +55,27 @@ export default function RegisterScreen() {
 
   return (
     <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+      <View style={styles.dragIndicatorWrap}>
+        <View style={styles.dragIndicator} />
+      </View>
+
+      <View style={[styles.topBar, { paddingTop: Platform.OS === 'web' ? 8 : insets.top > 0 ? 4 : 4 }]}>
+        <Pressable style={styles.backBtn} onPress={() => router.back()} hitSlop={8}>
+          <Ionicons name="arrow-back" size={20} color={Colors.dark.text} />
+        </Pressable>
+        <Text style={styles.topBarTitle}>Crea account</Text>
+        <View style={{ width: 36 }} />
+      </View>
+
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
         <View style={styles.iconWrap}>
           <Ionicons name="person-add-outline" size={56} color={Colors.dark.accent} />
         </View>
-        <Text style={styles.title}>Crea account</Text>
         <Text style={styles.subtitle}>
           Registrati per iniziare a fare acquisti su HDGaming
         </Text>
@@ -157,10 +176,10 @@ export default function RegisterScreen() {
           )}
         </Pressable>
 
-        <View style={styles.footer}>
-          <Text style={styles.footerText}>Hai già un account?</Text>
+        <View style={styles.loginRow}>
+          <Text style={styles.loginText}>Hai già un account?</Text>
           <Pressable onPress={() => router.replace('/(auth)/login')}>
-            <Text style={styles.footerLink}>Accedi</Text>
+            <Text style={styles.loginLink}>Accedi</Text>
           </Pressable>
         </View>
       </ScrollView>
@@ -173,23 +192,49 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.dark.background,
   },
+  dragIndicatorWrap: {
+    alignItems: 'center',
+    paddingTop: 10,
+    paddingBottom: 6,
+  },
+  dragIndicator: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: Colors.dark.border,
+  },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingBottom: 12,
+  },
+  backBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: Colors.dark.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  topBarTitle: {
+    fontSize: 17,
+    fontFamily: 'Inter_600SemiBold',
+    color: Colors.dark.text,
+  },
   scroll: {
     flex: 1,
   },
   content: {
     padding: 24,
+    paddingTop: 8,
     gap: 16,
     paddingBottom: 40,
   },
   iconWrap: {
     alignItems: 'center',
-    marginBottom: 8,
-  },
-  title: {
-    fontSize: 28,
-    fontFamily: 'Inter_700Bold',
-    color: Colors.dark.text,
-    textAlign: 'center',
+    marginBottom: 4,
   },
   subtitle: {
     fontSize: 14,
@@ -250,6 +295,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontFamily: 'Inter_400Regular',
     color: Colors.dark.error,
+    flex: 1,
   },
   registerBtn: {
     backgroundColor: Colors.dark.accent,
@@ -266,18 +312,18 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter_600SemiBold',
     color: '#fff',
   },
-  footer: {
+  loginRow: {
     flexDirection: 'row',
     justifyContent: 'center',
     gap: 6,
-    padding: 24,
+    marginTop: 8,
   },
-  footerText: {
+  loginText: {
     fontSize: 14,
     fontFamily: 'Inter_400Regular',
     color: Colors.dark.textSecondary,
   },
-  footerLink: {
+  loginLink: {
     fontSize: 14,
     fontFamily: 'Inter_600SemiBold',
     color: Colors.dark.accent,
