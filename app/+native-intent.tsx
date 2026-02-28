@@ -3,7 +3,7 @@ export function redirectSystemPath({
   initial,
 }: { path: string; initial: boolean }) {
   if (path.includes('oauth-callback')) {
-    return path;
+    return '/';
   }
   return '/';
 }

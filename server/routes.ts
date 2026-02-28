@@ -196,9 +196,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   const googleOAuthTokens = new Map<string, { customer: any; expires: number }>();
 
   app.get("/api/auth/google/start", (req: Request, res: Response) => {
-    const protocol = req.headers["x-forwarded-proto"] || "https";
-    const host = req.headers["x-forwarded-host"] || req.headers.host || "";
-    const callbackUrl = `${protocol}://${host}/api/auth/google/callback`;
+    const domain = process.env.REPLIT_DEV_DOMAIN || process.env.REPLIT_DOMAINS?.split(",")[0] || req.headers.host || "";
+    const callbackUrl = `https://${domain}/api/auth/google/callback`;
+    console.log("Google OAuth redirect_uri:", callbackUrl);
     const state = crypto.randomBytes(32).toString("hex");
 
     const params = new URLSearchParams({
@@ -221,9 +221,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).send("Autorizzazione negata");
       }
 
-      const protocol = req.headers["x-forwarded-proto"] || "https";
-      const host = req.headers["x-forwarded-host"] || req.headers.host || "";
-      const callbackUrl = `${protocol}://${host}/api/auth/google/callback`;
+      const domain = process.env.REPLIT_DEV_DOMAIN || process.env.REPLIT_DOMAINS?.split(",")[0] || req.headers.host || "";
+      const callbackUrl = `https://${domain}/api/auth/google/callback`;
 
       const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
         method: "POST",
