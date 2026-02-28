@@ -197,7 +197,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/auth/google/start", (req: Request, res: Response) => {
     const domain = process.env.REPLIT_DEV_DOMAIN || process.env.REPLIT_DOMAINS?.split(",")[0] || req.headers.host || "";
-    const callbackUrl = `https://${domain}/api/auth/google/callback`;
+    const callbackUrl = `https://${domain}:5000/api/auth/google/callback`;
     console.log("Google OAuth redirect_uri:", callbackUrl);
     const state = crypto.randomBytes(32).toString("hex");
 
@@ -222,7 +222,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const domain = process.env.REPLIT_DEV_DOMAIN || process.env.REPLIT_DOMAINS?.split(",")[0] || req.headers.host || "";
-      const callbackUrl = `https://${domain}/api/auth/google/callback`;
+      const callbackUrl = `https://${domain}:5000/api/auth/google/callback`;
 
       const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
         method: "POST",
