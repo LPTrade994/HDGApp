@@ -11,6 +11,8 @@ const WC_BASE_URL = (process.env.WC_STORE_URL || "https://hdgaming.it") + "/wp-j
 const WC_KEY = process.env.WC_CONSUMER_KEY || "";
 const WC_SECRET = process.env.WC_CONSUMER_SECRET || "";
 const GOOGLE_PLACES_API_KEY = process.env.GOOGLE_PLACES_API_KEY || "";
+const GOOGLE_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID || "205844685621-2lfaghlneggtfsa1tb0abdolkkr87ofv.apps.googleusercontent.com";
+const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET || "";
 
 async function wcFetch(endpoint: string, params: Record<string, string> = {}) {
   const url = new URL(`${WC_BASE_URL}${endpoint}`);
@@ -189,6 +191,118 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.error("Login error:", error.message);
       res.status(500).json({ error: error.message });
     }
+  });
+
+  const googleOAuthTokens = new Map<string, { customer: any; expires: number }>();
+
+  app.get("/api/auth/google/start", (req: Request, res: Response) => {
+    const protocol = req.headers["x-forwarded-proto"] || "https";
+    const host = req.headers["x-forwarded-host"] || req.headers.host || "";
+    const callbackUrl = `${protocol}://${host}/api/auth/google/callback`;
+    const state = crypto.randomBytes(32).toString("hex");
+
+    const params = new URLSearchParams({
+      client_id: GOOGLE_CLIENT_ID,
+      redirect_uri: callbackUrl,
+      response_type: "code",
+      scope: "openid profile email",
+      state,
+      access_type: "offline",
+      prompt: "select_account",
+    });
+
+    res.redirect(`https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`);
+  });
+
+  app.get("/api/auth/google/callback", async (req: Request, res: Response) => {
+    try {
+      const { code } = req.query;
+      if (!code) {
+        return res.status(400).send("Autorizzazione negata");
+      }
+
+      const protocol = req.headers["x-forwarded-proto"] || "https";
+      const host = req.headers["x-forwarded-host"] || req.headers.host || "";
+      const callbackUrl = `${protocol}://${host}/api/auth/google/callback`;
+
+      const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          code: String(code),
+          client_id: GOOGLE_CLIENT_ID,
+          client_secret: GOOGLE_CLIENT_SECRET,
+          redirect_uri: callbackUrl,
+          grant_type: "authorization_code",
+        }),
+      });
+      const tokenData = await tokenRes.json() as any;
+      if (!tokenData.access_token) {
+        console.error("Google token exchange failed:", tokenData);
+        return res.status(400).send("Errore durante l'autenticazione con Google");
+      }
+
+      const userInfoRes = await fetch("https://www.googleapis.com/oauth2/v2/userinfo", {
+        headers: { Authorization: `Bearer ${tokenData.access_token}` },
+      });
+      const userInfo = await userInfoRes.json() as any;
+      if (!userInfo.email) {
+        return res.status(400).send("Email non disponibile dal profilo Google");
+      }
+
+      const { data } = await wcFetch("/customers", { email: userInfo.email, per_page: "1" });
+      let customer;
+
+      if (Array.isArray(data) && data.length > 0) {
+        customer = data[0];
+      } else {
+        const username = userInfo.email.split("@")[0].replace(/[^a-zA-Z0-9._-]/g, "") + "_" + crypto.randomBytes(3).toString("hex");
+        const wcPassword = crypto.randomBytes(16).toString("hex");
+
+        try {
+          customer = await wcPost("/customers", {
+            email: userInfo.email,
+            first_name: userInfo.given_name || "",
+            last_name: userInfo.family_name || "",
+            username,
+            password: wcPassword,
+          });
+        } catch (wcError: any) {
+          const msg = wcError.message || "";
+          if (msg.includes("registration-error-email-exists") || msg.includes("account is already registered")) {
+            const retry = await wcFetch("/customers", { email: userInfo.email, per_page: "1" });
+            if (Array.isArray(retry.data) && retry.data.length > 0) {
+              customer = retry.data[0];
+            }
+          }
+          if (!customer) throw wcError;
+        }
+      }
+
+      const onetimeToken = crypto.randomBytes(32).toString("hex");
+      googleOAuthTokens.set(onetimeToken, { customer, expires: Date.now() + 60000 });
+
+      res.redirect(`hdgaming://auth?token=${onetimeToken}`);
+    } catch (error: any) {
+      console.error("Google OAuth callback error:", error.message);
+      res.status(500).send("Errore durante il login con Google. Riprova.");
+    }
+  });
+
+  app.get("/api/auth/google/exchange", (req: Request, res: Response) => {
+    const { token } = req.query;
+    if (!token || typeof token !== "string") {
+      return res.status(400).json({ error: "Token mancante" });
+    }
+
+    const entry = googleOAuthTokens.get(token);
+    googleOAuthTokens.delete(token);
+
+    if (!entry || Date.now() > entry.expires) {
+      return res.status(401).json({ error: "Token scaduto o non valido" });
+    }
+
+    res.json(entry.customer);
   });
 
   app.post("/api/auth/google", async (req: Request, res: Response) => {

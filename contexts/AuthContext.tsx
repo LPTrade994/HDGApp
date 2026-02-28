@@ -47,6 +47,7 @@ interface AuthContextValue {
   isLoggedIn: boolean;
   login: (email: string, password: string) => Promise<void>;
   loginWithGoogle: (email: string, firstName: string, lastName: string, googleId: string) => Promise<void>;
+  loginWithCustomerData: (data: Customer) => Promise<void>;
   register: (email: string, firstName: string, lastName: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   updateCustomer: (data: Partial<Customer>) => Promise<void>;
@@ -114,6 +115,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await AsyncStorage.setItem('hdg_customer', JSON.stringify(data));
   }
 
+  async function loginWithCustomerData(data: Customer) {
+    setCustomer(data);
+    await AsyncStorage.setItem('hdg_customer', JSON.stringify(data));
+  }
+
   async function register(email: string, firstName: string, lastName: string, password: string) {
     const res = await apiRequest('POST', '/api/auth/register', {
       email,
@@ -155,6 +161,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     isLoggedIn: !!customer,
     login,
     loginWithGoogle,
+    loginWithCustomerData,
     register,
     logout,
     updateCustomer,

@@ -1,25 +1,15 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { StyleSheet, Text, View, TextInput, Pressable, ActivityIndicator, Platform, ScrollView, KeyboardAvoidingView } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as WebBrowser from 'expo-web-browser';
-import * as AuthSession from 'expo-auth-session';
 import Colors from '@/constants/colors';
 import { useAuth } from '@/contexts/AuthContext';
-
-WebBrowser.maybeCompleteAuthSession();
-
-const GOOGLE_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID || '205844685621-2lfaghlneggtfsa1tb0abdolkkr87ofv.apps.googleusercontent.com';
-
-const discovery = {
-  authorizationEndpoint: 'https://accounts.google.com/o/oauth2/v2/auth',
-  tokenEndpoint: 'https://oauth2.googleapis.com/token',
-  revocationEndpoint: 'https://oauth2.googleapis.com/revoke',
-};
+import { getApiUrl } from '@/lib/query-client';
 
 export default function LoginScreen() {
-  const { login, loginWithGoogle } = useAuth();
+  const { login, loginWithCustomerData } = useAuth();
   const insets = useSafeAreaInsets();
   const topPadding = Platform.OS === 'web' ? 67 : insets.top;
   const [email, setEmail] = useState('');
@@ -29,44 +19,32 @@ export default function LoginScreen() {
   const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const redirectUri = AuthSession.makeRedirectUri({
-    scheme: 'hdgaming',
-    preferLocalhost: Platform.OS === 'web',
-  });
-
-  const [request, response, promptAsync] = AuthSession.useAuthRequest(
-    {
-      clientId: GOOGLE_CLIENT_ID,
-      scopes: ['openid', 'profile', 'email'],
-      redirectUri,
-      responseType: 'token',
-    },
-    discovery
-  );
-
-  useEffect(() => {
-    if (response?.type === 'success' && response.authentication?.accessToken) {
-      handleGoogleToken(response.authentication.accessToken);
-    }
-  }, [response]);
-
-  const handleGoogleToken = async (accessToken: string) => {
+  const handleGoogleLogin = async () => {
     setGoogleLoading(true);
     setError('');
     try {
-      const userInfoRes = await fetch('https://www.googleapis.com/oauth2/v2/userinfo', {
-        headers: { Authorization: `Bearer ${accessToken}` },
-      });
-      const userInfo = await userInfoRes.json();
-      if (!userInfo.email) throw new Error('Email non disponibile');
+      const baseUrl = getApiUrl();
+      const startUrl = `${baseUrl}/api/auth/google/start`;
+      const result = await WebBrowser.openAuthSessionAsync(startUrl, 'hdgaming');
 
-      await loginWithGoogle(
-        userInfo.email,
-        userInfo.given_name || '',
-        userInfo.family_name || '',
-        userInfo.id || ''
-      );
-      router.dismissAll();
+      if (result.type === 'success' && result.url) {
+        const url = new URL(result.url);
+        const onetimeToken = url.searchParams.get('token');
+        if (!onetimeToken) throw new Error('Dati utente non ricevuti');
+
+        const exchangeUrl = new URL('/api/auth/google/exchange', baseUrl);
+        exchangeUrl.searchParams.set('token', onetimeToken);
+        const exchangeRes = await fetch(exchangeUrl.toString());
+        if (!exchangeRes.ok) throw new Error('Token scaduto o non valido');
+        const customerData = await exchangeRes.json();
+
+        await loginWithCustomerData(customerData);
+        router.dismissAll();
+      } else if (result.type === 'cancel') {
+        // user cancelled
+      } else {
+        throw new Error('Autenticazione non riuscita');
+      }
     } catch (e: any) {
       setError(e.message || 'Errore durante il login con Google');
     } finally {
@@ -131,8 +109,8 @@ export default function LoginScreen() {
 
         <Pressable
           style={[styles.googleBtn, isLoading && styles.googleBtnDisabled]}
-          onPress={() => promptAsync()}
-          disabled={!request || isLoading}
+          onPress={handleGoogleLogin}
+          disabled={isLoading}
         >
           {googleLoading ? (
             <ActivityIndicator color="#000" size="small" />
