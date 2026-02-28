@@ -56,6 +56,10 @@ export default function CheckoutScreen() {
   const [orderNotes, setOrderNotes] = useState('');
   const [editingBilling, setEditingBilling] = useState(isGuest);
   const [editingShipping, setEditingShipping] = useState(true);
+  const [wantInvoice, setWantInvoice] = useState(false);
+  const [invoiceVat, setInvoiceVat] = useState('');
+  const [invoiceSdi, setInvoiceSdi] = useState('');
+  const [invoicePec, setInvoicePec] = useState('');
 
   const [billing, setBilling] = useState({ ...emptyAddress });
   const [shipping, setShipping] = useState({ ...emptyAddress });
@@ -92,6 +96,17 @@ export default function CheckoutScreen() {
           country: customer.shipping?.country || 'IT',
         });
         setEditingShipping(false);
+      }
+      const meta = customer.meta_data || (customer as any).meta_data;
+      if (meta && Array.isArray(meta)) {
+        const vat = meta.find((m: any) => m.key === 'billing_vat_number')?.value || '';
+        const sdi = meta.find((m: any) => m.key === 'billing_sdi_code')?.value || '';
+        const pecVal = meta.find((m: any) => m.key === 'billing_pec')?.value || '';
+        if (vat) {
+          setInvoiceVat(vat);
+          setInvoiceSdi(sdi);
+          setInvoicePec(pecVal);
+        }
       }
     }
   }, []);
@@ -135,6 +150,20 @@ export default function CheckoutScreen() {
       Alert.alert('Pagamento', 'Seleziona un metodo di pagamento.');
       return false;
     }
+    if (wantInvoice) {
+      if (!invoiceVat || !/^\d{11}$/.test(invoiceVat)) {
+        Alert.alert('Dati fattura', 'La Partita IVA deve essere composta da 11 cifre.');
+        return false;
+      }
+      if (!invoiceSdi && !invoicePec) {
+        Alert.alert('Dati fattura', 'Inserisci il Codice Destinatario (SDI) o la PEC.');
+        return false;
+      }
+      if (invoiceSdi && !/^[A-Za-z0-9]{7}$/.test(invoiceSdi)) {
+        Alert.alert('Dati fattura', 'Il Codice Destinatario deve essere di 7 caratteri alfanumerici.');
+        return false;
+      }
+    }
     return true;
   };
 
@@ -170,6 +199,15 @@ export default function CheckoutScreen() {
 
       if (orderNotes.trim()) {
         orderData.customer_note = orderNotes.trim();
+      }
+
+      if (wantInvoice) {
+        orderData.meta_data = [
+          { key: 'billing_vat_number', value: invoiceVat.trim() },
+          { key: 'billing_sdi_code', value: invoiceSdi.trim().toUpperCase() },
+          { key: 'billing_pec', value: invoicePec.trim().toLowerCase() },
+          { key: 'requires_invoice', value: 'yes' },
+        ];
       }
 
       const res = await apiRequest('POST', '/api/orders', orderData);
@@ -436,6 +474,61 @@ export default function CheckoutScreen() {
             numberOfLines={3}
             textAlignVertical="top"
           />
+        </View>
+
+        <View style={styles.section}>
+          <View style={styles.invoiceToggleRow}>
+            <View style={styles.invoiceToggleLeft}>
+              <Ionicons name="document-text-outline" size={20} color={Colors.dark.accent} />
+              <Text style={styles.sectionTitle}>Richiedi fattura</Text>
+            </View>
+            <Switch
+              value={wantInvoice}
+              onValueChange={setWantInvoice}
+              trackColor={{ false: Colors.dark.border, true: Colors.dark.accent }}
+              thumbColor="#fff"
+            />
+          </View>
+          {wantInvoice && (
+            <View style={styles.invoiceFields}>
+              <View style={styles.invoiceField}>
+                <Text style={styles.invoiceFieldLabel}>Partita IVA *</Text>
+                <TextInput
+                  style={styles.input}
+                  value={invoiceVat}
+                  onChangeText={v => setInvoiceVat(v.replace(/\D/g, '').slice(0, 11))}
+                  placeholder="12345678901"
+                  placeholderTextColor={Colors.dark.textTertiary}
+                  keyboardType="numeric"
+                  maxLength={11}
+                />
+              </View>
+              <View style={styles.invoiceField}>
+                <Text style={styles.invoiceFieldLabel}>Codice Destinatario (SDI)</Text>
+                <TextInput
+                  style={styles.input}
+                  value={invoiceSdi}
+                  onChangeText={v => setInvoiceSdi(v.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 7))}
+                  placeholder="ABC1234"
+                  placeholderTextColor={Colors.dark.textTertiary}
+                  autoCapitalize="characters"
+                  maxLength={7}
+                />
+              </View>
+              <View style={styles.invoiceField}>
+                <Text style={styles.invoiceFieldLabel}>PEC (alternativa al codice SDI)</Text>
+                <TextInput
+                  style={styles.input}
+                  value={invoicePec}
+                  onChangeText={setInvoicePec}
+                  placeholder="azienda@pec.it"
+                  placeholderTextColor={Colors.dark.textTertiary}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                />
+              </View>
+            </View>
+          )}
         </View>
 
         <View style={styles.section}>
@@ -856,5 +949,27 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontFamily: 'Inter_600SemiBold',
     color: '#fff',
+  },
+  invoiceToggleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  invoiceToggleLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  invoiceFields: {
+    gap: 14,
+    marginTop: 4,
+  },
+  invoiceField: {
+    gap: 6,
+  },
+  invoiceFieldLabel: {
+    fontSize: 13,
+    fontFamily: 'Inter_500Medium',
+    color: Colors.dark.textSecondary,
   },
 });

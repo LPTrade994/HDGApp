@@ -2,12 +2,19 @@ import { createContext, useContext, useState, useEffect, useMemo, useCallback, R
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { apiRequest } from '@/lib/query-client';
 
+interface CustomerMeta {
+  id?: number;
+  key: string;
+  value: string;
+}
+
 interface Customer {
   id: number;
   email: string;
   first_name: string;
   last_name: string;
   avatar_url: string;
+  meta_data?: CustomerMeta[];
   billing: {
     first_name: string;
     last_name: string;

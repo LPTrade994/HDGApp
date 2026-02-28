@@ -70,6 +70,20 @@ function formatAddress(addr: AddressFields): string {
   return parts.join('\n');
 }
 
+const FIELD_PLACEHOLDERS: Record<string, string> = {
+  first_name: 'es. Mario',
+  last_name: 'es. Rossi',
+  company: 'es. Azienda Srl',
+  address_1: 'es. Via Roma 1',
+  address_2: 'es. Interno 3',
+  city: 'es. Milano',
+  state: 'es. MI',
+  postcode: 'es. 20100',
+  country: 'es. IT',
+  email: 'es. mario@email.com',
+  phone: 'es. +39 333 1234567',
+};
+
 export default function AddressesScreen() {
   const insets = useSafeAreaInsets();
   const { customer, isLoggedIn, updateCustomer } = useAuth();
@@ -79,6 +93,7 @@ export default function AddressesScreen() {
   const [editingType, setEditingType] = useState<AddressType | null>(null);
   const [formData, setFormData] = useState<AddressFields>({ ...EMPTY_ADDRESS });
   const [saving, setSaving] = useState(false);
+  const [focusedField, setFocusedField] = useState<string | null>(null);
 
   const billingAddress = getAddressFromCustomer(customer, 'billing');
   const shippingAddress = getAddressFromCustomer(customer, 'shipping');
@@ -91,6 +106,7 @@ export default function AddressesScreen() {
 
   const closeEdit = () => {
     setEditingType(null);
+    setFocusedField(null);
   };
 
   const updateField = (field: string, value: string) => {
@@ -146,19 +162,21 @@ export default function AddressesScreen() {
     );
   }
 
-  const fields: Array<{ key: string; label: string; required?: boolean; keyboard?: 'default' | 'numeric' | 'email-address' | 'phone-pad'; billingOnly?: boolean }> = [
-    { key: 'first_name', label: 'Nome', required: true },
-    { key: 'last_name', label: 'Cognome', required: true },
+  const fields: Array<{ key: string; label: string; required?: boolean; keyboard?: 'default' | 'numeric' | 'email-address' | 'phone-pad'; billingOnly?: boolean; half?: boolean }> = [
+    { key: 'first_name', label: 'Nome', required: true, half: true },
+    { key: 'last_name', label: 'Cognome', required: true, half: true },
     { key: 'company', label: 'Azienda' },
     { key: 'address_1', label: 'Indirizzo', required: true },
     { key: 'address_2', label: 'Indirizzo 2' },
-    { key: 'city', label: 'Città', required: true },
-    { key: 'state', label: 'Provincia' },
-    { key: 'postcode', label: 'CAP', required: true, keyboard: 'numeric' },
-    { key: 'country', label: 'Paese', required: true },
+    { key: 'city', label: 'Città', required: true, half: true },
+    { key: 'state', label: 'Provincia', half: true },
+    { key: 'postcode', label: 'CAP', required: true, keyboard: 'numeric', half: true },
+    { key: 'country', label: 'Paese', required: true, half: true },
     { key: 'email', label: 'Email', required: true, keyboard: 'email-address', billingOnly: true },
     { key: 'phone', label: 'Telefono', keyboard: 'phone-pad', billingOnly: true },
   ];
+
+  const filteredFields = fields.filter(f => !f.billingOnly || editingType === 'billing');
 
   const renderAddressCard = (type: AddressType) => {
     const addr = type === 'billing' ? billingAddress : shippingAddress;
@@ -193,6 +211,55 @@ export default function AddressesScreen() {
     );
   };
 
+  const renderFieldRows = () => {
+    const rows: JSX.Element[] = [];
+    let i = 0;
+    while (i < filteredFields.length) {
+      const f = filteredFields[i];
+      if (f.half && i + 1 < filteredFields.length && filteredFields[i + 1].half) {
+        const f2 = filteredFields[i + 1];
+        rows.push(
+          <View key={`row-${f.key}-${f2.key}`} style={styles.fieldRow}>
+            {renderField(f)}
+            {renderField(f2)}
+          </View>
+        );
+        i += 2;
+      } else {
+        rows.push(
+          <View key={`row-${f.key}`}>
+            {renderField(f, true)}
+          </View>
+        );
+        i += 1;
+      }
+    }
+    return rows;
+  };
+
+  const renderField = (f: typeof fields[0], fullWidth?: boolean) => {
+    const isFocused = focusedField === f.key;
+    return (
+      <View key={f.key} style={[styles.inputGroup, !fullWidth && styles.inputGroupHalf]}>
+        <Text style={styles.inputLabel}>{f.label}{f.required ? ' *' : ''}</Text>
+        <TextInput
+          style={[
+            styles.input,
+            isFocused && styles.inputFocused,
+          ]}
+          value={(formData as any)[f.key] || ''}
+          onChangeText={v => updateField(f.key, v)}
+          placeholderTextColor={Colors.dark.textTertiary}
+          placeholder={FIELD_PLACEHOLDERS[f.key] || f.label}
+          keyboardType={f.keyboard || 'default'}
+          autoCapitalize={f.key === 'email' ? 'none' : 'sentences'}
+          onFocus={() => setFocusedField(f.key)}
+          onBlur={() => setFocusedField(null)}
+        />
+      </View>
+    );
+  };
+
   return (
     <View style={styles.container}>
       <View style={[styles.header, { paddingTop: topPadding + 4 }]}>
@@ -219,29 +286,27 @@ export default function AddressesScreen() {
         onRequestClose={closeEdit}
       >
         <KeyboardAvoidingView
-          style={[styles.modalContainer]}
+          style={styles.modalContainer}
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           keyboardVerticalOffset={0}
         >
-          <View style={[styles.modalHeader, { paddingTop: Platform.OS === 'web' ? 20 : 16 }]}>
-            <Pressable onPress={closeEdit}>
-              <Text style={styles.modalCancel}>Annulla</Text>
+          <View style={styles.dragIndicatorWrap}>
+            <View style={styles.dragIndicator} />
+          </View>
+
+          <View style={[styles.modalHeader, { paddingTop: Platform.OS === 'web' ? 12 : 4 }]}>
+            <Pressable style={styles.modalCancelBtn} onPress={closeEdit}>
+              <Ionicons name="close" size={20} color={Colors.dark.textSecondary} />
             </Pressable>
             <Text style={styles.modalTitle}>
-              {editingType === 'billing' ? 'Fatturazione' : 'Spedizione'}
+              {editingType === 'billing' ? 'Indirizzo di fatturazione' : 'Indirizzo di spedizione'}
             </Text>
-            <Pressable onPress={handleSave} disabled={saving}>
-              {saving ? (
-                <ActivityIndicator size="small" color={Colors.dark.accent} />
-              ) : (
-                <Text style={styles.modalSave}>Salva</Text>
-              )}
-            </Pressable>
+            <View style={{ width: 36 }} />
           </View>
 
           <ScrollView
             style={styles.modalScroll}
-            contentContainerStyle={{ paddingBottom: 40, paddingHorizontal: 20, gap: 14 }}
+            contentContainerStyle={{ paddingBottom: 40, paddingHorizontal: 20 }}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
           >
@@ -252,22 +317,24 @@ export default function AddressesScreen() {
               </Pressable>
             )}
 
-            {fields
-              .filter(f => !f.billingOnly || editingType === 'billing')
-              .map(f => (
-                <View key={f.key} style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>{f.label}{f.required ? ' *' : ''}</Text>
-                  <TextInput
-                    style={styles.input}
-                    value={(formData as any)[f.key] || ''}
-                    onChangeText={v => updateField(f.key, v)}
-                    placeholderTextColor={Colors.dark.textTertiary}
-                    placeholder={f.label}
-                    keyboardType={f.keyboard || 'default'}
-                    autoCapitalize={f.key === 'email' ? 'none' : 'sentences'}
-                  />
-                </View>
-              ))}
+            <View style={styles.formFields}>
+              {renderFieldRows()}
+            </View>
+
+            <Pressable
+              style={[styles.saveBtn, saving && styles.saveBtnDisabled]}
+              onPress={handleSave}
+              disabled={saving}
+            >
+              {saving ? (
+                <ActivityIndicator color="#fff" size="small" />
+              ) : (
+                <>
+                  <Ionicons name="checkmark" size={20} color="#fff" />
+                  <Text style={styles.saveBtnText}>Salva indirizzo</Text>
+                </>
+              )}
+            </Pressable>
           </ScrollView>
         </KeyboardAvoidingView>
       </Modal>
@@ -373,6 +440,17 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.dark.background,
   },
+  dragIndicatorWrap: {
+    alignItems: 'center',
+    paddingTop: 10,
+    paddingBottom: 6,
+  },
+  dragIndicator: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: Colors.dark.border,
+  },
   modalHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -382,20 +460,18 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: Colors.dark.border,
   },
-  modalCancel: {
-    fontSize: 16,
-    fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textSecondary,
+  modalCancelBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: Colors.dark.card,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   modalTitle: {
     fontSize: 17,
     fontFamily: 'Inter_600SemiBold',
     color: Colors.dark.text,
-  },
-  modalSave: {
-    fontSize: 16,
-    fontFamily: 'Inter_600SemiBold',
-    color: Colors.dark.accent,
   },
   modalScroll: {
     flex: 1,
@@ -409,15 +485,25 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderRadius: 12,
     backgroundColor: Colors.dark.accentLight,
-    marginBottom: 4,
+    marginBottom: 16,
   },
   copyBtnText: {
     fontSize: 14,
     fontFamily: 'Inter_600SemiBold',
     color: Colors.dark.accent,
   },
+  formFields: {
+    gap: 14,
+  },
+  fieldRow: {
+    flexDirection: 'row',
+    gap: 12,
+  },
   inputGroup: {
     gap: 6,
+  },
+  inputGroupHalf: {
+    flex: 1,
   },
   inputLabel: {
     fontSize: 13,
@@ -432,7 +518,28 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontFamily: 'Inter_400Regular',
     color: Colors.dark.text,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: Colors.dark.border,
+  },
+  inputFocused: {
+    borderColor: Colors.dark.accent,
+  },
+  saveBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: Colors.dark.accent,
+    paddingVertical: 16,
+    borderRadius: 14,
+    marginTop: 24,
+  },
+  saveBtnDisabled: {
+    opacity: 0.6,
+  },
+  saveBtnText: {
+    fontSize: 16,
+    fontFamily: 'Inter_600SemiBold',
+    color: '#fff',
   },
 });
