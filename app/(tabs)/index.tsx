@@ -456,7 +456,7 @@ export default function HomeScreen() {
         {renderProductSection(
           'Novità',
           newProducts,
-          newProductsQuery.isLoading,
+          newProductsQuery.isLoading || refreshing,
           () => router.push({ pathname: '/(tabs)/search', params: { sort: 'date' } }),
           { badge: 'NEW', badgeColor: Colors.dark.accent, gradientColors: ['rgba(238,49,36,0.10)', 'rgba(238,49,36,0.02)'], borderAccent: 'rgba(238,49,36,0.15)' }
         )}
@@ -464,7 +464,7 @@ export default function HomeScreen() {
         {renderProductSection(
           'Offerte',
           saleProducts,
-          saleProductsQuery.isLoading,
+          saleProductsQuery.isLoading || refreshing,
           () => router.push({ pathname: '/(tabs)/search', params: { onSale: 'true' } }),
           { icon: 'flash', iconColor: '#FFB300', gradientColors: ['rgba(255,179,0,0.10)', 'rgba(255,152,0,0.02)'], borderAccent: 'rgba(255,179,0,0.15)' }
         )}
@@ -472,7 +472,7 @@ export default function HomeScreen() {
         {renderProductSection(
           'Pre-ordini',
           preorderProducts,
-          backorderQuery.isLoading,
+          backorderQuery.isLoading || refreshing,
           () => router.push({ pathname: '/(tabs)/search', params: { stockStatus: 'onbackorder' } }),
           { icon: 'calendar-outline', iconColor: '#B388FF', subtitle: 'Prenota ora, ricevi al lancio', gradientColors: ['rgba(149,117,255,0.10)', 'rgba(149,117,255,0.02)'], borderAccent: 'rgba(149,117,255,0.15)' }
         )}
@@ -480,7 +480,7 @@ export default function HomeScreen() {
         {renderProductSection(
           'In arrivo',
           inArrivoProducts,
-          backorderQuery.isLoading,
+          backorderQuery.isLoading || refreshing,
           () => router.push({ pathname: '/(tabs)/search', params: { stockStatus: 'onbackorder' } }),
           { icon: 'rocket-outline', iconColor: '#4A9EFF', subtitle: 'Prezzi speciali su ordini anticipati', gradientColors: ['rgba(74,158,255,0.10)', 'rgba(74,158,255,0.02)'], borderAccent: 'rgba(74,158,255,0.15)' }
         )}
@@ -488,7 +488,7 @@ export default function HomeScreen() {
         {renderProductSection(
           'Più venduti',
           popularProducts,
-          popularQuery.isLoading,
+          popularQuery.isLoading || refreshing,
           () => router.push({ pathname: '/(tabs)/search', params: { sort: 'popularity' } }),
           { icon: 'trending-up', iconColor: '#34C759', gradientColors: ['rgba(52,199,89,0.10)', 'rgba(52,199,89,0.02)'], borderAccent: 'rgba(52,199,89,0.15)' }
         )}
@@ -656,8 +656,8 @@ const styles = StyleSheet.create({
     height: 38,
   },
   headerLogo: {
-    height: 32,
-    width: 180,
+    height: 40,
+    width: 200,
   },
   headerActions: {
     flexDirection: 'row',
