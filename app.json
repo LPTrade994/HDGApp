@@ -42,6 +42,15 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "router": {
+        "origin": "https://replit.com/"
+      },
+      "eas": {
+        "projectId": "e109ab21-4e19-4bda-b429-c770bf1096fa"
+      }
+    },
+    "owner": "lptrade"
   }
 }
