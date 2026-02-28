@@ -1,14 +1,39 @@
-import { StyleSheet, Text, View, Pressable, ScrollView, Platform } from 'react-native';
+import { StyleSheet, Text, View, Pressable, ScrollView, Platform, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import Colors from '@/constants/colors';
 import { useAuth } from '@/contexts/AuthContext';
+import { useWishlist } from '@/contexts/WishlistContext';
+import { getQueryFn } from '@/lib/query-client';
 
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const { customer, isLoggedIn, logout } = useAuth();
+  const { items: wishlist } = useWishlist();
   const topPadding = Platform.OS === 'web' ? 67 : insets.top;
+  const bottomPadding = Platform.OS === 'web' ? 34 : insets.bottom;
+
+  const ordersQuery = useQuery<any>({
+    queryKey: [`/api/orders?customer=${customer?.id}`],
+    queryFn: getQueryFn({ on401: 'throw' }),
+    enabled: isLoggedIn && !!customer?.id,
+  });
+
+  const ordersCount = ordersQuery.data?.orders?.length || 0;
+  const wishlistCount = wishlist.length;
+
+  const handleLogout = () => {
+    Alert.alert(
+      'Esci',
+      'Sei sicuro di voler uscire dal tuo account?',
+      [
+        { text: 'Annulla', style: 'cancel' },
+        { text: 'Esci', style: 'destructive', onPress: logout },
+      ]
+    );
+  };
 
   if (!isLoggedIn) {
     return (
@@ -41,7 +66,8 @@ export default function ProfileScreen() {
     {
       title: 'Acquisti',
       items: [
-        { icon: 'receipt-outline' as const, label: 'I miei ordini', route: '/orders' },
+        { icon: 'receipt-outline' as const, label: 'I miei ordini', route: '/orders', badge: ordersCount || undefined },
+        { icon: 'heart-outline' as const, label: 'Lista desideri', route: '/(tabs)/wishlist', badge: wishlistCount || undefined },
         { icon: 'location-outline' as const, label: 'Indirizzi', route: '/addresses' },
         { icon: 'card-outline' as const, label: 'Metodi di pagamento', route: '/payment-methods' },
       ],
@@ -103,17 +129,26 @@ export default function ProfileScreen() {
                     </View>
                     <Text style={styles.menuItemLabel}>{item.label}</Text>
                   </View>
-                  <Ionicons name="chevron-forward" size={18} color={Colors.dark.textTertiary} />
+                  <View style={styles.menuItemRight}>
+                    {(item as any).badge > 0 && (
+                      <View style={styles.menuBadge}>
+                        <Text style={styles.menuBadgeText}>{(item as any).badge}</Text>
+                      </View>
+                    )}
+                    <Ionicons name="chevron-forward" size={18} color={Colors.dark.textTertiary} />
+                  </View>
                 </Pressable>
               ))}
             </View>
           </View>
         ))}
 
-        <Pressable style={styles.logoutBtn} onPress={logout}>
-          <Ionicons name="log-out-outline" size={20} color={Colors.dark.accent} />
+        <Pressable style={styles.logoutBtn} onPress={handleLogout}>
+          <Ionicons name="log-out-outline" size={20} color={Colors.dark.error} />
           <Text style={styles.logoutText}>Esci</Text>
         </Pressable>
+
+        <Text style={[styles.versionText, { paddingBottom: bottomPadding + 12 }]}>HDGaming v1.0.0</Text>
       </ScrollView>
     </View>
   );
@@ -263,6 +298,25 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter_500Medium',
     color: Colors.dark.text,
   },
+  menuItemRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  menuBadge: {
+    backgroundColor: Colors.dark.accent,
+    borderRadius: 10,
+    minWidth: 22,
+    height: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 6,
+  },
+  menuBadgeText: {
+    fontSize: 12,
+    fontFamily: 'Inter_600SemiBold',
+    color: '#fff',
+  },
   logoutBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -272,11 +326,18 @@ const styles = StyleSheet.create({
     marginTop: 16,
     paddingVertical: 14,
     borderRadius: 14,
-    backgroundColor: Colors.dark.accentLight,
+    backgroundColor: `${Colors.dark.error}15`,
   },
   logoutText: {
     fontSize: 15,
     fontFamily: 'Inter_600SemiBold',
-    color: Colors.dark.accent,
+    color: Colors.dark.error,
+  },
+  versionText: {
+    fontSize: 12,
+    fontFamily: 'Inter_400Regular',
+    color: Colors.dark.textTertiary,
+    textAlign: 'center',
+    marginTop: 24,
   },
 });

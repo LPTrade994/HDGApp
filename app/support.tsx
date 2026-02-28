@@ -1,10 +1,34 @@
-import { StyleSheet, Text, View, ScrollView, Pressable, Linking, Platform } from 'react-native';
+import { useState } from 'react';
+import { StyleSheet, Text, View, ScrollView, Pressable, Linking, Platform, LayoutAnimation } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import Colors from '@/constants/colors';
 import { getQueryFn } from '@/lib/query-client';
+
+function FaqItem({ question, answer }: { question: string; answer: string }) {
+  const [expanded, setExpanded] = useState(false);
+
+  const toggle = () => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setExpanded(!expanded);
+  };
+
+  return (
+    <Pressable style={styles.faqCard} onPress={toggle}>
+      <View style={styles.faqHeader}>
+        <Text style={styles.faqQuestion}>{question}</Text>
+        <Ionicons
+          name={expanded ? 'chevron-up' : 'chevron-down'}
+          size={18}
+          color={Colors.dark.textTertiary}
+        />
+      </View>
+      {expanded && <Text style={styles.faqAnswer}>{answer}</Text>}
+    </Pressable>
+  );
+}
 
 export default function SupportScreen() {
   const insets = useSafeAreaInsets();
@@ -59,7 +83,7 @@ export default function SupportScreen() {
     { question: 'Come posso tracciare il mio ordine?', answer: 'Puoi controllare lo stato del tuo ordine nella sezione "I miei ordini" del tuo profilo.' },
     { question: 'Quali sono i tempi di spedizione?', answer: 'I prodotti disponibili vengono spediti in 1-3 giorni lavorativi.' },
     { question: 'Come posso effettuare un reso?', answer: 'Hai 14 giorni dalla ricezione del prodotto per richiedere un reso. Contattaci via email.' },
-    { question: 'La spedizione è gratuita?', answer: 'Sì, la spedizione è gratuita per ordini superiori a 39,99€.' },
+    { question: 'La spedizione è gratuita?', answer: 'La spedizione è gratuita per ordini superiori a 39,99.' },
   ];
 
   const displayFaq = faqItems.length > 0 ? faqItems : defaultFaq;
@@ -93,12 +117,38 @@ export default function SupportScreen() {
         </View>
 
         <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Orari</Text>
+          <View style={styles.hoursCard}>
+            <View style={styles.hoursRow}>
+              <View style={styles.hoursIcon}>
+                <Ionicons name="time-outline" size={20} color={Colors.dark.accent} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.hoursLabel}>Lun - Ven</Text>
+                <Text style={styles.hoursValue}>09:00 - 18:00</Text>
+              </View>
+            </View>
+            <View style={styles.hoursDivider} />
+            <View style={styles.hoursRow}>
+              <View style={styles.hoursIcon}>
+                <Ionicons name="time-outline" size={20} color={Colors.dark.accent} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.hoursLabel}>Sab - Dom</Text>
+                <Text style={styles.hoursValue}>Chiuso</Text>
+              </View>
+            </View>
+          </View>
+        </View>
+
+        <View style={styles.section}>
           <Text style={styles.sectionTitle}>Domande frequenti</Text>
           {displayFaq.map((item: any, i: number) => (
-            <View key={i} style={styles.faqCard}>
-              <Text style={styles.faqQuestion}>{item.question || item.q}</Text>
-              <Text style={styles.faqAnswer}>{item.answer || item.a}</Text>
-            </View>
+            <FaqItem
+              key={i}
+              question={item.question || item.q}
+              answer={item.answer || item.a}
+            />
           ))}
         </View>
       </ScrollView>
@@ -178,16 +228,58 @@ const styles = StyleSheet.create({
     color: Colors.dark.textSecondary,
     marginTop: 2,
   },
+  hoursCard: {
+    backgroundColor: Colors.dark.card,
+    borderRadius: 14,
+    padding: 16,
+  },
+  hoursRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+  },
+  hoursIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    backgroundColor: Colors.dark.accentLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  hoursLabel: {
+    fontSize: 15,
+    fontFamily: 'Inter_600SemiBold',
+    color: Colors.dark.text,
+  },
+  hoursValue: {
+    fontSize: 13,
+    fontFamily: 'Inter_400Regular',
+    color: Colors.dark.textSecondary,
+    marginTop: 2,
+  },
+  hoursDivider: {
+    height: 1,
+    backgroundColor: Colors.dark.border,
+    marginVertical: 12,
+    marginLeft: 54,
+  },
   faqCard: {
     backgroundColor: Colors.dark.card,
     borderRadius: 14,
     padding: 16,
     gap: 8,
   },
+  faqHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
   faqQuestion: {
     fontSize: 15,
     fontFamily: 'Inter_600SemiBold',
     color: Colors.dark.text,
+    flex: 1,
   },
   faqAnswer: {
     fontSize: 14,

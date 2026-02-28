@@ -97,6 +97,16 @@ export default function AboutScreen() {
           </Pressable>
         </View>
 
+        <View style={styles.legalSection}>
+          <Text style={styles.legalTitle}>Informazioni legali</Text>
+          <Text style={styles.legalText}>HDGaming.it</Text>
+          <Text style={styles.legalText}>P.IVA: IT04599370616</Text>
+        </View>
+
+        <View style={styles.versionSection}>
+          <Text style={styles.versionText}>Versione app: 1.0.0</Text>
+        </View>
+
         <Text style={styles.copyright}>© 2026 HDGaming.it - Tutti i diritti riservati</Text>
       </ScrollView>
     </View>
@@ -213,8 +223,38 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter_600SemiBold',
     color: '#fff',
   },
+  legalSection: {
+    paddingHorizontal: 20,
+    paddingVertical: 20,
+    marginHorizontal: 20,
+    backgroundColor: Colors.dark.card,
+    borderRadius: 16,
+    gap: 6,
+    marginBottom: 16,
+  },
+  legalTitle: {
+    fontSize: 16,
+    fontFamily: 'Inter_700Bold',
+    color: Colors.dark.text,
+    marginBottom: 4,
+  },
+  legalText: {
+    fontSize: 14,
+    fontFamily: 'Inter_400Regular',
+    color: Colors.dark.textSecondary,
+    lineHeight: 20,
+  },
+  versionSection: {
+    alignItems: 'center' as const,
+    paddingVertical: 8,
+  },
+  versionText: {
+    fontSize: 13,
+    fontFamily: 'Inter_400Regular',
+    color: Colors.dark.textTertiary,
+  },
   copyright: {
-    textAlign: 'center',
+    textAlign: 'center' as const,
     fontSize: 12,
     fontFamily: 'Inter_400Regular',
     color: Colors.dark.textTertiary,
