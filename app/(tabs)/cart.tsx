@@ -1,59 +1,171 @@
-import { StyleSheet, Text, View, FlatList, Pressable, Platform } from 'react-native';
+import { StyleSheet, Text, View, FlatList, Pressable, Platform, Animated, PanResponder } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
+import { useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import * as Haptics from 'expo-haptics';
 import Colors from '@/constants/colors';
 import { useCart, CartItem } from '@/contexts/CartContext';
 import { useAuth } from '@/contexts/AuthContext';
+import { decodeHtml } from '@/lib/utils';
 
-function decodeHtml(html: string): string {
-  return html
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&#039;/g, "'")
-    .replace(/<[^>]*>/g, '');
+function useScaleAnimation() {
+  const scale = useRef(new Animated.Value(1)).current;
+  const onPressIn = () => {
+    Animated.timing(scale, { toValue: 0.95, duration: 100, useNativeDriver: true }).start();
+  };
+  const onPressOut = () => {
+    Animated.timing(scale, { toValue: 1, duration: 150, useNativeDriver: true }).start();
+  };
+  return { scale, onPressIn, onPressOut };
 }
+
+const SWIPE_THRESHOLD = -80;
+const DELETE_THRESHOLD = -160;
 
 function CartItemRow({ item }: { item: CartItem }) {
   const { updateQuantity, removeItem } = useCart();
   const price = parseFloat(item.price || '0');
+  const minusScale = useScaleAnimation();
+  const plusScale = useScaleAnimation();
+  const removeScale = useScaleAnimation();
+  const translateX = useRef(new Animated.Value(0)).current;
+  const isSwipedOpen = useRef(false);
+
+  const panResponder = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_, gestureState) => {
+        return Math.abs(gestureState.dx) > 10 && Math.abs(gestureState.dy) < 10;
+      },
+      onPanResponderMove: (_, gestureState) => {
+        if (gestureState.dx > 0 && !isSwipedOpen.current) return;
+        const newX = isSwipedOpen.current
+          ? Math.min(0, SWIPE_THRESHOLD + gestureState.dx)
+          : Math.min(0, gestureState.dx);
+        translateX.setValue(newX);
+      },
+      onPanResponderRelease: (_, gestureState) => {
+        const currentX = isSwipedOpen.current
+          ? SWIPE_THRESHOLD + gestureState.dx
+          : gestureState.dx;
+
+        if (currentX < DELETE_THRESHOLD) {
+          if (Platform.OS !== 'web') {
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+          }
+          Animated.timing(translateX, {
+            toValue: -400,
+            duration: 200,
+            useNativeDriver: true,
+          }).start(() => removeItem(item.id));
+          return;
+        }
+
+        if (currentX < SWIPE_THRESHOLD / 2) {
+          Animated.spring(translateX, {
+            toValue: SWIPE_THRESHOLD,
+            useNativeDriver: true,
+            bounciness: 4,
+          }).start();
+          isSwipedOpen.current = true;
+        } else {
+          Animated.spring(translateX, {
+            toValue: 0,
+            useNativeDriver: true,
+            bounciness: 4,
+          }).start();
+          isSwipedOpen.current = false;
+        }
+      },
+    })
+  ).current;
+
+  const handleDeletePress = () => {
+    if (Platform.OS !== 'web') {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+    }
+    Animated.timing(translateX, {
+      toValue: -400,
+      duration: 200,
+      useNativeDriver: true,
+    }).start(() => removeItem(item.id));
+  };
+
+  const handleQuantityChange = (newQty: number) => {
+    if (Platform.OS !== 'web') {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    }
+    updateQuantity(item.id, newQty);
+  };
+
+  const deleteOpacity = translateX.interpolate({
+    inputRange: [-120, -40, 0],
+    outputRange: [1, 0.8, 0],
+    extrapolate: 'clamp',
+  });
 
   return (
-    <View style={styles.itemRow}>
-      <View style={styles.itemImageWrap}>
-        {item.image ? (
-          <Image source={{ uri: item.image }} style={styles.itemImage} contentFit="contain" />
-        ) : (
-          <View style={styles.itemImagePlaceholder}>
-            <Ionicons name="image-outline" size={24} color={Colors.dark.textTertiary} />
-          </View>
-        )}
-      </View>
-      <View style={styles.itemInfo}>
-        <Text style={styles.itemName} numberOfLines={2}>{decodeHtml(item.name)}</Text>
-        <Text style={styles.itemPrice}>{price.toFixed(2)} &euro;</Text>
-        <View style={styles.quantityRow}>
-          <Pressable
-            style={styles.qtyBtn}
-            onPress={() => updateQuantity(item.id, item.quantity - 1)}
-          >
-            <Ionicons name="remove" size={16} color={Colors.dark.text} />
-          </Pressable>
-          <Text style={styles.qtyText}>{item.quantity}</Text>
-          <Pressable
-            style={styles.qtyBtn}
-            onPress={() => updateQuantity(item.id, item.quantity + 1)}
-          >
-            <Ionicons name="add" size={16} color={Colors.dark.text} />
-          </Pressable>
+    <View style={styles.swipeContainer}>
+      <Animated.View style={[styles.deleteAction, { opacity: deleteOpacity }]}>
+        <Pressable onPress={handleDeletePress} style={styles.deleteActionBtn}>
+          <Ionicons name="trash" size={22} color="#fff" />
+          <Text style={styles.deleteActionText}>Elimina</Text>
+        </Pressable>
+      </Animated.View>
+      <Animated.View
+        style={[styles.itemRowAnimated, { transform: [{ translateX }] }]}
+        {...panResponder.panHandlers}
+      >
+        <View style={styles.itemImageWrap}>
+          {item.image ? (
+            <Image source={{ uri: item.image }} style={styles.itemImage} contentFit="contain" transition={200} />
+          ) : (
+            <View style={styles.itemImagePlaceholder}>
+              <Ionicons name="image-outline" size={24} color={Colors.dark.textTertiary} />
+            </View>
+          )}
         </View>
-      </View>
-      <Pressable onPress={() => removeItem(item.id)} style={styles.removeBtn} hitSlop={8}>
-        <Ionicons name="trash-outline" size={18} color={Colors.dark.textTertiary} />
-      </Pressable>
+        <View style={styles.itemInfo}>
+          <Text style={styles.itemName} numberOfLines={2}>{decodeHtml(item.name)}</Text>
+          <Text style={styles.itemPrice}>{price.toFixed(2)} &euro;</Text>
+          <View style={styles.quantityRow}>
+            <Animated.View style={{ transform: [{ scale: minusScale.scale }] }}>
+              <Pressable
+                style={styles.qtyBtn}
+                onPressIn={minusScale.onPressIn}
+                onPressOut={minusScale.onPressOut}
+                onPress={() => handleQuantityChange(item.quantity - 1)}
+              >
+                <Ionicons name="remove" size={16} color={Colors.dark.text} />
+              </Pressable>
+            </Animated.View>
+            <Text style={styles.qtyText}>{item.quantity}</Text>
+            <Animated.View style={{ transform: [{ scale: plusScale.scale }] }}>
+              <Pressable
+                style={styles.qtyBtn}
+                onPressIn={plusScale.onPressIn}
+                onPressOut={plusScale.onPressOut}
+                onPress={() => handleQuantityChange(item.quantity + 1)}
+              >
+                <Ionicons name="add" size={16} color={Colors.dark.text} />
+              </Pressable>
+            </Animated.View>
+          </View>
+        </View>
+        <Animated.View style={{ transform: [{ scale: removeScale.scale }] }}>
+          <Pressable
+            onPressIn={removeScale.onPressIn}
+            onPressOut={removeScale.onPressOut}
+            onPress={() => removeItem(item.id)}
+            style={styles.removeBtn}
+            hitSlop={8}
+          >
+            <Ionicons name="trash-outline" size={18} color={Colors.dark.textTertiary} />
+          </Pressable>
+        </Animated.View>
+      </Animated.View>
     </View>
   );
 }
@@ -62,6 +174,10 @@ export default function CartScreen() {
   const insets = useSafeAreaInsets();
   const { items, total, itemCount, clearCart } = useCart();
   const { isLoggedIn } = useAuth();
+  const clearScale = useScaleAnimation();
+  const checkoutScale = useScaleAnimation();
+  const guestCheckoutScale = useScaleAnimation();
+  const loginCheckoutScale = useScaleAnimation();
   const topPadding = Platform.OS === 'web' ? 67 : insets.top;
   const bottomPadding = Platform.OS === 'web' ? 34 : 0;
   const shippingQuery = useQuery<any[]>({
@@ -83,9 +199,11 @@ export default function CartScreen() {
       <View style={[styles.header, { paddingTop: topPadding + 12 }]}>
         <Text style={styles.headerTitle}>Carrello</Text>
         {items.length > 0 && (
-          <Pressable onPress={clearCart}>
-            <Text style={styles.clearBtn}>Svuota</Text>
-          </Pressable>
+          <Animated.View style={{ transform: [{ scale: clearScale.scale }] }}>
+            <Pressable onPress={clearCart} onPressIn={clearScale.onPressIn} onPressOut={clearScale.onPressOut}>
+              <Text style={styles.clearBtn}>Svuota</Text>
+            </Pressable>
+          </Animated.View>
         )}
       </View>
 
@@ -131,20 +249,26 @@ export default function CartScreen() {
               <Text style={styles.totalValue}>{grandTotal.toFixed(2)} &euro;</Text>
             </View>
             {isLoggedIn ? (
-              <Pressable style={styles.checkoutBtn} onPress={() => router.push('/checkout')}>
-                <Text style={styles.checkoutBtnText}>Procedi al checkout</Text>
-                <Ionicons name="arrow-forward" size={18} color="#fff" />
-              </Pressable>
+              <Animated.View style={{ transform: [{ scale: checkoutScale.scale }] }}>
+                <Pressable style={styles.checkoutBtn} onPress={() => router.push('/checkout')} onPressIn={checkoutScale.onPressIn} onPressOut={checkoutScale.onPressOut}>
+                  <Text style={styles.checkoutBtnText}>Procedi al checkout</Text>
+                  <Ionicons name="arrow-forward" size={18} color="#fff" />
+                </Pressable>
+              </Animated.View>
             ) : (
               <View style={styles.checkoutOptions}>
-                <Pressable style={styles.checkoutBtn} onPress={() => router.push({ pathname: '/checkout', params: { guest: 'true' } })}>
-                  <Ionicons name="person-outline" size={18} color="#fff" />
-                  <Text style={styles.checkoutBtnText}>Continua come ospite</Text>
-                </Pressable>
-                <Pressable style={styles.loginCheckoutBtn} onPress={() => router.push('/(auth)/login')}>
-                  <Ionicons name="log-in-outline" size={18} color={Colors.dark.accent} />
-                  <Text style={styles.loginCheckoutBtnText}>Accedi per il checkout</Text>
-                </Pressable>
+                <Animated.View style={{ transform: [{ scale: guestCheckoutScale.scale }] }}>
+                  <Pressable style={styles.checkoutBtn} onPress={() => router.push({ pathname: '/checkout', params: { guest: 'true' } })} onPressIn={guestCheckoutScale.onPressIn} onPressOut={guestCheckoutScale.onPressOut}>
+                    <Ionicons name="person-outline" size={18} color="#fff" />
+                    <Text style={styles.checkoutBtnText}>Continua come ospite</Text>
+                  </Pressable>
+                </Animated.View>
+                <Animated.View style={{ transform: [{ scale: loginCheckoutScale.scale }] }}>
+                  <Pressable style={styles.loginCheckoutBtn} onPress={() => router.push('/(auth)/login')} onPressIn={loginCheckoutScale.onPressIn} onPressOut={loginCheckoutScale.onPressOut}>
+                    <Ionicons name="log-in-outline" size={18} color={Colors.dark.accent} />
+                    <Text style={styles.loginCheckoutBtnText}>Accedi per il checkout</Text>
+                  </Pressable>
+                </Animated.View>
               </View>
             )}
           </View>
@@ -209,6 +333,39 @@ const styles = StyleSheet.create({
   listContent: {
     paddingHorizontal: 20,
     paddingBottom: 16,
+  },
+  swipeContainer: {
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  deleteAction: {
+    position: 'absolute',
+    right: 0,
+    top: 0,
+    bottom: 0,
+    width: 90,
+    backgroundColor: Colors.dark.error,
+    borderRadius: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  deleteActionBtn: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    width: '100%',
+    gap: 4,
+  },
+  deleteActionText: {
+    fontSize: 11,
+    fontFamily: 'Inter_600SemiBold',
+    color: '#fff',
+  },
+  itemRowAnimated: {
+    flexDirection: 'row',
+    paddingVertical: 14,
+    gap: 14,
+    backgroundColor: Colors.dark.background,
   },
   itemRow: {
     flexDirection: 'row',

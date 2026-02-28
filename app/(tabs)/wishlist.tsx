@@ -1,22 +1,25 @@
-import { StyleSheet, Text, View, FlatList, Pressable, Platform, RefreshControl, ActivityIndicator, Switch } from 'react-native';
+import { StyleSheet, Text, View, FlatList, Pressable, Platform, RefreshControl, ActivityIndicator, Switch, Animated } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import Colors from '@/constants/colors';
 import { useWishlist, WishlistItem } from '@/contexts/WishlistContext';
 import { useCart } from '@/contexts/CartContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { apiRequest } from '@/lib/query-client';
+import { decodeHtml } from '@/lib/utils';
 
-function decodeHtml(html: string): string {
-  return html
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&#039;/g, "'")
-    .replace(/<[^>]*>/g, '');
+function useScaleAnimation() {
+  const scale = useRef(new Animated.Value(1)).current;
+  const onPressIn = () => {
+    Animated.timing(scale, { toValue: 0.95, duration: 100, useNativeDriver: true }).start();
+  };
+  const onPressOut = () => {
+    Animated.timing(scale, { toValue: 1, duration: 150, useNativeDriver: true }).start();
+  };
+  return { scale, onPressIn, onPressOut };
 }
 
 function StockBadge({ status }: { status?: string }) {
@@ -74,6 +77,8 @@ function WishlistItemCard({ item }: { item: WishlistItem }) {
   const { addItem } = useCart();
   const price = parseFloat(item.price || '0');
   const isOutOfStock = item.stock_status === 'outofstock';
+  const removeScale = useScaleAnimation();
+  const addCartScale = useScaleAnimation();
 
   return (
     <Pressable
@@ -82,7 +87,7 @@ function WishlistItemCard({ item }: { item: WishlistItem }) {
     >
       <View style={styles.cardImageWrap}>
         {item.image ? (
-          <Image source={{ uri: item.image }} style={styles.cardImage} contentFit="cover" />
+          <Image source={{ uri: item.image }} style={styles.cardImage} contentFit="cover" transition={200} />
         ) : (
           <View style={styles.cardImagePlaceholder}>
             <Ionicons name="image-outline" size={28} color={Colors.dark.textTertiary} />
@@ -97,15 +102,19 @@ function WishlistItemCard({ item }: { item: WishlistItem }) {
       <View style={styles.cardInfo}>
         <View style={styles.cardTopRow}>
           <Text style={styles.cardName} numberOfLines={2}>{decodeHtml(item.name)}</Text>
-          <Pressable
-            hitSlop={8}
-            onPress={(e) => {
-              e.stopPropagation?.();
-              removeItem(item.id);
-            }}
-          >
-            <Ionicons name="close" size={18} color={Colors.dark.textTertiary} />
-          </Pressable>
+          <Animated.View style={{ transform: [{ scale: removeScale.scale }] }}>
+            <Pressable
+              hitSlop={8}
+              onPressIn={removeScale.onPressIn}
+              onPressOut={removeScale.onPressOut}
+              onPress={(e) => {
+                e.stopPropagation?.();
+                removeItem(item.id);
+              }}
+            >
+              <Ionicons name="close" size={18} color={Colors.dark.textTertiary} />
+            </Pressable>
+          </Animated.View>
         </View>
 
         <View style={styles.metaRow}>
@@ -148,16 +157,20 @@ function WishlistItemCard({ item }: { item: WishlistItem }) {
           </Pressable>
         ) : (
           <View style={styles.cardActions}>
-            <Pressable
-              style={styles.addCartBtn}
-              onPress={(e) => {
-                e.stopPropagation?.();
-                addItem({ ...item, images: [{ src: item.image }], stock_status: item.stock_status || 'instock' });
-              }}
-            >
-              <Ionicons name="cart-outline" size={14} color="#fff" />
-              <Text style={styles.addCartText}>Aggiungi al carrello</Text>
-            </Pressable>
+            <Animated.View style={{ transform: [{ scale: addCartScale.scale }] }}>
+              <Pressable
+                style={styles.addCartBtn}
+                onPressIn={addCartScale.onPressIn}
+                onPressOut={addCartScale.onPressOut}
+                onPress={(e) => {
+                  e.stopPropagation?.();
+                  addItem({ ...item, images: [{ src: item.image }], stock_status: item.stock_status || 'instock' });
+                }}
+              >
+                <Ionicons name="cart-outline" size={14} color="#fff" />
+                <Text style={styles.addCartText}>Aggiungi al carrello</Text>
+              </Pressable>
+            </Animated.View>
           </View>
         )}
       </View>

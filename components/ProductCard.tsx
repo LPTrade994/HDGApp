@@ -7,22 +7,11 @@ import * as Haptics from 'expo-haptics';
 import Colors from '@/constants/colors';
 import { useCart } from '@/contexts/CartContext';
 import { useWishlist } from '@/contexts/WishlistContext';
+import { decodeHtml } from '@/lib/utils';
 
 interface ProductCardProps {
   product: any;
   size?: 'small' | 'medium' | 'large';
-}
-
-function decodeHtml(html: string): string {
-  return html
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#039;/g, "'")
-    .replace(/&#8211;/g, '–')
-    .replace(/&#8217;/g, "'")
-    .replace(/<[^>]*>/g, '');
 }
 
 export default function ProductCard({ product, size = 'medium' }: ProductCardProps) {
@@ -46,8 +35,16 @@ export default function ProductCard({ product, size = 'medium' }: ProductCardPro
   const cardWidth = isSmall ? 155 : size === 'large' ? '100%' as any : 175;
   const imageHeight = isSmall ? 140 : 170;
 
+  const cardScale = useRef(new Animated.Value(1)).current;
   const cartBtnScale = useRef(new Animated.Value(1)).current;
   const wishlistScale = useRef(new Animated.Value(1)).current;
+
+  const onCardPressIn = () => {
+    Animated.timing(cardScale, { toValue: 0.97, duration: 150, useNativeDriver: true }).start();
+  };
+  const onCardPressOut = () => {
+    Animated.timing(cardScale, { toValue: 1, duration: 200, useNativeDriver: true }).start();
+  };
 
   const animatePress = (scaleRef: Animated.Value, callback: () => void) => {
     if (Platform.OS !== 'web') {
@@ -62,9 +59,11 @@ export default function ProductCard({ product, size = 'medium' }: ProductCardPro
 
   return (
     <Pressable
-      style={[styles.card, { width: cardWidth }]}
       onPress={() => router.push({ pathname: '/product/[id]', params: { id: String(product.id) } })}
+      onPressIn={onCardPressIn}
+      onPressOut={onCardPressOut}
     >
+      <Animated.View style={[styles.card, { width: cardWidth, transform: [{ scale: cardScale }] }]}>
       <View style={[styles.imageContainer, { height: imageHeight }]}>
         {imageUrl ? (
           <Image
@@ -149,6 +148,7 @@ export default function ProductCard({ product, size = 'medium' }: ProductCardPro
           </View>
         )}
       </View>
+      </Animated.View>
     </Pressable>
   );
 }

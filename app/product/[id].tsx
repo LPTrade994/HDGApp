@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { StyleSheet, Text, View, ScrollView, Pressable, ActivityIndicator, Dimensions, Platform, Modal } from 'react-native';
+import { useState, useRef } from 'react';
+import { StyleSheet, Text, View, ScrollView, Pressable, ActivityIndicator, Dimensions, Platform, Modal, Animated } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
@@ -11,24 +11,20 @@ import { useCart } from '@/contexts/CartContext';
 import { useWishlist } from '@/contexts/WishlistContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { getQueryFn } from '@/lib/query-client';
+import { decodeHtml } from '@/lib/utils';
+
+function useScaleAnimation() {
+  const scale = useRef(new Animated.Value(1)).current;
+  const onPressIn = () => {
+    Animated.timing(scale, { toValue: 0.95, duration: 100, useNativeDriver: true }).start();
+  };
+  const onPressOut = () => {
+    Animated.timing(scale, { toValue: 1, duration: 150, useNativeDriver: true }).start();
+  };
+  return { scale, onPressIn, onPressOut };
+}
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
-
-function decodeHtml(html: string): string {
-  return html
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#039;/g, "'")
-    .replace(/&#8211;/g, '\u2013')
-    .replace(/&#8217;/g, '\u2019')
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/p>/gi, '\n\n')
-    .replace(/<[^>]*>/g, '')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
-}
 
 export default function ProductDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -40,8 +36,10 @@ export default function ProductDetailScreen() {
   const { isLoggedIn } = useAuth();
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [quantity, setQuantity] = useState(1);
-  const [addedToCart, setAddedToCart] = useState(false);
   const [showNotifyPrompt, setShowNotifyPrompt] = useState(false);
+  const qtyMinusScale = useScaleAnimation();
+  const qtyPlusScale = useScaleAnimation();
+  const addToCartScale = useScaleAnimation();
 
   const productQuery = useQuery<any>({
     queryKey: [`/api/products/${id}`],
@@ -170,8 +168,6 @@ export default function ProductDetailScreen() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     }
     addItem(product, quantity);
-    setAddedToCart(true);
-    setTimeout(() => setAddedToCart(false), 2000);
   };
 
   return (
@@ -330,34 +326,46 @@ export default function ProductDetailScreen() {
 
       <View style={[styles.bottomBar, { paddingBottom: bottomPadding + 12 }]}>
         <View style={styles.quantityControls}>
-          <Pressable
-            style={styles.qtyBtn}
-            onPress={() => setQuantity(q => Math.max(1, q - 1))}
-          >
-            <Ionicons name="remove" size={18} color={Colors.dark.text} />
-          </Pressable>
+          <Animated.View style={{ transform: [{ scale: qtyMinusScale.scale }] }}>
+            <Pressable
+              style={styles.qtyBtn}
+              onPressIn={qtyMinusScale.onPressIn}
+              onPressOut={qtyMinusScale.onPressOut}
+              onPress={() => setQuantity(q => Math.max(1, q - 1))}
+            >
+              <Ionicons name="remove" size={18} color={Colors.dark.text} />
+            </Pressable>
+          </Animated.View>
           <Text style={styles.qtyValue}>{quantity}</Text>
-          <Pressable
-            style={styles.qtyBtn}
-            onPress={() => setQuantity(q => q + 1)}
-          >
-            <Ionicons name="add" size={18} color={Colors.dark.text} />
-          </Pressable>
+          <Animated.View style={{ transform: [{ scale: qtyPlusScale.scale }] }}>
+            <Pressable
+              style={styles.qtyBtn}
+              onPressIn={qtyPlusScale.onPressIn}
+              onPressOut={qtyPlusScale.onPressOut}
+              onPress={() => setQuantity(q => q + 1)}
+            >
+              <Ionicons name="add" size={18} color={Colors.dark.text} />
+            </Pressable>
+          </Animated.View>
         </View>
-        <Pressable
-          style={[styles.addToCartBtn, !isAvailable && styles.addToCartBtnDisabled]}
-          onPress={handleAddToCart}
-          disabled={!isAvailable}
-        >
-          <Ionicons
-            name={addedToCart ? 'checkmark' : 'cart-outline'}
-            size={20}
-            color="#fff"
-          />
-          <Text style={styles.addToCartText}>
-            {addedToCart ? 'Aggiunto!' : isPreorder ? `Pre-ordina \u2022 ${(price * quantity).toFixed(2)} \u20AC` : isInArrivo ? `Ordina \u2022 ${(price * quantity).toFixed(2)} \u20AC` : `Aggiungi \u2022 ${(price * quantity).toFixed(2)} \u20AC`}
-          </Text>
-        </Pressable>
+        <Animated.View style={[{ flex: 1, transform: [{ scale: addToCartScale.scale }] }]}>
+          <Pressable
+            style={[styles.addToCartBtn, !isAvailable && styles.addToCartBtnDisabled]}
+            onPress={handleAddToCart}
+            onPressIn={addToCartScale.onPressIn}
+            onPressOut={addToCartScale.onPressOut}
+            disabled={!isAvailable}
+          >
+            <Ionicons
+              name="cart-outline"
+              size={20}
+              color="#fff"
+            />
+            <Text style={styles.addToCartText}>
+              {isPreorder ? `Pre-ordina \u2022 ${(price * quantity).toFixed(2)} \u20AC` : isInArrivo ? `Ordina \u2022 ${(price * quantity).toFixed(2)} \u20AC` : `Aggiungi \u2022 ${(price * quantity).toFixed(2)} \u20AC`}
+            </Text>
+          </Pressable>
+        </Animated.View>
       </View>
 
       <Modal

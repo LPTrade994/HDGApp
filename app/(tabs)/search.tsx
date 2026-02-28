@@ -8,15 +8,7 @@ import Colors from '@/constants/colors';
 import ProductCard from '@/components/ProductCard';
 import SkeletonLoader, { ProductCardSkeleton } from '@/components/SkeletonLoader';
 import { getQueryFn } from '@/lib/query-client';
-
-function decodeHtml(html: string): string {
-  return html
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&#039;/g, "'")
-    .replace(/<[^>]*>/g, '');
-}
+import { decodeHtml } from '@/lib/utils';
 
 type SortOption = 'popularity' | 'date_desc' | 'price_asc' | 'price_desc' | 'rating';
 type AvailabilityOption = 'available' | 'all' | 'instock' | 'onbackorder' | 'on_sale';

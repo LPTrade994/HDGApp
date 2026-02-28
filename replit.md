@@ -21,7 +21,7 @@ The application is built with Expo (React Native) for the frontend and an Expres
     - **Color Palette:** Pure black (`#000000`), HDGaming red (`#EE3124`), and white (`#FFFFFF`).
     - **Typography:** Uses the Inter font family (Regular, Medium, SemiBold, Bold).
     - **Aesthetics:** Minimalist, clean, elegant, and premium design language.
-    - **Interactive Elements:** Features like pull-to-refresh, smart address selection, haptic feedback, and subtle scale animations on interactive buttons enhance user experience.
+    - **Interactive Elements:** Features like pull-to-refresh, smart address selection, haptic feedback, and subtle scale animations on interactive buttons enhance user experience. Add-to-cart shows a floating toast notification with product thumbnail. Cart items support swipe-to-delete gesture. All interactive buttons have scale-down press animations. Product cards have a subtle 0.97 scale press effect. Cart and wishlist item removals use LayoutAnimation for smooth transitions.
     - **Dynamic Content:** Homepage banners, support FAQs, and "About" page content are loaded dynamically from the admin panel.
     - **Checkout Flow:** Redesigned with full billing/shipping address forms, dynamic payment methods, dynamic shipping methods (synced from WooCommerce shipping zones with VAT-inclusive pricing), guest checkout support, address save to profile, and order notes.
     - **Cart Shipping:** Cart page fetches real shipping costs from `/api/shipping-methods` API instead of hardcoded values; displays dynamic free shipping threshold hint.
@@ -55,6 +55,6 @@ The application is built with Expo (React Native) for the frontend and an Expres
 - **AsyncStorage:** Local data persistence for cart and wishlist functionality.
 - **bcrypt:** Password hashing library for secure authentication.
 - **PostgreSQL:** Primary database for the Express backend, storing app-specific configurations and user data not directly managed by WooCommerce.
-- **expo-auth-session:** Enables Google OAuth integration for user authentication.
+- **expo-web-browser:** Enables Google OAuth integration for user authentication (via in-app browser + custom callback page).
 - **Expo Push Notification service:** Utilized for sending and managing push notifications to app users.
 - **Google Fonts (Inter):** Provides the custom typeface for the application.

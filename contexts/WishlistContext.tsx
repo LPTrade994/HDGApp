@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, useEffect, useMemo, useCallback, ReactNode, useRef } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
-import { Platform } from 'react-native';
+import { Platform, LayoutAnimation } from 'react-native';
 import { useAuth } from './AuthContext';
 import { apiRequest } from '@/lib/query-client';
 
@@ -165,6 +165,7 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
     if (Platform.OS !== 'web') {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     }
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setItems(prev => prev.filter(i => i.id !== productId));
     if (customer?.id) {
       serverRemoveItem(customer.id, productId);

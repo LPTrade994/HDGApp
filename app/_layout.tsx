@@ -9,7 +9,7 @@ import { StatusBar } from "expo-status-bar";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { queryClient } from "@/lib/query-client";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
-import { CartProvider } from "@/contexts/CartContext";
+import { CartProvider, CartToast } from "@/contexts/CartContext";
 import { WishlistProvider } from "@/contexts/WishlistContext";
 import { NotificationProvider } from "@/contexts/NotificationContext";
 
@@ -149,6 +149,7 @@ export default function RootLayout() {
                   <KeyboardProvider>
                     <StatusBar style="light" />
                     <RootLayoutNav />
+                    <CartToast />
                   </KeyboardProvider>
                 </GestureHandlerRootView>
               </WishlistProvider>
