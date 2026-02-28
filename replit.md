@@ -30,7 +30,7 @@ The application is built with Expo (React Native) for the frontend and an Expres
 **Backend (Express.js):**
 - **WooCommerce Proxy:** An Express server proxies WooCommerce REST API v3 requests, serving as an intermediary between the mobile app and WooCommerce.
 - **Authentication:** Handles email and password authentication. Passwords are hashed using bcrypt and stored in a PostgreSQL database. Supports Google OAuth via `expo-auth-session`, syncing customer data with WooCommerce.
-- **Profile & Settings Screens:** Full profile section with edit profile, addresses (billing/shipping), payment methods, notification preferences, order history with detail view, wishlist link, support/FAQ page, and about page. Logout requires confirmation.
+- **Profile & Settings Screens:** Full profile section with edit profile, addresses (card summary view with modal edit form for billing/shipping, "Copy from billing" for shipping), payment methods (grouped by category: cards, wallets, installments, other), notification preferences, order history with detail view, support/FAQ page, and about page. Wishlist link removed from profile (dedicated tab in bottom bar). Logout requires confirmation.
 - **Database:** PostgreSQL is used for storing specific app data such as admin users, app settings, slider banners, featured categories, FAQ items, push notification logs, and push tokens.
 
 **Admin Panel:**

@@ -12,9 +12,36 @@ interface PaymentGateway {
   description: string;
 }
 
+interface GatewayCategory {
+  title: string;
+  icon: string;
+  iconSet: 'ionicons' | 'material';
+  gateways: PaymentGateway[];
+}
+
+const CATEGORY_MAP: Record<string, string> = {
+  'revolut_cc': 'cards',
+  'revolut_payment_request': 'wallets',
+  'ppcp-gateway': 'wallets',
+  'scalapay': 'installments',
+  'klarna_payments': 'installments',
+  'bacs': 'other',
+  'cod': 'other',
+  'cheque': 'other',
+};
+
+const CATEGORIES: Record<string, { title: string; icon: string; iconSet: 'ionicons' | 'material'; order: number }> = {
+  cards: { title: 'Carte di credito e debito', icon: 'card-outline', iconSet: 'ionicons', order: 1 },
+  wallets: { title: 'Portafogli digitali', icon: 'wallet-outline', iconSet: 'ionicons', order: 2 },
+  installments: { title: 'Paga in rate', icon: 'credit-card-clock-outline', iconSet: 'material', order: 3 },
+  other: { title: 'Altro', icon: 'ellipsis-horizontal-circle-outline', iconSet: 'ionicons', order: 4 },
+};
+
 function getPaymentIcon(id: string): { set: 'ionicons' | 'material'; name: string } {
   switch (id) {
     case 'revolut_cc':
+      return { set: 'ionicons', name: 'card-outline' };
+    case 'revolut_payment_request':
       return { set: 'ionicons', name: 'card-outline' };
     case 'ppcp-gateway':
       return { set: 'ionicons', name: 'logo-paypal' };
@@ -26,20 +53,41 @@ function getPaymentIcon(id: string): { set: 'ionicons' | 'material'; name: strin
       return { set: 'ionicons', name: 'business-outline' };
     case 'cod':
       return { set: 'ionicons', name: 'cash-outline' };
-    case 'apple_pay':
-      return { set: 'ionicons', name: 'logo-apple' };
-    case 'google_pay':
-      return { set: 'ionicons', name: 'logo-google' };
-    case 'ritiro_sede':
+    case 'cheque':
       return { set: 'ionicons', name: 'storefront-outline' };
     default:
       return { set: 'ionicons', name: 'wallet-outline' };
   }
 }
 
+function groupGateways(gateways: PaymentGateway[]): GatewayCategory[] {
+  const groups: Record<string, PaymentGateway[]> = {};
+
+  gateways.forEach(gw => {
+    const catKey = CATEGORY_MAP[gw.id] || 'other';
+    if (!groups[catKey]) groups[catKey] = [];
+    groups[catKey].push(gw);
+  });
+
+  return Object.entries(groups)
+    .map(([key, gws]) => {
+      const catInfo = CATEGORIES[key] || CATEGORIES.other;
+      return {
+        title: catInfo.title,
+        icon: catInfo.icon,
+        iconSet: catInfo.iconSet,
+        gateways: gws,
+        order: catInfo.order,
+      };
+    })
+    .sort((a, b) => (a as any).order - (b as any).order)
+    .map(({ order, ...rest }) => rest) as GatewayCategory[];
+}
+
 export default function PaymentMethodsScreen() {
   const insets = useSafeAreaInsets();
   const topPadding = Platform.OS === 'web' ? 67 : insets.top;
+  const bottomPadding = Platform.OS === 'web' ? 34 : insets.bottom;
 
   const gatewaysQuery = useQuery<PaymentGateway[]>({
     queryKey: ['/api/payment-gateways'],
@@ -47,6 +95,7 @@ export default function PaymentMethodsScreen() {
   });
 
   const gateways = gatewaysQuery.data || [];
+  const categories = groupGateways(gateways);
 
   return (
     <View style={styles.container}>
@@ -58,10 +107,14 @@ export default function PaymentMethodsScreen() {
         <View style={{ width: 40 }} />
       </View>
 
-      <ScrollView style={styles.scroll} contentContainerStyle={{ paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
-        <View style={styles.section}>
-          <Text style={styles.sectionSubtitle}>
-            Metodi di pagamento accettati per i tuoi acquisti
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={{ paddingBottom: 40 + bottomPadding }}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.subtitleWrap}>
+          <Text style={styles.subtitle}>
+            Metodi di pagamento accettati per i tuoi acquisti su HDGaming
           </Text>
         </View>
 
@@ -83,32 +136,48 @@ export default function PaymentMethodsScreen() {
             <Text style={styles.errorText}>Nessun metodo di pagamento disponibile</Text>
           </View>
         ) : (
-          <View style={styles.listSection}>
-            {gateways.map((gateway, index) => {
-              const iconInfo = getPaymentIcon(gateway.id);
-              return (
-                <View
-                  key={gateway.id}
-                  style={[styles.gatewayCard, index < gateways.length - 1 && styles.gatewayBorder]}
-                >
-                  <View style={styles.gatewayIcon}>
-                    {iconInfo.set === 'ionicons' ? (
-                      <Ionicons name={iconInfo.name as any} size={22} color={Colors.dark.accent} />
+          <View style={styles.categoriesWrap}>
+            {categories.map((cat, catIdx) => (
+              <View key={catIdx} style={styles.categoryBlock}>
+                <View style={styles.categoryHeader}>
+                  <View style={styles.categoryIconWrap}>
+                    {cat.iconSet === 'ionicons' ? (
+                      <Ionicons name={cat.icon as any} size={16} color={Colors.dark.accent} />
                     ) : (
-                      <MaterialCommunityIcons name={iconInfo.name as any} size={22} color={Colors.dark.accent} />
+                      <MaterialCommunityIcons name={cat.icon as any} size={16} color={Colors.dark.accent} />
                     )}
                   </View>
-                  <View style={styles.gatewayInfo}>
-                    <Text style={styles.gatewayTitle}>{gateway.title}</Text>
-                    {gateway.description ? (
-                      <Text style={styles.gatewayDesc} numberOfLines={3}>
-                        {gateway.description.replace(/<[^>]*>/g, '')}
-                      </Text>
-                    ) : null}
-                  </View>
+                  <Text style={styles.categoryTitle}>{cat.title}</Text>
                 </View>
-              );
-            })}
+                <View style={styles.gatewayList}>
+                  {cat.gateways.map((gateway, index) => {
+                    const iconInfo = getPaymentIcon(gateway.id);
+                    return (
+                      <View
+                        key={gateway.id}
+                        style={[styles.gatewayCard, index < cat.gateways.length - 1 && styles.gatewayBorder]}
+                      >
+                        <View style={styles.gatewayIcon}>
+                          {iconInfo.set === 'ionicons' ? (
+                            <Ionicons name={iconInfo.name as any} size={20} color={Colors.dark.accent} />
+                          ) : (
+                            <MaterialCommunityIcons name={iconInfo.name as any} size={20} color={Colors.dark.accent} />
+                          )}
+                        </View>
+                        <View style={styles.gatewayInfo}>
+                          <Text style={styles.gatewayTitle}>{gateway.title}</Text>
+                          {gateway.description ? (
+                            <Text style={styles.gatewayDesc} numberOfLines={2}>
+                              {gateway.description.replace(/<[^>]*>/g, '')}
+                            </Text>
+                          ) : null}
+                        </View>
+                      </View>
+                    );
+                  })}
+                </View>
+              </View>
+            ))}
           </View>
         )}
 
@@ -120,7 +189,7 @@ export default function PaymentMethodsScreen() {
             <View style={{ flex: 1 }}>
               <Text style={styles.infoTitle}>Pagamenti sicuri</Text>
               <Text style={styles.infoDesc}>
-                Tutti i pagamenti sono elaborati in modo sicuro attraverso il nostro sito web
+                Tutti i pagamenti vengono elaborati in modo sicuro sul nostro sito web hdgaming.it durante il checkout
               </Text>
             </View>
           </View>
@@ -158,14 +227,15 @@ const styles = StyleSheet.create({
   scroll: {
     flex: 1,
   },
-  section: {
+  subtitleWrap: {
     paddingHorizontal: 20,
-    paddingBottom: 16,
+    paddingBottom: 20,
   },
-  sectionSubtitle: {
+  subtitle: {
     fontSize: 14,
     fontFamily: 'Inter_400Regular',
     color: Colors.dark.textSecondary,
+    lineHeight: 20,
   },
   loadingWrap: {
     paddingVertical: 60,
@@ -194,33 +264,57 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter_600SemiBold',
     color: '#fff',
   },
-  listSection: {
-    marginHorizontal: 20,
+  categoriesWrap: {
+    paddingHorizontal: 20,
+    gap: 20,
+  },
+  categoryBlock: {
+    gap: 10,
+  },
+  categoryHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  categoryIconWrap: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    backgroundColor: Colors.dark.accentLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  categoryTitle: {
+    fontSize: 14,
+    fontFamily: 'Inter_600SemiBold',
+    color: Colors.dark.text,
+  },
+  gatewayList: {
     backgroundColor: Colors.dark.card,
-    borderRadius: 16,
+    borderRadius: 14,
     overflow: 'hidden',
   },
   gatewayCard: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
-    padding: 16,
+    padding: 14,
   },
   gatewayBorder: {
     borderBottomWidth: 1,
     borderBottomColor: Colors.dark.border,
   },
   gatewayIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
+    width: 40,
+    height: 40,
+    borderRadius: 10,
     backgroundColor: Colors.dark.accentLight,
     alignItems: 'center',
     justifyContent: 'center',
   },
   gatewayInfo: {
     flex: 1,
-    gap: 3,
+    gap: 2,
   },
   gatewayTitle: {
     fontSize: 15,
@@ -228,10 +322,10 @@ const styles = StyleSheet.create({
     color: Colors.dark.text,
   },
   gatewayDesc: {
-    fontSize: 13,
+    fontSize: 12,
     fontFamily: 'Inter_400Regular',
     color: Colors.dark.textSecondary,
-    lineHeight: 19,
+    lineHeight: 18,
   },
   infoSection: {
     paddingHorizontal: 20,

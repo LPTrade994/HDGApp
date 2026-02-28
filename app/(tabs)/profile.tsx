@@ -5,13 +5,11 @@ import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import Colors from '@/constants/colors';
 import { useAuth } from '@/contexts/AuthContext';
-import { useWishlist } from '@/contexts/WishlistContext';
 import { getQueryFn } from '@/lib/query-client';
 
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const { customer, isLoggedIn, logout } = useAuth();
-  const { items: wishlist } = useWishlist();
   const topPadding = Platform.OS === 'web' ? 67 : insets.top;
   const bottomPadding = Platform.OS === 'web' ? 34 : insets.bottom;
 
@@ -22,7 +20,6 @@ export default function ProfileScreen() {
   });
 
   const ordersCount = ordersQuery.data?.orders?.length || 0;
-  const wishlistCount = wishlist.length;
 
   const handleLogout = () => {
     Alert.alert(
@@ -67,7 +64,6 @@ export default function ProfileScreen() {
       title: 'Acquisti',
       items: [
         { icon: 'receipt-outline' as const, label: 'I miei ordini', route: '/orders', badge: ordersCount || undefined },
-        { icon: 'heart-outline' as const, label: 'Lista desideri', route: '/(tabs)/wishlist', badge: wishlistCount || undefined },
         { icon: 'location-outline' as const, label: 'Indirizzi', route: '/addresses' },
         { icon: 'card-outline' as const, label: 'Metodi di pagamento', route: '/payment-methods' },
       ],
