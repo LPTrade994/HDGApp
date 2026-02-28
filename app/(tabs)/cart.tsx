@@ -3,6 +3,7 @@ import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
+import { useQuery } from '@tanstack/react-query';
 import Colors from '@/constants/colors';
 import { useCart, CartItem } from '@/contexts/CartContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -63,7 +64,18 @@ export default function CartScreen() {
   const { isLoggedIn } = useAuth();
   const topPadding = Platform.OS === 'web' ? 67 : insets.top;
   const bottomPadding = Platform.OS === 'web' ? 34 : 0;
-  const shipping = total >= 39.99 ? 0 : 5.99;
+  const shippingQuery = useQuery<any[]>({
+    queryKey: [`/api/shipping-methods?country=IT&postcode=&subtotal=${total}`],
+    enabled: items.length > 0,
+  });
+
+  const shippingLoading = shippingQuery.isLoading && items.length > 0;
+  const shippingMethods = shippingQuery.data || [];
+  const freeMethod = shippingMethods.find((m: any) => m.method_id === 'free_shipping');
+  const flatMethod = shippingMethods.find((m: any) => m.method_id === 'flat_rate');
+  const freeThreshold = freeMethod?.min_amount || 0;
+  const shipping = freeMethod?.eligible ? 0 : (flatMethod?.cost ?? 0);
+  const missingForFree = freeThreshold > 0 ? Math.max(0, freeThreshold - total) : 0;
   const grandTotal = total + shipping;
 
   return (
@@ -104,13 +116,13 @@ export default function CartScreen() {
             </View>
             <View style={styles.summaryRow}>
               <Text style={styles.summaryLabel}>Spedizione</Text>
-              <Text style={[styles.summaryValue, shipping === 0 && styles.freeShipping]}>
-                {shipping === 0 ? 'Gratuita' : `${shipping.toFixed(2)} \u20AC`}
+              <Text style={[styles.summaryValue, shipping === 0 && !shippingLoading && styles.freeShipping]}>
+                {shippingLoading ? '...' : shipping === 0 ? 'Gratuita' : `${shipping.toFixed(2)} \u20AC`}
               </Text>
             </View>
-            {shipping > 0 && (
+            {shipping > 0 && missingForFree > 0 && (
               <Text style={styles.shippingHint}>
-                Mancano {(39.99 - total).toFixed(2)} &euro; per la spedizione gratuita
+                Mancano {missingForFree.toFixed(2)} &euro; per la spedizione gratuita
               </Text>
             )}
             <View style={styles.divider} />

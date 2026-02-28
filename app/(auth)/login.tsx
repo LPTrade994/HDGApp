@@ -29,7 +29,10 @@ export default function LoginScreen() {
   const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const redirectUri = AuthSession.makeRedirectUri({ scheme: 'hdgaming' });
+  const redirectUri = AuthSession.makeRedirectUri({
+    scheme: 'hdgaming',
+    preferLocalhost: Platform.OS === 'web',
+  });
 
   const [request, response, promptAsync] = AuthSession.useAuthRequest(
     {

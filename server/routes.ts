@@ -440,6 +440,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
           return num || 0;
         };
 
+        const taxStatus = settings.tax_status?.value || m.tax_status || "taxable";
+        const IVA_RATE = 0.22;
+        const applyCost = (baseCost: number): number => {
+          if (taxStatus === "taxable" && baseCost > 0) {
+            return Math.round(baseCost * (1 + IVA_RATE) * 100) / 100;
+          }
+          return baseCost;
+        };
+
         if (methodType === "free_shipping") {
           const minAmount = parseFloat(settings.min_amount?.value || "0");
           const requires = settings.requires?.value || "";
@@ -462,24 +471,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
             min_amount: minAmount > 0 ? minAmount : null,
           });
         } else if (methodType === "flat_rate") {
-          const cost = parseCost(settings.cost?.value || "0");
+          const baseCost = parseCost(settings.cost?.value || "0");
 
           result.push({
             id: m.instance_id || m.id,
             method_id: "flat_rate",
             title: m.title || "Tariffa fissa",
-            cost,
+            cost: applyCost(baseCost),
             eligible: true,
             min_amount: null,
           });
         } else if (methodType === "local_pickup") {
-          const cost = parseCost(settings.cost?.value || "0");
+          const baseCost = parseCost(settings.cost?.value || "0");
 
           result.push({
             id: m.instance_id || m.id,
             method_id: "local_pickup",
             title: m.title || "Ritiro in sede",
-            cost,
+            cost: applyCost(baseCost),
             eligible: true,
             min_amount: null,
           });
