@@ -346,16 +346,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         'woocommerce_payments_apple_pay',
         'woocommerce_payments_google_pay',
         'local_pickup',
+        'cheque',
       ];
 
       const enabledGateways = gateways
         .filter((g: any) => g.enabled === true && !HIDDEN_GATEWAYS.includes(g.id) && g.title)
         .map((g: any) => ({
           id: g.id,
-          title: g.id === 'cheque' ? 'Ritiro in sede' : g.title,
-          description: g.id === 'cheque'
-            ? 'Ritira il tuo ordine direttamente presso la nostra sede.'
-            : (g.description || '').replace(/<[^>]*>/g, ''),
+          title: g.title,
+          description: (g.description || '').replace(/<[^>]*>/g, ''),
           order: GATEWAY_ORDER[g.id] ?? 50,
         }));
 
@@ -363,6 +362,133 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(enabledGateways);
     } catch (error: any) {
       console.error("Payment gateways error:", error.message);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/shipping-methods", async (req: Request, res: Response) => {
+    try {
+      const country = (req.query.country as string) || "IT";
+      const postcode = (req.query.postcode as string) || "";
+      const subtotal = parseFloat((req.query.subtotal as string) || "0");
+
+      const { data: zones } = await wcFetch("/shipping/zones");
+      if (!Array.isArray(zones)) {
+        return res.json([]);
+      }
+
+      const matchPostcode = (pattern: string, pc: string): boolean => {
+        if (!pc) return false;
+        if (pattern.includes("...")) {
+          const [start, end] = pattern.split("...");
+          return pc >= start && pc <= end;
+        }
+        if (pattern.includes("*")) {
+          const prefix = pattern.replace("*", "");
+          return pc.startsWith(prefix);
+        }
+        return pattern === pc;
+      };
+
+      let bestZone: { id: number; priority: number } | null = null;
+
+      for (const zone of zones) {
+        if (zone.id === 0) continue;
+        const { data: locations } = await wcFetch(`/shipping/zones/${zone.id}/locations`);
+        if (!Array.isArray(locations)) continue;
+
+        let matchPriority = -1;
+        for (const loc of locations) {
+          if (loc.type === "postcode" && matchPostcode(loc.code, postcode)) {
+            matchPriority = Math.max(matchPriority, 3);
+          } else if (loc.type === "state" && loc.code.startsWith(country)) {
+            matchPriority = Math.max(matchPriority, 2);
+          } else if (loc.type === "country" && loc.code === country) {
+            matchPriority = Math.max(matchPriority, 1);
+          } else if (loc.type === "continent") {
+            const euCountries = ["AT","BE","BG","HR","CY","CZ","DK","EE","FI","FR","DE","GR","HU","IE","IT","LV","LT","LU","MT","NL","PL","PT","RO","SK","SI","ES","SE"];
+            if (loc.code === "EU" && euCountries.includes(country)) {
+              matchPriority = Math.max(matchPriority, 0);
+            }
+          }
+        }
+
+        if (matchPriority >= 0 && (!bestZone || matchPriority > bestZone.priority)) {
+          bestZone = { id: zone.id, priority: matchPriority };
+        }
+      }
+
+      const matchedZoneId = bestZone?.id ?? 0;
+
+      const { data: methods } = await wcFetch(`/shipping/zones/${matchedZoneId}/methods`);
+      if (!Array.isArray(methods)) {
+        return res.json([]);
+      }
+
+      const result: any[] = [];
+
+      for (const m of methods) {
+        if (!m.enabled) continue;
+
+        const methodType = m.method_id || m.id;
+        const settings = m.settings || {};
+
+        const parseCost = (costStr: string): number => {
+          if (!costStr) return 0;
+          const num = parseFloat(costStr);
+          if (!isNaN(num) && /^[\d.]+$/.test(costStr.trim())) return num;
+          return num || 0;
+        };
+
+        if (methodType === "free_shipping") {
+          const minAmount = parseFloat(settings.min_amount?.value || "0");
+          const requires = settings.requires?.value || "";
+
+          let eligible = true;
+          if (requires === "coupon" || requires === "both") {
+            eligible = false;
+          } else if (requires === "min_amount" || requires === "either" || requires === "") {
+            if (minAmount > 0 && subtotal < minAmount) {
+              eligible = false;
+            }
+          }
+
+          result.push({
+            id: m.instance_id || m.id,
+            method_id: "free_shipping",
+            title: m.title || "Spedizione gratuita",
+            cost: 0,
+            eligible,
+            min_amount: minAmount > 0 ? minAmount : null,
+          });
+        } else if (methodType === "flat_rate") {
+          const cost = parseCost(settings.cost?.value || "0");
+
+          result.push({
+            id: m.instance_id || m.id,
+            method_id: "flat_rate",
+            title: m.title || "Tariffa fissa",
+            cost,
+            eligible: true,
+            min_amount: null,
+          });
+        } else if (methodType === "local_pickup") {
+          const cost = parseCost(settings.cost?.value || "0");
+
+          result.push({
+            id: m.instance_id || m.id,
+            method_id: "local_pickup",
+            title: m.title || "Ritiro in sede",
+            cost,
+            eligible: true,
+            min_amount: null,
+          });
+        }
+      }
+
+      res.json(result);
+    } catch (error: any) {
+      console.error("Shipping methods error:", error.message);
       res.status(500).json({ error: error.message });
     }
   });

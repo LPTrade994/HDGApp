@@ -23,7 +23,7 @@ The application is built with Expo (React Native) for the frontend and an Expres
     - **Aesthetics:** Minimalist, clean, elegant, and premium design language.
     - **Interactive Elements:** Features like pull-to-refresh, smart address selection, haptic feedback, and subtle scale animations on interactive buttons enhance user experience.
     - **Dynamic Content:** Homepage banners, support FAQs, and "About" page content are loaded dynamically from the admin panel.
-    - **Checkout Flow:** Redesigned with full billing/shipping address forms, dynamic payment methods, guest checkout support, and order notes.
+    - **Checkout Flow:** Redesigned with full billing/shipping address forms, dynamic payment methods, dynamic shipping methods (synced from WooCommerce shipping zones), guest checkout support, address save to profile, and order notes.
     - **Product Display:** Product cards show stock status and feature refined spacing and darker backgrounds.
     - **Advanced Filtering:** Search screen includes a comprehensive filter modal with sorting options, platform filter (PS5/PS4/Xbox/Switch), product type filter (Videogiochi/Console/Accessori/Informatica/Trading Card/Merchandising), price range, and availability. Quick-access category chips remain at the top for fast browsing.
 

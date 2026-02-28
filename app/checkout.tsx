@@ -11,6 +11,15 @@ import { useAuth } from '@/contexts/AuthContext';
 import { apiRequest, getQueryFn } from '@/lib/query-client';
 import AddressAutocomplete from '@/components/AddressAutocomplete';
 
+interface ShippingMethod {
+  id: number;
+  method_id: string;
+  title: string;
+  cost: number;
+  eligible: boolean;
+  min_amount: number | null;
+}
+
 const PAYMENT_ICONS: Record<string, { icon: string; color?: string }> = {
   'revolut_cc': { icon: 'card-outline', color: Colors.dark.accent },
   'revolut_payment_request': { icon: 'wallet-outline', color: '#fff' },
@@ -53,6 +62,7 @@ export default function CheckoutScreen() {
   const [success, setSuccess] = useState(false);
   const [orderId, setOrderId] = useState<number | null>(null);
   const [selectedPayment, setSelectedPayment] = useState<string>('');
+  const [selectedShipping, setSelectedShipping] = useState<string>('');
   const [sameAsShipping, setSameAsShipping] = useState(true);
   const [orderNotes, setOrderNotes] = useState('');
   const [editingBilling, setEditingBilling] = useState(isGuest);
@@ -122,10 +132,30 @@ export default function CheckoutScreen() {
 
   const gateways = gatewaysQuery.data || [];
 
-  const shippingCost = total >= 39.99 ? 0 : 5.99;
-  const isPickup = selectedPayment === 'cheque';
-  const finalShipping = isPickup ? 0 : shippingCost;
+  const destCountry = sameAsShipping ? (billing.country || 'IT') : (shipping.country || 'IT');
+  const destPostcode = sameAsShipping ? billing.postcode : shipping.postcode;
+  const hasAddress = sameAsShipping ? !!billing.address_1 : !!shipping.address_1;
+
+  const shippingQuery = useQuery<ShippingMethod[]>({
+    queryKey: [`/api/shipping-methods?country=${destCountry}&postcode=${destPostcode}&subtotal=${total}`],
+    enabled: hasAddress,
+  });
+
+  const shippingMethods = (shippingQuery.data || []);
+  const availableMethods = shippingMethods.filter(m => m.eligible || m.method_id === 'local_pickup');
+  const selectedMethod = shippingMethods.find(m => String(m.id) === selectedShipping);
+  const isPickup = selectedMethod?.method_id === 'local_pickup';
+  const finalShipping = selectedMethod?.cost ?? 0;
   const grandTotal = total + finalShipping;
+
+  useEffect(() => {
+    if (availableMethods.length > 0 && !selectedShipping) {
+      const defaultMethod = availableMethods.find(m => m.method_id === 'free_shipping' && m.eligible)
+        || availableMethods.find(m => m.method_id === 'flat_rate')
+        || availableMethods[0];
+      if (defaultMethod) setSelectedShipping(String(defaultMethod.id));
+    }
+  }, [availableMethods.length, selectedShipping]);
 
   const validate = () => {
     if (!billing.first_name || !billing.last_name) {
@@ -149,6 +179,10 @@ export default function CheckoutScreen() {
         Alert.alert('Dati mancanti', 'Completa l\'indirizzo di spedizione.');
         return false;
       }
+    }
+    if (!selectedShipping || !selectedMethod) {
+      Alert.alert('Spedizione', 'Seleziona un metodo di spedizione.');
+      return false;
     }
     if (!selectedPayment) {
       Alert.alert('Pagamento', 'Seleziona un metodo di pagamento.');
@@ -182,7 +216,7 @@ export default function CheckoutScreen() {
         : { ...shipping };
 
       const orderData: any = {
-        payment_method: isPickup ? 'cheque' : selectedPayment,
+        payment_method: selectedPayment,
         payment_method_title: selectedGateway?.title || selectedPayment,
         set_paid: false,
         customer_id: isGuest ? 0 : (customer?.id || 0),
@@ -194,11 +228,9 @@ export default function CheckoutScreen() {
           product_id: item.id,
           quantity: item.quantity,
         })),
-        shipping_lines: isPickup
-          ? [{ method_id: 'local_pickup', method_title: 'Ritiro in sede', total: '0.00' }]
-          : finalShipping > 0
-            ? [{ method_id: 'flat_rate', method_title: 'Spedizione standard', total: finalShipping.toFixed(2) }]
-            : [{ method_id: 'free_shipping', method_title: 'Spedizione gratuita', total: '0.00' }],
+        shipping_lines: selectedMethod
+          ? [{ method_id: selectedMethod.method_id, method_title: selectedMethod.title, total: selectedMethod.cost.toFixed(2) }]
+          : [],
       };
 
       if (orderNotes.trim()) {
@@ -511,6 +543,69 @@ export default function CheckoutScreen() {
           </View>
         )}
 
+        {hasAddress && (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Metodo di spedizione</Text>
+            {shippingQuery.isLoading ? (
+              <ActivityIndicator color={Colors.dark.accent} style={{ paddingVertical: 20 }} />
+            ) : availableMethods.length === 0 ? (
+              <Text style={styles.noShippingText}>
+                {hasAddress ? 'Nessun metodo di spedizione disponibile per questo indirizzo.' : 'Compila l\'indirizzo per vedere i metodi di spedizione.'}
+              </Text>
+            ) : (
+              <View style={styles.paymentList}>
+                {availableMethods.map((method) => {
+                  const isSelected = selectedShipping === String(method.id);
+                  const shippingIcon = method.method_id === 'local_pickup' ? 'storefront-outline'
+                    : method.method_id === 'free_shipping' ? 'gift-outline'
+                    : 'car-outline';
+                  return (
+                    <Pressable
+                      key={method.id}
+                      style={[styles.paymentOption, isSelected && styles.paymentOptionSelected]}
+                      onPress={() => setSelectedShipping(String(method.id))}
+                    >
+                      <View style={styles.paymentOptionLeft}>
+                        <View style={[styles.paymentIconWrap, isSelected && styles.paymentIconWrapSelected]}>
+                          <Ionicons
+                            name={shippingIcon as any}
+                            size={20}
+                            color={isSelected ? '#fff' : Colors.dark.textSecondary}
+                          />
+                        </View>
+                        <View style={styles.paymentTextWrap}>
+                          <Text style={[styles.paymentTitle, isSelected && styles.paymentTitleSelected]}>
+                            {method.title}
+                          </Text>
+                          {method.min_amount && method.method_id === 'free_shipping' ? (
+                            <Text style={styles.paymentDesc}>Per ordini sopra {method.min_amount.toFixed(2)} €</Text>
+                          ) : null}
+                        </View>
+                      </View>
+                      <View style={styles.shippingCostWrap}>
+                        <Text style={[styles.shippingCostText, method.cost === 0 && { color: Colors.dark.success }]}>
+                          {method.cost === 0 ? 'Gratuita' : `${method.cost.toFixed(2)} €`}
+                        </Text>
+                        <View style={[styles.paymentRadio, isSelected && styles.paymentRadioSelected]}>
+                          {isSelected && <View style={styles.paymentRadioDot} />}
+                        </View>
+                      </View>
+                    </Pressable>
+                  );
+                })}
+                {shippingMethods.some(m => m.method_id === 'free_shipping' && !m.eligible && m.min_amount) && (
+                  <View style={styles.freeShippingHint}>
+                    <Ionicons name="information-circle-outline" size={16} color={Colors.dark.textTertiary} />
+                    <Text style={styles.freeShippingHintText}>
+                      Spedizione gratuita per ordini da {shippingMethods.find(m => m.method_id === 'free_shipping')?.min_amount?.toFixed(2)} €
+                    </Text>
+                  </View>
+                )}
+              </View>
+            )}
+          </View>
+        )}
+
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Metodo di pagamento</Text>
           {gatewaysQuery.isLoading ? (
@@ -641,7 +736,7 @@ export default function CheckoutScreen() {
           </View>
           <View style={styles.summaryItem}>
             <Text style={styles.summaryLabel}>
-              {isPickup ? 'Ritiro in sede' : 'Spedizione'}
+              {selectedMethod?.title || (isPickup ? 'Ritiro in sede' : 'Spedizione')}
             </Text>
             <Text style={[styles.summaryItemPrice, finalShipping === 0 && { color: Colors.dark.success }]}>
               {finalShipping === 0 ? 'Gratuita' : `${finalShipping.toFixed(2)} €`}
@@ -855,6 +950,35 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontFamily: 'Inter_400Regular',
     color: Colors.dark.textSecondary,
+  },
+  noShippingText: {
+    fontSize: 14,
+    fontFamily: 'Inter_400Regular',
+    color: Colors.dark.textTertiary,
+    textAlign: 'center',
+    paddingVertical: 16,
+  },
+  shippingCostWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  shippingCostText: {
+    fontSize: 14,
+    fontFamily: 'Inter_600SemiBold',
+    color: Colors.dark.text,
+  },
+  freeShippingHint: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 4,
+    paddingTop: 4,
+  },
+  freeShippingHintText: {
+    fontSize: 13,
+    fontFamily: 'Inter_400Regular',
+    color: Colors.dark.textTertiary,
   },
   paymentList: {
     gap: 8,
