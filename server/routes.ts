@@ -10,6 +10,7 @@ const expoServer = new Expo();
 const WC_BASE_URL = (process.env.WC_STORE_URL || "https://hdgaming.it") + "/wp-json/wc/v3";
 const WC_KEY = process.env.WC_CONSUMER_KEY || "";
 const WC_SECRET = process.env.WC_CONSUMER_SECRET || "";
+const GOOGLE_PLACES_API_KEY = process.env.GOOGLE_PLACES_API_KEY || "";
 
 async function wcFetch(endpoint: string, params: Record<string, string> = {}) {
   const url = new URL(`${WC_BASE_URL}${endpoint}`);
@@ -455,6 +456,73 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({ count: parseInt(result.rows[0].count) });
     } catch (error: any) {
       console.error("Wishlist count error:", error.message);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/places/autocomplete", async (req: Request, res: Response) => {
+    try {
+      const input = req.query.input as string;
+      if (!input || input.length < 3) {
+        return res.json({ predictions: [] });
+      }
+      if (!GOOGLE_PLACES_API_KEY) {
+        return res.status(500).json({ error: "Google Places API key not configured" });
+      }
+      const url = new URL("https://maps.googleapis.com/maps/api/place/autocomplete/json");
+      url.searchParams.set("input", input);
+      url.searchParams.set("key", GOOGLE_PLACES_API_KEY);
+      url.searchParams.set("types", "address");
+      url.searchParams.set("components", "country:it");
+      url.searchParams.set("language", "it");
+      const response = await fetch(url.toString());
+      const data = await response.json();
+      const predictions = (data.predictions || []).map((p: any) => ({
+        description: p.description,
+        place_id: p.place_id,
+      }));
+      res.json({ predictions });
+    } catch (error: any) {
+      console.error("Places autocomplete error:", error.message);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/places/details", async (req: Request, res: Response) => {
+    try {
+      const placeId = req.query.place_id as string;
+      if (!placeId) {
+        return res.status(400).json({ error: "place_id required" });
+      }
+      if (!GOOGLE_PLACES_API_KEY) {
+        return res.status(500).json({ error: "Google Places API key not configured" });
+      }
+      const url = new URL("https://maps.googleapis.com/maps/api/place/details/json");
+      url.searchParams.set("place_id", placeId);
+      url.searchParams.set("key", GOOGLE_PLACES_API_KEY);
+      url.searchParams.set("fields", "address_components,formatted_address");
+      url.searchParams.set("language", "it");
+      const response = await fetch(url.toString());
+      const data = await response.json();
+      const components = data.result?.address_components || [];
+      const get = (type: string) => components.find((c: any) => c.types.includes(type));
+      const streetNumber = get("street_number")?.long_name || "";
+      const route = get("route")?.long_name || "";
+      const city = get("locality")?.long_name || get("administrative_area_level_3")?.long_name || "";
+      const province = get("administrative_area_level_2")?.short_name || "";
+      const postcode = get("postal_code")?.long_name || "";
+      const country = get("country")?.short_name || "IT";
+      const address_1 = route ? (streetNumber ? `${route}, ${streetNumber}` : route) : "";
+      res.json({
+        address_1,
+        city,
+        state: province,
+        postcode,
+        country,
+        formatted_address: data.result?.formatted_address || "",
+      });
+    } catch (error: any) {
+      console.error("Places details error:", error.message);
       res.status(500).json({ error: error.message });
     }
   });

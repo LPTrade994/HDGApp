@@ -9,6 +9,7 @@ import Colors from '@/constants/colors';
 import { useCart } from '@/contexts/CartContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { apiRequest, getQueryFn } from '@/lib/query-client';
+import AddressAutocomplete from '@/components/AddressAutocomplete';
 
 const PAYMENT_ICONS: Record<string, { icon: string; color?: string }> = {
   'revolut_cc': { icon: 'card-outline', color: Colors.dark.accent },
@@ -63,6 +64,7 @@ export default function CheckoutScreen() {
 
   const [billing, setBilling] = useState({ ...emptyAddress });
   const [shipping, setShipping] = useState({ ...emptyAddress });
+  const [focusedField, setFocusedField] = useState<string | null>(null);
 
   useEffect(() => {
     if (customer && !isGuest) {
@@ -300,6 +302,20 @@ export default function CheckoutScreen() {
     showContact: boolean
   ) => (
     <>
+      <AddressAutocomplete
+        focusedField={focusedField}
+        onFocusChange={setFocusedField}
+        onSelect={(result) => {
+          setAddr(a => ({
+            ...a,
+            address_1: result.address_1,
+            city: result.city,
+            state: result.state,
+            postcode: result.postcode,
+            country: result.country,
+          }));
+        }}
+      />
       <View style={styles.row}>
         {renderField('Nome', addr.first_name, v => setAddr(a => ({ ...a, first_name: v })), { flex: 1 })}
         {renderField('Cognome', addr.last_name, v => setAddr(a => ({ ...a, last_name: v })), { flex: 1 })}

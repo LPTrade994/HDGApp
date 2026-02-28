@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import Colors from '@/constants/colors';
 import { useAuth } from '@/contexts/AuthContext';
+import AddressAutocomplete from '@/components/AddressAutocomplete';
 
 type AddressType = 'billing' | 'shipping';
 
@@ -491,6 +492,21 @@ export default function AddressesScreen() {
                 <Text style={styles.copyBillingText}>Copia da fatturazione</Text>
               </Pressable>
             )}
+
+            <AddressAutocomplete
+              focusedField={focusedField}
+              onFocusChange={setFocusedField}
+              onSelect={(addr) => {
+                setFormData(prev => ({
+                  ...prev,
+                  address_1: addr.address_1,
+                  city: addr.city,
+                  state: addr.state,
+                  postcode: addr.postcode,
+                  country: addr.country,
+                }));
+              }}
+            />
 
             <Text style={styles.sectionLabel}>Indirizzo</Text>
             <View style={styles.formFields}>
