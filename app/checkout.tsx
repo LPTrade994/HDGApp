@@ -175,8 +175,16 @@ export default function CheckoutScreen() {
         Alert.alert('Dati mancanti', 'Completa l\'indirizzo di fatturazione.');
         return false;
       }
+      if (!/\d/.test(billing.address_1)) {
+        Alert.alert('Dati mancanti', 'L\'indirizzo di fatturazione deve includere il numero civico.');
+        return false;
+      }
       if (!sameAsShipping && (!shipping.address_1 || !shipping.city || !shipping.postcode)) {
         Alert.alert('Dati mancanti', 'Completa l\'indirizzo di spedizione.');
+        return false;
+      }
+      if (!sameAsShipping && !/\d/.test(shipping.address_1)) {
+        Alert.alert('Dati mancanti', 'L\'indirizzo di spedizione deve includere il numero civico.');
         return false;
       }
     }
@@ -401,7 +409,7 @@ export default function CheckoutScreen() {
         </>
       )}
       {renderField('Azienda', addr.company, v => setAddr(a => ({ ...a, company: v })), { required: false })}
-      {renderField('Indirizzo', addr.address_1, v => setAddr(a => ({ ...a, address_1: v })))}
+      {renderField('Indirizzo e N. Civico', addr.address_1, v => setAddr(a => ({ ...a, address_1: v })))}
       {renderField('Interno / Scala', addr.address_2, v => setAddr(a => ({ ...a, address_2: v })), { required: false })}
       <View style={styles.row}>
         {renderField('Città', addr.city, v => setAddr(a => ({ ...a, city: v })), { flex: 2 })}
@@ -577,7 +585,9 @@ export default function CheckoutScreen() {
                           <Text style={[styles.paymentTitle, isSelected && styles.paymentTitleSelected]}>
                             {method.title}
                           </Text>
-                          {method.min_amount && method.method_id === 'free_shipping' ? (
+                          {method.method_id === 'local_pickup' ? (
+                            <Text style={styles.paymentDesc}>San Nicola La Strada (CE)</Text>
+                          ) : method.min_amount && method.method_id === 'free_shipping' ? (
                             <Text style={styles.paymentDesc}>Per ordini sopra {method.min_amount.toFixed(2)} €</Text>
                           ) : null}
                         </View>

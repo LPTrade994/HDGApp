@@ -167,6 +167,10 @@ export default function AddressesScreen() {
       Alert.alert('Campi obbligatori', 'Compila nome, cognome, indirizzo, città, CAP e paese.');
       return;
     }
+    if (!/\d/.test(formData.address_1)) {
+      Alert.alert('Dati mancanti', 'L\'indirizzo deve includere il numero civico.');
+      return;
+    }
     if (editMode === 'billing' && !formData.email) {
       Alert.alert('Campi obbligatori', 'L\'email è obbligatoria per l\'indirizzo di fatturazione.');
       return;
@@ -261,8 +265,8 @@ export default function AddressesScreen() {
     { key: 'first_name', label: 'Nome', required: true, half: true },
     { key: 'last_name', label: 'Cognome', required: true, half: true },
     { key: 'company', label: 'Azienda' },
-    { key: 'address_1', label: 'Indirizzo', required: true },
-    { key: 'address_2', label: 'Indirizzo 2' },
+    { key: 'address_1', label: 'Indirizzo e N. Civico', required: true },
+    { key: 'address_2', label: 'Interno / Scala' },
     { key: 'city', label: 'Città', required: true, half: true },
     { key: 'state', label: 'Provincia', half: true },
     { key: 'postcode', label: 'CAP', required: true, keyboard: 'numeric', half: true },
