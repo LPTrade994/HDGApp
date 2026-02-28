@@ -43,7 +43,7 @@ const emptyAddress = {
 export default function CheckoutScreen() {
   const insets = useSafeAreaInsets();
   const { items, total, clearCart } = useCart();
-  const { customer, isLoggedIn } = useAuth();
+  const { customer, isLoggedIn, updateCustomer } = useAuth();
   const params = useLocalSearchParams<{ guest?: string }>();
   const isGuest = params.guest === 'true' || !isLoggedIn;
   const topPadding = Platform.OS === 'web' ? 67 : insets.top;
@@ -65,6 +65,8 @@ export default function CheckoutScreen() {
   const [billing, setBilling] = useState({ ...emptyAddress });
   const [shipping, setShipping] = useState({ ...emptyAddress });
   const [focusedField, setFocusedField] = useState<string | null>(null);
+  const [saveBillingToProfile, setSaveBillingToProfile] = useState(false);
+  const [saveShippingToProfile, setSaveShippingToProfile] = useState(false);
 
   useEffect(() => {
     if (customer && !isGuest) {
@@ -218,6 +220,46 @@ export default function CheckoutScreen() {
       if (order.error) {
         Alert.alert('Errore', order.error);
         return;
+      }
+
+      if (!isGuest && customer?.id) {
+        const profileUpdate: any = {};
+        if (saveBillingToProfile && billing.address_1) {
+          profileUpdate.billing = {
+            first_name: billing.first_name,
+            last_name: billing.last_name,
+            company: billing.company,
+            email: billing.email,
+            phone: billing.phone,
+            address_1: billing.address_1,
+            address_2: billing.address_2,
+            city: billing.city,
+            state: billing.state,
+            postcode: billing.postcode,
+            country: billing.country,
+          };
+        }
+        if (saveShippingToProfile) {
+          const shipAddr = sameAsShipping ? billing : shipping;
+          if (shipAddr.address_1) {
+            profileUpdate.shipping = {
+              first_name: shipAddr.first_name,
+              last_name: shipAddr.last_name,
+              company: shipAddr.company,
+              address_1: shipAddr.address_1,
+              address_2: shipAddr.address_2,
+              city: shipAddr.city,
+              state: shipAddr.state,
+              postcode: shipAddr.postcode,
+              country: shipAddr.country,
+            };
+          }
+        }
+        if (Object.keys(profileUpdate).length > 0) {
+          try {
+            await updateCustomer(profileUpdate);
+          } catch {}
+        }
       }
 
       setOrderId(order.id);
@@ -403,7 +445,26 @@ export default function CheckoutScreen() {
           {!editingBilling && billing.address_1 ? (
             renderSavedAddressCard(billing, () => setEditingBilling(true), true)
           ) : (
-            renderAddressForm(billing, setBilling, true)
+            <>
+              {renderAddressForm(billing, setBilling, true)}
+              {!isGuest && (
+                <View style={styles.saveToggleRow}>
+                  <Ionicons name="bookmark-outline" size={16} color={saveBillingToProfile ? Colors.dark.accent : Colors.dark.textTertiary} />
+                  <Text style={styles.saveToggleText}>
+                    {sameAsShipping && !isPickup ? 'Salva indirizzi sul profilo' : 'Salva sul profilo'}
+                  </Text>
+                  <Switch
+                    value={saveBillingToProfile}
+                    onValueChange={(val) => {
+                      setSaveBillingToProfile(val);
+                      if (sameAsShipping) setSaveShippingToProfile(val);
+                    }}
+                    trackColor={{ false: Colors.dark.border, true: Colors.dark.accent }}
+                    thumbColor="#fff"
+                  />
+                </View>
+              )}
+            </>
           )}
         </View>
 
@@ -429,7 +490,21 @@ export default function CheckoutScreen() {
                 {!editingShipping && shipping.address_1 ? (
                   renderSavedAddressCard(shipping, () => setEditingShipping(true), false)
                 ) : (
-                  renderAddressForm(shipping, setShipping, false)
+                  <>
+                    {renderAddressForm(shipping, setShipping, false)}
+                    {!isGuest && (
+                      <View style={styles.saveToggleRow}>
+                        <Ionicons name="bookmark-outline" size={16} color={saveShippingToProfile ? Colors.dark.accent : Colors.dark.textTertiary} />
+                        <Text style={styles.saveToggleText}>Salva sul profilo</Text>
+                        <Switch
+                          value={saveShippingToProfile}
+                          onValueChange={setSaveShippingToProfile}
+                          trackColor={{ false: Colors.dark.border, true: Colors.dark.accent }}
+                          thumbColor="#fff"
+                        />
+                      </View>
+                    )}
+                  </>
                 )}
               </>
             )}
@@ -765,6 +840,21 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontFamily: 'Inter_500Medium',
     color: Colors.dark.text,
+  },
+  saveToggleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 12,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: Colors.dark.border,
+    gap: 8,
+  },
+  saveToggleText: {
+    flex: 1,
+    fontSize: 14,
+    fontFamily: 'Inter_400Regular',
+    color: Colors.dark.textSecondary,
   },
   paymentList: {
     gap: 8,
