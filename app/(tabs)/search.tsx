@@ -55,12 +55,13 @@ const PRODUCT_TYPE_OPTIONS: { id: string; label: string; icon: string }[] = [
 
 export default function SearchScreen() {
   const insets = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ categoryId?: string; categoryName?: string; sort?: string; onSale?: string; stockStatus?: string; q?: string }>();
+  const params = useLocalSearchParams<{ categoryId?: string; categoryName?: string; sort?: string; onSale?: string; stockStatus?: string; q?: string; productIds?: string }>();
   const topPadding = Platform.OS === 'web' ? 67 : insets.top;
   const [searchText, setSearchText] = useState(params.q || '');
   const [selectedCategory, setSelectedCategory] = useState(params.categoryId || '');
   const [page, setPage] = useState(1);
   const [allProducts, setAllProducts] = useState<any[]>([]);
+  const [productIds, setProductIds] = useState(params.productIds || '');
 
   const [showFilters, setShowFilters] = useState(false);
   const [sortBy, setSortBy] = useState<SortOption>(() => {
@@ -131,10 +132,23 @@ export default function SearchScreen() {
       setSelectedProductType('');
       setSortBy('popularity');
       setAvailability('available');
+      setProductIds('');
       setPage(1);
       setAllProducts([]);
     }
   }, [params.q]);
+
+  useEffect(() => {
+    if (params.productIds !== undefined) {
+      setProductIds(params.productIds);
+      setSearchText('');
+      setSelectedCategory('');
+      setSelectedPlatform('');
+      setSelectedProductType('');
+      setPage(1);
+      setAllProducts([]);
+    }
+  }, [params.productIds]);
 
   const [tempSort, setTempSort] = useState<SortOption>(sortBy);
   const [tempMinPrice, setTempMinPrice] = useState(minPrice);
@@ -153,7 +167,12 @@ export default function SearchScreen() {
     selectedProductType ? 1 : 0,
   ].reduce((a, b) => a + b, 0);
 
+  const isProductListMode = !!productIds;
+
   const buildQueryString = () => {
+    if (isProductListMode) {
+      return `/api/products/batch?ids=${productIds}`;
+    }
     const parts = [`/api/products?per_page=20&page=${page}`];
     if (searchText.trim()) parts.push(`search=${encodeURIComponent(searchText.trim())}`);
     const categoryParts: string[] = [];
@@ -186,7 +205,9 @@ export default function SearchScreen() {
   });
 
   useEffect(() => {
-    if (productsQuery.data?.products) {
+    if (isProductListMode && Array.isArray(productsQuery.data)) {
+      setAllProducts(productsQuery.data);
+    } else if (productsQuery.data?.products) {
       if (page === 1) {
         setAllProducts(productsQuery.data.products);
       } else {
@@ -198,7 +219,7 @@ export default function SearchScreen() {
   useEffect(() => {
     setPage(1);
     setAllProducts([]);
-  }, [searchText, selectedCategory, sortBy, minPrice, maxPrice, availability, selectedPlatform, selectedProductType]);
+  }, [searchText, selectedCategory, sortBy, minPrice, maxPrice, availability, selectedPlatform, selectedProductType, productIds]);
 
   const categories = (categoriesQuery.data || []).filter((c: any) => c.parent === 0);
   const hasMore = productsQuery.data?.totalPages ? page < productsQuery.data.totalPages : false;

@@ -514,14 +514,29 @@ function openBannerModal(id) {
         <div class="field-row">
           <div class="field">
             <label>Tipo link</label>
-            <select id="m-b-linktype">
+            <select id="m-b-linktype" onchange="toggleProductListSearch()">
               <option value="search" ${b?.link_type==='search'?'selected':''}>Ricerca</option>
               <option value="category" ${b?.link_type==='category'?'selected':''}>Categoria</option>
               <option value="product" ${b?.link_type==='product'?'selected':''}>Prodotto</option>
+              <option value="product_list" ${b?.link_type==='product_list'?'selected':''}>Lista prodotti</option>
               <option value="url" ${b?.link_type==='url'?'selected':''}>URL esterno</option>
             </select>
           </div>
           <div class="field"><label>Valore link</label><input type="text" id="m-b-linkval" value="${esc(b?.link_value || '')}" placeholder="ID o parametro"></div>
+        </div>
+        <div id="product-list-search" style="display:${b?.link_type==='product_list'?'block':'none'}">
+          <div class="field">
+            <label>Cerca e aggiungi prodotti</label>
+            <div style="display:flex;gap:8px">
+              <input type="text" id="m-b-prodsearch" placeholder="Cerca per nome prodotto..." style="flex:1" onkeydown="if(event.key==='Enter'){event.preventDefault();searchProductsForBanner()}">
+              <button type="button" class="btn-secondary" onclick="searchProductsForBanner()" style="white-space:nowrap">Cerca</button>
+            </div>
+          </div>
+          <div id="product-search-results" style="max-height:200px;overflow-y:auto;margin-bottom:12px"></div>
+          <div class="field">
+            <label>Prodotti selezionati</label>
+            <div id="selected-products-list" style="display:flex;flex-wrap:wrap;gap:6px;min-height:32px"></div>
+          </div>
         </div>
         <div class="field" style="display:flex;align-items:center;gap:10px">
           <label class="toggle"><input type="checkbox" id="m-b-active" ${b?.active !== false ? 'checked' : ''}><span class="slider"></span></label>
@@ -559,6 +574,81 @@ async function deleteBanner(id) {
   if (!confirm('Eliminare questo banner?')) return;
   try { await api('DELETE', `/api/admin/banners/${id}`); toast('Banner eliminato'); loadBanners(); }
   catch (e) { toast(e.message, 'error'); }
+}
+
+function toggleProductListSearch() {
+  const type = document.getElementById('m-b-linktype').value;
+  const el = document.getElementById('product-list-search');
+  if (el) el.style.display = type === 'product_list' ? 'block' : 'none';
+  if (type === 'product_list') renderSelectedProducts();
+}
+
+async function searchProductsForBanner() {
+  const q = document.getElementById('m-b-prodsearch').value.trim();
+  if (!q) return;
+  const container = document.getElementById('product-search-results');
+  container.innerHTML = '<div style="color:var(--text3);padding:8px;font-size:13px">Ricerca...</div>';
+  try {
+    const data = await api('GET', `/api/products?search=${encodeURIComponent(q)}&per_page=10`);
+    const products = data.products || [];
+    if (products.length === 0) {
+      container.innerHTML = '<div style="color:var(--text3);padding:8px;font-size:13px">Nessun risultato</div>';
+      return;
+    }
+    const currentIds = getSelectedProductIds();
+    container.innerHTML = products.map(p => {
+      const already = currentIds.includes(String(p.id));
+      const price = p.price ? `${parseFloat(p.price).toFixed(2)} €` : '';
+      const img = p.images?.[0]?.src || '';
+      return `<div style="display:flex;align-items:center;gap:10px;padding:8px;border-bottom:1px solid var(--border);cursor:pointer;opacity:${already?'0.4':'1'}" onclick="${already?'':'addProductToList('+p.id+',\''+esc(p.name.replace(/'/g,"\\\\'")||'')+'\')'}">
+        ${img ? `<img src="${img}" style="width:36px;height:36px;object-fit:contain;border-radius:6px;background:#111">` : '<div style="width:36px;height:36px;border-radius:6px;background:#111"></div>'}
+        <div style="flex:1;min-width:0">
+          <div style="font-size:13px;color:var(--text1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(p.name)}</div>
+          <div style="font-size:11px;color:var(--text3)">ID: ${p.id} ${price ? '• '+price : ''}</div>
+        </div>
+        <div style="font-size:11px;color:${already?'var(--text3)':'var(--accent)'}">${already?'Aggiunto':'+ Aggiungi'}</div>
+      </div>`;
+    }).join('');
+  } catch (e) {
+    container.innerHTML = '<div style="color:var(--error);padding:8px;font-size:13px">Errore nella ricerca</div>';
+  }
+}
+
+function getSelectedProductIds() {
+  const val = document.getElementById('m-b-linkval').value.trim();
+  return val ? val.split(',').map(s => s.trim()).filter(Boolean) : [];
+}
+
+function addProductToList(id, name) {
+  const ids = getSelectedProductIds();
+  if (!ids.includes(String(id))) {
+    ids.push(String(id));
+    document.getElementById('m-b-linkval').value = ids.join(',');
+    renderSelectedProducts();
+    searchProductsForBanner();
+  }
+}
+
+function removeProductFromList(id) {
+  const ids = getSelectedProductIds().filter(i => i !== String(id));
+  document.getElementById('m-b-linkval').value = ids.join(',');
+  renderSelectedProducts();
+}
+
+function renderSelectedProducts() {
+  const container = document.getElementById('selected-products-list');
+  if (!container) return;
+  const ids = getSelectedProductIds();
+  if (ids.length === 0) {
+    container.innerHTML = '<span style="font-size:12px;color:var(--text3)">Nessun prodotto selezionato</span>';
+    return;
+  }
+  container.innerHTML = ids.map(id =>
+    `<span style="display:inline-flex;align-items:center;gap:4px;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:4px 10px;font-size:12px;color:var(--text2)">
+      ID: ${id}
+      <span onclick="removeProductFromList(${id})" style="cursor:pointer;color:var(--error);font-weight:bold;margin-left:2px">×</span>
+    </span>`
+  ).join('');
 }
 
 // ============ CATEGORIES ============

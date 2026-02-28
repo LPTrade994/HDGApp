@@ -169,6 +169,8 @@ export default function HomeScreen() {
       router.push({ pathname: '/(tabs)/search', params: { categoryId: banner.link_value } });
     } else if (banner.link_type === 'product') {
       router.push({ pathname: '/product/[id]', params: { id: banner.link_value } });
+    } else if (banner.link_type === 'product_list') {
+      router.push({ pathname: '/(tabs)/search', params: { productIds: banner.link_value, categoryName: banner.title || 'Prodotti' } });
     } else {
       router.push({ pathname: '/(tabs)/search', params: banner.link_value ? { sort: banner.link_value } : {} });
     }
