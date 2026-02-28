@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, useCallback, useMemo, ReactNode, useRef } from 'react';
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
+import Constants from 'expo-constants';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router } from 'expo-router';
 import { apiRequest } from '@/lib/query-client';
@@ -158,7 +159,7 @@ export function NotificationProvider({ children, customerId }: { children: React
 
     try {
       const tokenData = await Notifications.getExpoPushTokenAsync({
-        projectId: undefined,
+        projectId: Constants.expoConfig?.extra?.eas?.projectId,
       });
       const token = tokenData.data;
       setPushToken(token);
