@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
+import * as WebBrowser from 'expo-web-browser';
 import Colors from '@/constants/colors';
 import { useCart } from '@/contexts/CartContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -61,6 +62,9 @@ export default function CheckoutScreen() {
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [orderId, setOrderId] = useState<number | null>(null);
+  const [paymentUrl, setPaymentUrl] = useState<string | null>(null);
+  const [orderStatus, setOrderStatus] = useState<string>('pending');
+  const [checkingPayment, setCheckingPayment] = useState(false);
   const [selectedPayment, setSelectedPayment] = useState<string>('');
   const [selectedShipping, setSelectedShipping] = useState<string>('');
   const [sameAsShipping, setSameAsShipping] = useState(true);
@@ -303,10 +307,23 @@ export default function CheckoutScreen() {
       }
 
       setOrderId(order.id);
+      setPaymentUrl(order.payment_url || null);
+      setOrderStatus(order.status || 'pending');
       setSuccess(true);
       clearCart();
       if (Platform.OS !== 'web') {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      }
+
+      const isOnlinePayment = ['revolut_cc', 'revolut_payment_request', 'ppcp-gateway', 'scalapay', 'klarna_payments'].includes(selectedPayment);
+      if (isOnlinePayment && order.payment_url && Platform.OS !== 'web') {
+        try {
+          await WebBrowser.openBrowserAsync(order.payment_url, {
+            dismissButtonStyle: 'close',
+            presentationStyle: WebBrowser.WebBrowserPresentationStyle.FULL_SCREEN,
+          });
+          await checkOrderStatus(order.id);
+        } catch {}
       }
     } catch (e: any) {
       Alert.alert('Errore', 'Impossibile completare l\'ordine. Riprova.');
@@ -315,46 +332,123 @@ export default function CheckoutScreen() {
     }
   };
 
+  const checkOrderStatus = async (id: number) => {
+    setCheckingPayment(true);
+    try {
+      const res = await apiRequest('GET', `/api/orders/${id}`);
+      const orderData = await res.json();
+      if (orderData.status) {
+        setOrderStatus(orderData.status);
+      }
+    } catch {}
+    setCheckingPayment(false);
+  };
+
   if (success) {
     const selectedGateway = gateways.find((g: any) => g.id === selectedPayment);
     const needsOnlinePayment = ['revolut_cc', 'revolut_payment_request', 'ppcp-gateway', 'scalapay', 'klarna_payments'].includes(selectedPayment);
+    const isPaid = orderStatus === 'processing' || orderStatus === 'completed';
+    const isPending = needsOnlinePayment && !isPaid;
+
+    const handleOpenPayment = async () => {
+      if (!paymentUrl) return;
+      try {
+        if (Platform.OS === 'web') {
+          window.open(paymentUrl, '_blank');
+        } else {
+          await WebBrowser.openBrowserAsync(paymentUrl, {
+            dismissButtonStyle: 'close',
+            presentationStyle: WebBrowser.WebBrowserPresentationStyle.FULL_SCREEN,
+          });
+          if (orderId) await checkOrderStatus(orderId);
+        }
+      } catch {}
+    };
+
+    const handleCheckStatus = async () => {
+      if (orderId) {
+        await checkOrderStatus(orderId);
+        if (Platform.OS !== 'web') {
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        }
+      }
+    };
 
     return (
       <View style={[styles.container, styles.centered]}>
-        <View style={styles.successIcon}>
-          <Ionicons name="checkmark" size={48} color="#fff" />
-        </View>
-        <Text style={styles.successTitle}>Ordine confermato!</Text>
-        <Text style={styles.successSubtitle}>
-          Ordine #{orderId} creato con successo
-        </Text>
-        {needsOnlinePayment && (
-          <View style={styles.paymentNotice}>
-            <Ionicons name="information-circle-outline" size={20} color={Colors.dark.warning} />
-            <Text style={styles.paymentNoticeText}>
-              Completa il pagamento tramite {selectedGateway?.title || 'il metodo selezionato'} seguendo le istruzioni ricevute via email.
+        {checkingPayment ? (
+          <>
+            <ActivityIndicator size="large" color={Colors.dark.accent} />
+            <Text style={[styles.successSubtitle, { marginTop: 16 }]}>Verifica pagamento...</Text>
+          </>
+        ) : (
+          <>
+            <View style={[styles.successIcon, isPaid ? {} : isPending ? { backgroundColor: Colors.dark.warning } : {}]}>
+              <Ionicons name={isPaid ? 'checkmark' : isPending ? 'time' : 'checkmark'} size={48} color="#fff" />
+            </View>
+            <Text style={styles.successTitle}>
+              {isPaid ? 'Pagamento completato!' : isPending ? 'Ordine creato' : 'Ordine confermato!'}
             </Text>
-          </View>
-        )}
-        {selectedPayment === 'bacs' && (
-          <View style={styles.paymentNotice}>
-            <Ionicons name="business-outline" size={20} color={Colors.dark.warning} />
-            <Text style={styles.paymentNoticeText}>
-              Riceverai i dati per il bonifico bancario via email. L'ordine verrà elaborato dopo la ricezione del pagamento.
+            <Text style={styles.successSubtitle}>
+              Ordine #{orderId}{isPaid ? ' — pagamento ricevuto' : ''}
             </Text>
-          </View>
+            {isPending && (
+              <>
+                <View style={styles.paymentNotice}>
+                  <Ionicons name="card-outline" size={20} color={Colors.dark.warning} />
+                  <Text style={styles.paymentNoticeText}>
+                    Completa il pagamento per finalizzare il tuo ordine.
+                  </Text>
+                </View>
+                {paymentUrl && (
+                  <Pressable style={styles.payNowBtn} onPress={handleOpenPayment}>
+                    <Ionicons name="lock-closed" size={18} color="#fff" />
+                    <Text style={styles.payNowBtnText}>Paga ora con {selectedGateway?.title || 'il metodo selezionato'}</Text>
+                  </Pressable>
+                )}
+                <Pressable style={styles.checkStatusBtn} onPress={handleCheckStatus}>
+                  <Ionicons name="refresh" size={18} color={Colors.dark.text} />
+                  <Text style={styles.checkStatusBtnText}>Verifica pagamento</Text>
+                </Pressable>
+              </>
+            )}
+            {isPaid && needsOnlinePayment && (
+              <View style={[styles.paymentNotice, { borderColor: 'rgba(52, 199, 89, 0.3)', backgroundColor: 'rgba(52, 199, 89, 0.08)' }]}>
+                <Ionicons name="checkmark-circle" size={20} color={Colors.dark.success} />
+                <Text style={[styles.paymentNoticeText, { color: Colors.dark.success }]}>
+                  Pagamento ricevuto tramite {selectedGateway?.title}. Riceverai una conferma via email.
+                </Text>
+              </View>
+            )}
+            {selectedPayment === 'bacs' && (
+              <View style={styles.paymentNotice}>
+                <Ionicons name="business-outline" size={20} color={Colors.dark.warning} />
+                <Text style={styles.paymentNoticeText}>
+                  Riceverai i dati per il bonifico bancario via email. L'ordine verrà elaborato dopo la ricezione del pagamento.
+                </Text>
+              </View>
+            )}
+            {selectedPayment === 'cod' && (
+              <View style={styles.paymentNotice}>
+                <Ionicons name="cash-outline" size={20} color={Colors.dark.success} />
+                <Text style={styles.paymentNoticeText}>
+                  Pagherai al corriere al momento della consegna.
+                </Text>
+              </View>
+            )}
+            {isPickup && (
+              <View style={styles.paymentNotice}>
+                <Ionicons name="storefront-outline" size={20} color={Colors.dark.warning} />
+                <Text style={styles.paymentNoticeText}>
+                  Ritira il tuo ordine presso la nostra sede. Ti contatteremo per concordare il ritiro.
+                </Text>
+              </View>
+            )}
+            <Pressable style={styles.successBtn} onPress={() => router.dismissAll()}>
+              <Text style={styles.successBtnText}>Torna alla Home</Text>
+            </Pressable>
+          </>
         )}
-        {isPickup && (
-          <View style={styles.paymentNotice}>
-            <Ionicons name="storefront-outline" size={20} color={Colors.dark.warning} />
-            <Text style={styles.paymentNoticeText}>
-              Ritira il tuo ordine presso la nostra sede. Ti contatteremo per concordare il ritiro.
-            </Text>
-          </View>
-        )}
-        <Pressable style={styles.successBtn} onPress={() => router.dismissAll()}>
-          <Text style={styles.successBtnText}>Torna alla Home</Text>
-        </Pressable>
       </View>
     );
   }
@@ -1177,6 +1271,41 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter_400Regular',
     color: Colors.dark.textSecondary,
     lineHeight: 18,
+  },
+  payNowBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: Colors.dark.success,
+    paddingHorizontal: 28,
+    paddingVertical: 16,
+    borderRadius: 14,
+    marginTop: 4,
+    width: '100%',
+    maxWidth: 340,
+  },
+  payNowBtnText: {
+    fontSize: 16,
+    fontFamily: 'Inter_600SemiBold',
+    color: '#fff',
+  },
+  checkStatusBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: Colors.dark.cardElevated,
+    paddingHorizontal: 24,
+    paddingVertical: 14,
+    borderRadius: 14,
+    width: '100%',
+    maxWidth: 340,
+  },
+  checkStatusBtnText: {
+    fontSize: 15,
+    fontFamily: 'Inter_500Medium',
+    color: Colors.dark.text,
   },
   successBtn: {
     backgroundColor: Colors.dark.accent,
