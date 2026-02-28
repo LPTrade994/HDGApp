@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect } from 'react';
-import { StyleSheet, Text, View, ScrollView, TextInput, Pressable, ActivityIndicator, Platform, Alert, Modal, KeyboardAvoidingView } from 'react-native';
+import { StyleSheet, Text, View, ScrollView, TextInput, Pressable, ActivityIndicator, Platform, Alert, Modal, KeyboardAvoidingView, Switch } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
@@ -7,7 +7,6 @@ import Colors from '@/constants/colors';
 import { useAuth } from '@/contexts/AuthContext';
 
 type AddressType = 'billing' | 'shipping';
-type EditMode = AddressType | 'invoice' | null;
 
 interface AddressFields {
   first_name: string;
@@ -77,19 +76,14 @@ function getMetaValue(metaData: any[] | undefined, key: string): string {
   return meta?.value || '';
 }
 
-const FIELD_PLACEHOLDERS: Record<string, string> = {
-  first_name: 'es. Mario',
-  last_name: 'es. Rossi',
-  company: 'es. Azienda Srl',
-  address_1: 'es. Via Roma 1',
-  address_2: 'es. Interno 3',
-  city: 'es. Milano',
-  state: 'es. MI',
-  postcode: 'es. 20100',
-  country: 'es. IT',
-  email: 'es. mario@email.com',
-  phone: 'es. +39 333 1234567',
-};
+function addressesMatch(a: AddressFields, b: AddressFields): boolean {
+  return a.first_name === b.first_name &&
+    a.last_name === b.last_name &&
+    a.address_1 === b.address_1 &&
+    a.city === b.city &&
+    a.postcode === b.postcode &&
+    a.country === b.country;
+}
 
 export default function AddressesScreen() {
   const insets = useSafeAreaInsets();
@@ -97,7 +91,7 @@ export default function AddressesScreen() {
   const topPadding = Platform.OS === 'web' ? 67 : insets.top;
   const bottomPadding = Platform.OS === 'web' ? 34 : insets.bottom;
 
-  const [editMode, setEditMode] = useState<EditMode>(null);
+  const [editMode, setEditMode] = useState<AddressType | null>(null);
   const [formData, setFormData] = useState<AddressFields>({ ...EMPTY_ADDRESS });
   const [saving, setSaving] = useState(false);
   const [focusedField, setFocusedField] = useState<string | null>(null);
@@ -109,32 +103,26 @@ export default function AddressesScreen() {
   const billingAddress = getAddressFromCustomer(customer, 'billing');
   const shippingAddress = getAddressFromCustomer(customer, 'shipping');
 
-  useEffect(() => {
-    if (customer?.meta_data) {
-      setInvoiceVat(getMetaValue(customer.meta_data, 'billing_vat_number'));
-      setInvoiceSdi(getMetaValue(customer.meta_data, 'billing_sdi_code'));
-      setInvoicePec(getMetaValue(customer.meta_data, 'billing_pec'));
-    }
-  }, [customer?.meta_data]);
-
   const savedVat = getMetaValue(customer?.meta_data, 'billing_vat_number');
   const savedSdi = getMetaValue(customer?.meta_data, 'billing_sdi_code');
   const savedPec = getMetaValue(customer?.meta_data, 'billing_pec');
   const hasInvoiceData = !!savedVat;
 
+  const billingFilled = isAddressFilled(billingAddress);
+  const shippingFilled = isAddressFilled(shippingAddress);
+  const sameAddress = billingFilled && shippingFilled && addressesMatch(billingAddress, shippingAddress);
+
   const openEdit = useCallback((type: AddressType) => {
+    setFocusedField(null);
     const addr = type === 'billing' ? billingAddress : shippingAddress;
     setFormData({ ...addr });
+    if (type === 'billing') {
+      setInvoiceVat(savedVat);
+      setInvoiceSdi(savedSdi);
+      setInvoicePec(savedPec);
+    }
     setEditMode(type);
   }, [customer]);
-
-  const openInvoiceEdit = () => {
-    setFocusedField(null);
-    setInvoiceVat(savedVat);
-    setInvoiceSdi(savedSdi);
-    setInvoicePec(savedPec);
-    setEditMode('invoice');
-  };
 
   const closeEdit = () => {
     setEditMode(null);
@@ -145,23 +133,35 @@ export default function AddressesScreen() {
     setFormData(prev => ({ ...prev, [field]: value }));
   };
 
-  const copyFromBilling = () => {
-    setFormData(prev => ({
-      ...prev,
-      first_name: billingAddress.first_name,
-      last_name: billingAddress.last_name,
-      company: billingAddress.company,
-      address_1: billingAddress.address_1,
-      address_2: billingAddress.address_2,
-      city: billingAddress.city,
-      state: billingAddress.state,
-      postcode: billingAddress.postcode,
-      country: billingAddress.country,
-    }));
+  const handleCopyBillingToShipping = async () => {
+    if (!billingFilled) {
+      Alert.alert('Indirizzo mancante', 'Inserisci prima l\'indirizzo di fatturazione.');
+      return;
+    }
+    setSaving(true);
+    try {
+      const shippingData = {
+        first_name: billingAddress.first_name,
+        last_name: billingAddress.last_name,
+        company: billingAddress.company,
+        address_1: billingAddress.address_1,
+        address_2: billingAddress.address_2,
+        city: billingAddress.city,
+        state: billingAddress.state,
+        postcode: billingAddress.postcode,
+        country: billingAddress.country,
+      };
+      await updateCustomer({ shipping: shippingData });
+      Alert.alert('Fatto', 'Indirizzo di spedizione impostato uguale a quello di fatturazione.');
+    } catch (e: any) {
+      Alert.alert('Errore', 'Impossibile aggiornare l\'indirizzo.');
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const handleSaveAddress = async () => {
-    if (!editMode || editMode === 'invoice') return;
+  const handleSave = async () => {
+    if (!editMode) return;
     if (!formData.first_name || !formData.last_name || !formData.address_1 || !formData.city || !formData.postcode || !formData.country) {
       Alert.alert('Campi obbligatori', 'Compila nome, cognome, indirizzo, città, CAP e paese.');
       return;
@@ -171,10 +171,38 @@ export default function AddressesScreen() {
       return;
     }
 
+    if (editMode === 'billing' && invoiceVat.trim()) {
+      if (!/^\d{11}$/.test(invoiceVat.trim())) {
+        Alert.alert('Formato non valido', 'La Partita IVA deve essere composta da 11 cifre.');
+        return;
+      }
+      if (!invoiceSdi.trim() && !invoicePec.trim()) {
+        Alert.alert('Dati mancanti', 'Inserisci il Codice Destinatario (SDI) o la PEC.');
+        return;
+      }
+      if (invoiceSdi.trim() && !/^[A-Za-z0-9]{7}$/.test(invoiceSdi.trim())) {
+        Alert.alert('Formato non valido', 'Il Codice Destinatario deve essere di 7 caratteri alfanumerici.');
+        return;
+      }
+      if (invoicePec.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(invoicePec.trim())) {
+        Alert.alert('Formato non valido', 'Inserisci un indirizzo PEC valido.');
+        return;
+      }
+    }
+
     setSaving(true);
     try {
       const payload: any = {};
       payload[editMode] = formData;
+
+      if (editMode === 'billing') {
+        payload.meta_data = [
+          { key: 'billing_vat_number', value: invoiceVat.trim() },
+          { key: 'billing_sdi_code', value: invoiceSdi.trim().toUpperCase() },
+          { key: 'billing_pec', value: invoicePec.trim().toLowerCase() },
+        ];
+      }
+
       await updateCustomer(payload);
       Alert.alert('Salvato', `Indirizzo di ${editMode === 'billing' ? 'fatturazione' : 'spedizione'} aggiornato.`);
       closeEdit();
@@ -185,50 +213,10 @@ export default function AddressesScreen() {
     }
   };
 
-  const handleSaveInvoice = async () => {
-    if (!invoiceVat.trim()) {
-      Alert.alert('Dati mancanti', 'La Partita IVA è obbligatoria.');
-      return;
-    }
-    if (!/^\d{11}$/.test(invoiceVat.trim())) {
-      Alert.alert('Formato non valido', 'La Partita IVA deve essere composta da 11 cifre.');
-      return;
-    }
-    if (!invoiceSdi.trim() && !invoicePec.trim()) {
-      Alert.alert('Dati mancanti', 'Inserisci il Codice Destinatario (SDI) o la PEC.');
-      return;
-    }
-    if (invoiceSdi.trim() && !/^[A-Za-z0-9]{7}$/.test(invoiceSdi.trim())) {
-      Alert.alert('Formato non valido', 'Il Codice Destinatario deve essere di 7 caratteri alfanumerici.');
-      return;
-    }
-    if (invoicePec.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(invoicePec.trim())) {
-      Alert.alert('Formato non valido', 'Inserisci un indirizzo PEC valido.');
-      return;
-    }
-
-    setSaving(true);
-    try {
-      await updateCustomer({
-        meta_data: [
-          { key: 'billing_vat_number', value: invoiceVat.trim() },
-          { key: 'billing_sdi_code', value: invoiceSdi.trim().toUpperCase() },
-          { key: 'billing_pec', value: invoicePec.trim().toLowerCase() },
-        ],
-      } as any);
-      Alert.alert('Salvato', 'Dati di fatturazione aggiornati.');
-      closeEdit();
-    } catch (e: any) {
-      Alert.alert('Errore', 'Impossibile salvare i dati di fatturazione.');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleDeleteInvoice = () => {
+  const handleDeleteInvoiceData = () => {
     Alert.alert(
       'Rimuovi dati fiscali',
-      'Vuoi rimuovere i dati di fatturazione dal tuo account?',
+      'Vuoi rimuovere P.IVA, SDI e PEC dal tuo account?',
       [
         { text: 'Annulla', style: 'cancel' },
         {
@@ -247,7 +235,7 @@ export default function AddressesScreen() {
               setInvoiceVat('');
               setInvoiceSdi('');
               setInvoicePec('');
-              Alert.alert('Rimosso', 'Dati di fatturazione rimossi.');
+              Alert.alert('Rimosso', 'Dati fiscali rimossi.');
             } catch (e: any) {
               Alert.alert('Errore', 'Impossibile rimuovere i dati.');
             } finally {
@@ -284,84 +272,22 @@ export default function AddressesScreen() {
 
   const filteredFields = addressFields.filter(f => !f.billingOnly || editMode === 'billing');
 
-  const renderAddressCard = (type: AddressType) => {
-    const addr = type === 'billing' ? billingAddress : shippingAddress;
-    const filled = isAddressFilled(addr);
-    const title = type === 'billing' ? 'Fatturazione' : 'Spedizione';
-    const icon = type === 'billing' ? 'receipt-outline' : 'car-outline';
-
+  const renderField = (f: typeof addressFields[0], fullWidth?: boolean) => {
+    const isFocused = focusedField === f.key;
     return (
-      <View style={styles.addressCard}>
-        <View style={styles.cardHeader}>
-          <View style={styles.cardIconWrap}>
-            <Ionicons name={icon as any} size={18} color={Colors.dark.accent} />
-          </View>
-          <Text style={styles.cardTitle}>{title}</Text>
-        </View>
-        {filled ? (
-          <Text style={styles.addressPreview}>{formatAddress(addr)}</Text>
-        ) : (
-          <View style={styles.emptyCard}>
-            <Ionicons name="add-circle-outline" size={28} color={Colors.dark.textTertiary} />
-            <Text style={styles.emptyCardText}>Nessun indirizzo inserito</Text>
-          </View>
-        )}
-        <Pressable style={styles.editBtn} onPress={() => openEdit(type)}>
-          <Ionicons name={filled ? 'create-outline' : 'add'} size={18} color={Colors.dark.accent} />
-          <Text style={styles.editBtnText}>{filled ? 'Modifica' : 'Aggiungi indirizzo'}</Text>
-        </Pressable>
-      </View>
-    );
-  };
-
-  const renderInvoiceCard = () => {
-    return (
-      <View style={styles.addressCard}>
-        <View style={styles.cardHeader}>
-          <View style={styles.cardIconWrap}>
-            <Ionicons name="document-text-outline" size={18} color={Colors.dark.accent} />
-          </View>
-          <Text style={styles.cardTitle}>Dati di fatturazione</Text>
-        </View>
-        {hasInvoiceData ? (
-          <View style={styles.invoiceSummary}>
-            <View style={styles.invoiceSummaryRow}>
-              <Text style={styles.invoiceSummaryLabel}>P.IVA</Text>
-              <Text style={styles.invoiceSummaryValue}>{savedVat}</Text>
-            </View>
-            {savedSdi ? (
-              <View style={styles.invoiceSummaryRow}>
-                <Text style={styles.invoiceSummaryLabel}>Codice SDI</Text>
-                <Text style={styles.invoiceSummaryValue}>{savedSdi}</Text>
-              </View>
-            ) : null}
-            {savedPec ? (
-              <View style={styles.invoiceSummaryRow}>
-                <Text style={styles.invoiceSummaryLabel}>PEC</Text>
-                <Text style={styles.invoiceSummaryValue}>{savedPec}</Text>
-              </View>
-            ) : null}
-          </View>
-        ) : (
-          <View style={styles.emptyCard}>
-            <Ionicons name="add-circle-outline" size={28} color={Colors.dark.textTertiary} />
-            <Text style={styles.emptyCardText}>Nessun dato fiscale inserito</Text>
-          </View>
-        )}
-        <View style={styles.invoiceActions}>
-          <Pressable
-            style={[styles.editBtn, hasInvoiceData && { flex: 1 }]}
-            onPress={openInvoiceEdit}
-          >
-            <Ionicons name={hasInvoiceData ? 'create-outline' : 'add'} size={18} color={Colors.dark.accent} />
-            <Text style={styles.editBtnText}>{hasInvoiceData ? 'Modifica' : 'Aggiungi dati fiscali'}</Text>
-          </Pressable>
-          {hasInvoiceData && (
-            <Pressable style={styles.deleteBtn} onPress={handleDeleteInvoice}>
-              <Ionicons name="trash-outline" size={18} color={Colors.dark.error} />
-            </Pressable>
-          )}
-        </View>
+      <View key={f.key} style={[styles.inputGroup, !fullWidth && styles.inputGroupHalf]}>
+        <Text style={styles.inputLabel}>{f.label}{f.required ? ' *' : ''}</Text>
+        <TextInput
+          style={[styles.input, isFocused && styles.inputFocused]}
+          value={(formData as any)[f.key] || ''}
+          onChangeText={v => updateField(f.key, v)}
+          placeholderTextColor={Colors.dark.textTertiary}
+          placeholder={f.label}
+          keyboardType={f.keyboard || 'default'}
+          autoCapitalize={f.key === 'email' ? 'none' : 'sentences'}
+          onFocus={() => setFocusedField(f.key)}
+          onBlur={() => setFocusedField(null)}
+        />
       </View>
     );
   };
@@ -392,28 +318,109 @@ export default function AddressesScreen() {
     return rows;
   };
 
-  const renderField = (f: typeof addressFields[0], fullWidth?: boolean) => {
-    const isFocused = focusedField === f.key;
+  const renderBillingCard = () => {
     return (
-      <View key={f.key} style={[styles.inputGroup, !fullWidth && styles.inputGroupHalf]}>
-        <Text style={styles.inputLabel}>{f.label}{f.required ? ' *' : ''}</Text>
-        <TextInput
-          style={[styles.input, isFocused && styles.inputFocused]}
-          value={(formData as any)[f.key] || ''}
-          onChangeText={v => updateField(f.key, v)}
-          placeholderTextColor={Colors.dark.textTertiary}
-          placeholder={FIELD_PLACEHOLDERS[f.key] || f.label}
-          keyboardType={f.keyboard || 'default'}
-          autoCapitalize={f.key === 'email' ? 'none' : 'sentences'}
-          onFocus={() => setFocusedField(f.key)}
-          onBlur={() => setFocusedField(null)}
-        />
+      <View style={styles.card}>
+        <View style={styles.cardHeader}>
+          <View style={styles.cardIconWrap}>
+            <Ionicons name="receipt-outline" size={18} color={Colors.dark.accent} />
+          </View>
+          <View style={styles.cardTitleWrap}>
+            <Text style={styles.cardTitle}>Fatturazione</Text>
+            {hasInvoiceData && (
+              <View style={styles.invoiceBadge}>
+                <Ionicons name="document-text" size={10} color={Colors.dark.accent} />
+                <Text style={styles.invoiceBadgeText}>Dati fiscali</Text>
+              </View>
+            )}
+          </View>
+        </View>
+
+        {billingFilled ? (
+          <View style={styles.cardBody}>
+            <Text style={styles.addressPreview}>{formatAddress(billingAddress)}</Text>
+            {hasInvoiceData && (
+              <View style={styles.invoicePreview}>
+                <View style={styles.invoicePreviewRow}>
+                  <Text style={styles.invoiceLabel}>P.IVA</Text>
+                  <Text style={styles.invoiceValue}>{savedVat}</Text>
+                </View>
+                {savedSdi ? (
+                  <View style={styles.invoicePreviewRow}>
+                    <Text style={styles.invoiceLabel}>SDI</Text>
+                    <Text style={styles.invoiceValue}>{savedSdi}</Text>
+                  </View>
+                ) : null}
+                {savedPec ? (
+                  <View style={styles.invoicePreviewRow}>
+                    <Text style={styles.invoiceLabel}>PEC</Text>
+                    <Text style={styles.invoiceValue}>{savedPec}</Text>
+                  </View>
+                ) : null}
+              </View>
+            )}
+          </View>
+        ) : (
+          <View style={styles.emptyCard}>
+            <Ionicons name="add-circle-outline" size={28} color={Colors.dark.textTertiary} />
+            <Text style={styles.emptyCardText}>Nessun indirizzo inserito</Text>
+          </View>
+        )}
+
+        <View style={styles.cardActions}>
+          <Pressable style={styles.actionBtn} onPress={() => openEdit('billing')}>
+            <Ionicons name={billingFilled ? 'create-outline' : 'add'} size={16} color={Colors.dark.accent} />
+            <Text style={styles.actionBtnText}>{billingFilled ? 'Modifica' : 'Aggiungi'}</Text>
+          </Pressable>
+          {hasInvoiceData && (
+            <Pressable style={styles.actionBtnDanger} onPress={handleDeleteInvoiceData}>
+              <Ionicons name="trash-outline" size={16} color={Colors.dark.error} />
+            </Pressable>
+          )}
+        </View>
       </View>
     );
   };
 
-  const isAddressModal = editMode === 'billing' || editMode === 'shipping';
-  const isInvoiceModal = editMode === 'invoice';
+  const renderShippingCard = () => {
+    return (
+      <View style={styles.card}>
+        <View style={styles.cardHeader}>
+          <View style={styles.cardIconWrap}>
+            <Ionicons name="car-outline" size={18} color={Colors.dark.accent} />
+          </View>
+          <Text style={styles.cardTitle}>Spedizione</Text>
+        </View>
+
+        {sameAddress && shippingFilled ? (
+          <View style={styles.sameAddressRow}>
+            <Ionicons name="checkmark-circle" size={18} color={Colors.dark.success} />
+            <Text style={styles.sameAddressText}>Stesso indirizzo di fatturazione</Text>
+          </View>
+        ) : shippingFilled ? (
+          <Text style={styles.addressPreview}>{formatAddress(shippingAddress)}</Text>
+        ) : (
+          <View style={styles.emptyCard}>
+            <Ionicons name="add-circle-outline" size={28} color={Colors.dark.textTertiary} />
+            <Text style={styles.emptyCardText}>Nessun indirizzo inserito</Text>
+          </View>
+        )}
+
+        <View style={styles.cardActions}>
+          {billingFilled && !sameAddress && (
+            <Pressable style={styles.actionBtn} onPress={handleCopyBillingToShipping}>
+              <Ionicons name="copy-outline" size={16} color={Colors.dark.accent} />
+              <Text style={styles.actionBtnText}>Usa fatturazione</Text>
+            </Pressable>
+          )}
+          <Pressable style={[styles.actionBtn, { flex: 1 }]} onPress={() => openEdit('shipping')}>
+            <Ionicons name={shippingFilled ? 'create-outline' : 'add'} size={16} color={Colors.dark.accent} />
+            <Text style={styles.actionBtnText}>{shippingFilled ? 'Modifica' : 'Aggiungi'}</Text>
+          </Pressable>
+        </View>
+      </View>
+    );
+  };
 
   return (
     <View style={styles.container}>
@@ -430,13 +437,12 @@ export default function AddressesScreen() {
         contentContainerStyle={{ paddingBottom: 40 + bottomPadding, paddingHorizontal: 20, gap: 16 }}
         showsVerticalScrollIndicator={false}
       >
-        {renderAddressCard('billing')}
-        {renderAddressCard('shipping')}
-        {renderInvoiceCard()}
+        {renderBillingCard()}
+        {renderShippingCard()}
       </ScrollView>
 
       <Modal
-        visible={isAddressModal}
+        visible={editMode !== null}
         animationType="slide"
         presentationStyle="pageSheet"
         onRequestClose={closeEdit}
@@ -450,147 +456,123 @@ export default function AddressesScreen() {
             <View style={styles.dragIndicator} />
           </View>
 
-          <View style={[styles.modalHeader, { paddingTop: Platform.OS === 'web' ? 12 : 4 }]}>
-            <Pressable style={styles.modalCancelBtn} onPress={closeEdit}>
+          <View style={styles.modalHeader}>
+            <Pressable style={styles.modalCloseBtn} onPress={closeEdit}>
               <Ionicons name="close" size={20} color={Colors.dark.textSecondary} />
             </Pressable>
             <Text style={styles.modalTitle}>
-              {editMode === 'billing' ? 'Indirizzo di fatturazione' : 'Indirizzo di spedizione'}
+              {editMode === 'billing' ? 'Fatturazione' : 'Spedizione'}
             </Text>
             <View style={{ width: 36 }} />
           </View>
 
           <ScrollView
             style={styles.modalScroll}
-            contentContainerStyle={{ paddingBottom: 40, paddingHorizontal: 20 }}
+            contentContainerStyle={styles.modalContent}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
           >
-            {editMode === 'shipping' && isAddressFilled(billingAddress) && (
-              <Pressable style={styles.copyBtn} onPress={copyFromBilling}>
+            {editMode === 'shipping' && billingFilled && (
+              <Pressable style={styles.copyBillingBtn} onPress={() => {
+                setFormData(prev => ({
+                  ...prev,
+                  first_name: billingAddress.first_name,
+                  last_name: billingAddress.last_name,
+                  company: billingAddress.company,
+                  address_1: billingAddress.address_1,
+                  address_2: billingAddress.address_2,
+                  city: billingAddress.city,
+                  state: billingAddress.state,
+                  postcode: billingAddress.postcode,
+                  country: billingAddress.country,
+                }));
+              }}>
                 <Ionicons name="copy-outline" size={16} color={Colors.dark.accent} />
-                <Text style={styles.copyBtnText}>Copia da fatturazione</Text>
+                <Text style={styles.copyBillingText}>Copia da fatturazione</Text>
               </Pressable>
             )}
 
+            <Text style={styles.sectionLabel}>Indirizzo</Text>
             <View style={styles.formFields}>
               {renderFieldRows()}
             </View>
 
+            {editMode === 'billing' && (
+              <>
+                <View style={styles.invoiceDivider}>
+                  <View style={styles.dividerLine} />
+                  <Text style={styles.dividerLabel}>Dati fiscali (opzionale)</Text>
+                  <View style={styles.dividerLine} />
+                </View>
+
+                <Text style={styles.invoiceHint}>
+                  Compila per ricevere fattura elettronica al checkout
+                </Text>
+
+                <View style={styles.formFields}>
+                  <View style={styles.inputGroup}>
+                    <Text style={styles.inputLabel}>Partita IVA</Text>
+                    <TextInput
+                      style={[styles.input, focusedField === 'vat' && styles.inputFocused]}
+                      value={invoiceVat}
+                      onChangeText={v => setInvoiceVat(v.replace(/\D/g, '').slice(0, 11))}
+                      placeholder="11 cifre"
+                      placeholderTextColor={Colors.dark.textTertiary}
+                      keyboardType="numeric"
+                      maxLength={11}
+                      onFocus={() => setFocusedField('vat')}
+                      onBlur={() => setFocusedField(null)}
+                    />
+                  </View>
+
+                  <View style={styles.inputGroup}>
+                    <Text style={styles.inputLabel}>Codice Destinatario (SDI)</Text>
+                    <TextInput
+                      style={[styles.input, focusedField === 'sdi' && styles.inputFocused]}
+                      value={invoiceSdi}
+                      onChangeText={v => setInvoiceSdi(v.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 7))}
+                      placeholder="7 caratteri"
+                      placeholderTextColor={Colors.dark.textTertiary}
+                      autoCapitalize="characters"
+                      maxLength={7}
+                      onFocus={() => setFocusedField('sdi')}
+                      onBlur={() => setFocusedField(null)}
+                    />
+                  </View>
+
+                  <View style={styles.orDivider}>
+                    <View style={styles.orLine} />
+                    <Text style={styles.orText}>oppure</Text>
+                    <View style={styles.orLine} />
+                  </View>
+
+                  <View style={styles.inputGroup}>
+                    <Text style={styles.inputLabel}>PEC</Text>
+                    <TextInput
+                      style={[styles.input, focusedField === 'pec' && styles.inputFocused]}
+                      value={invoicePec}
+                      onChangeText={setInvoicePec}
+                      placeholder="azienda@pec.it"
+                      placeholderTextColor={Colors.dark.textTertiary}
+                      keyboardType="email-address"
+                      autoCapitalize="none"
+                      onFocus={() => setFocusedField('pec')}
+                      onBlur={() => setFocusedField(null)}
+                    />
+                  </View>
+                </View>
+              </>
+            )}
+
             <Pressable
               style={[styles.saveBtn, saving && styles.saveBtnDisabled]}
-              onPress={handleSaveAddress}
+              onPress={handleSave}
               disabled={saving}
             >
               {saving ? (
                 <ActivityIndicator color="#fff" size="small" />
               ) : (
-                <>
-                  <Ionicons name="checkmark" size={20} color="#fff" />
-                  <Text style={styles.saveBtnText}>Salva indirizzo</Text>
-                </>
-              )}
-            </Pressable>
-          </ScrollView>
-        </KeyboardAvoidingView>
-      </Modal>
-
-      <Modal
-        visible={isInvoiceModal}
-        animationType="slide"
-        presentationStyle="pageSheet"
-        onRequestClose={closeEdit}
-      >
-        <KeyboardAvoidingView
-          style={styles.modalContainer}
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          keyboardVerticalOffset={0}
-        >
-          <View style={styles.dragIndicatorWrap}>
-            <View style={styles.dragIndicator} />
-          </View>
-
-          <View style={[styles.modalHeader, { paddingTop: Platform.OS === 'web' ? 12 : 4 }]}>
-            <Pressable style={styles.modalCancelBtn} onPress={closeEdit}>
-              <Ionicons name="close" size={20} color={Colors.dark.textSecondary} />
-            </Pressable>
-            <Text style={styles.modalTitle}>Dati di fatturazione</Text>
-            <View style={{ width: 36 }} />
-          </View>
-
-          <ScrollView
-            style={styles.modalScroll}
-            contentContainerStyle={{ paddingBottom: 40, paddingHorizontal: 20 }}
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-          >
-            <View style={styles.formFields}>
-              <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>Partita IVA *</Text>
-                <TextInput
-                  style={[styles.input, focusedField === 'vat' && styles.inputFocused]}
-                  value={invoiceVat}
-                  onChangeText={v => setInvoiceVat(v.replace(/\D/g, '').slice(0, 11))}
-                  placeholder="12345678901"
-                  placeholderTextColor={Colors.dark.textTertiary}
-                  keyboardType="numeric"
-                  maxLength={11}
-                  onFocus={() => setFocusedField('vat')}
-                  onBlur={() => setFocusedField(null)}
-                />
-                <Text style={styles.fieldHint}>11 cifre numeriche</Text>
-              </View>
-
-              <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>Codice Destinatario (SDI)</Text>
-                <TextInput
-                  style={[styles.input, focusedField === 'sdi' && styles.inputFocused]}
-                  value={invoiceSdi}
-                  onChangeText={v => setInvoiceSdi(v.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 7))}
-                  placeholder="ABC1234"
-                  placeholderTextColor={Colors.dark.textTertiary}
-                  autoCapitalize="characters"
-                  maxLength={7}
-                  onFocus={() => setFocusedField('sdi')}
-                  onBlur={() => setFocusedField(null)}
-                />
-                <Text style={styles.fieldHint}>7 caratteri alfanumerici</Text>
-              </View>
-
-              <View style={styles.separator}>
-                <View style={styles.separatorLine} />
-                <Text style={styles.separatorText}>oppure</Text>
-                <View style={styles.separatorLine} />
-              </View>
-
-              <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>PEC (alternativa al codice SDI)</Text>
-                <TextInput
-                  style={[styles.input, focusedField === 'pec' && styles.inputFocused]}
-                  value={invoicePec}
-                  onChangeText={setInvoicePec}
-                  placeholder="azienda@pec.it"
-                  placeholderTextColor={Colors.dark.textTertiary}
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                  onFocus={() => setFocusedField('pec')}
-                  onBlur={() => setFocusedField(null)}
-                />
-              </View>
-            </View>
-
-            <Pressable
-              style={[styles.saveBtn, saving && styles.saveBtnDisabled]}
-              onPress={handleSaveInvoice}
-              disabled={saving}
-            >
-              {saving ? (
-                <ActivityIndicator color="#fff" size="small" />
-              ) : (
-                <>
-                  <Ionicons name="checkmark" size={20} color="#fff" />
-                  <Text style={styles.saveBtnText}>Salva dati fiscali</Text>
-                </>
+                <Text style={styles.saveBtnText}>Salva</Text>
               )}
             </Pressable>
           </ScrollView>
@@ -638,7 +620,7 @@ const styles = StyleSheet.create({
   scroll: {
     flex: 1,
   },
-  addressCard: {
+  card: {
     backgroundColor: Colors.dark.card,
     borderRadius: 16,
     padding: 18,
@@ -657,10 +639,33 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  cardTitleWrap: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
   cardTitle: {
     fontSize: 16,
     fontFamily: 'Inter_600SemiBold',
     color: Colors.dark.text,
+  },
+  invoiceBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: Colors.dark.accentLight,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+  },
+  invoiceBadgeText: {
+    fontSize: 10,
+    fontFamily: 'Inter_600SemiBold',
+    color: Colors.dark.accent,
+  },
+  cardBody: {
+    gap: 12,
   },
   addressPreview: {
     fontSize: 14,
@@ -668,6 +673,28 @@ const styles = StyleSheet.create({
     color: Colors.dark.textSecondary,
     lineHeight: 22,
     paddingLeft: 46,
+  },
+  invoicePreview: {
+    paddingLeft: 46,
+    gap: 4,
+    paddingTop: 4,
+    borderTopWidth: 1,
+    borderTopColor: Colors.dark.border,
+  },
+  invoicePreviewRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  invoiceLabel: {
+    fontSize: 12,
+    fontFamily: 'Inter_400Regular',
+    color: Colors.dark.textTertiary,
+  },
+  invoiceValue: {
+    fontSize: 13,
+    fontFamily: 'Inter_600SemiBold',
+    color: Colors.dark.text,
   },
   emptyCard: {
     alignItems: 'center',
@@ -680,50 +707,44 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter_400Regular',
     color: Colors.dark.textTertiary,
   },
-  editBtn: {
+  cardActions: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  actionBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
+    flex: 1,
     paddingVertical: 12,
     borderRadius: 12,
     backgroundColor: Colors.dark.accentLight,
   },
-  editBtnText: {
+  actionBtnText: {
     fontSize: 14,
     fontFamily: 'Inter_600SemiBold',
     color: Colors.dark.accent,
   },
-  invoiceSummary: {
-    paddingLeft: 46,
-    gap: 6,
-  },
-  invoiceSummaryRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  invoiceSummaryLabel: {
-    fontSize: 13,
-    fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textTertiary,
-  },
-  invoiceSummaryValue: {
-    fontSize: 14,
-    fontFamily: 'Inter_600SemiBold',
-    color: Colors.dark.text,
-  },
-  invoiceActions: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  deleteBtn: {
+  actionBtnDanger: {
     width: 44,
     height: 44,
     borderRadius: 12,
     backgroundColor: `${Colors.dark.error}15`,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  sameAddressRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingLeft: 46,
+    paddingVertical: 8,
+  },
+  sameAddressText: {
+    fontSize: 14,
+    fontFamily: 'Inter_500Medium',
+    color: Colors.dark.success,
   },
   modalContainer: {
     flex: 1,
@@ -745,11 +766,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 20,
+    paddingTop: 4,
     paddingBottom: 16,
     borderBottomWidth: 1,
     borderBottomColor: Colors.dark.border,
   },
-  modalCancelBtn: {
+  modalCloseBtn: {
     width: 36,
     height: 36,
     borderRadius: 18,
@@ -764,9 +786,13 @@ const styles = StyleSheet.create({
   },
   modalScroll: {
     flex: 1,
-    paddingTop: 20,
   },
-  copyBtn: {
+  modalContent: {
+    padding: 20,
+    paddingBottom: 40,
+    gap: 16,
+  },
+  copyBillingBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -774,12 +800,18 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderRadius: 12,
     backgroundColor: Colors.dark.accentLight,
-    marginBottom: 16,
   },
-  copyBtnText: {
+  copyBillingText: {
     fontSize: 14,
     fontFamily: 'Inter_600SemiBold',
     color: Colors.dark.accent,
+  },
+  sectionLabel: {
+    fontSize: 13,
+    fontFamily: 'Inter_600SemiBold',
+    color: Colors.dark.textSecondary,
+    textTransform: 'uppercase' as const,
+    letterSpacing: 0.5,
   },
   formFields: {
     gap: 14,
@@ -813,37 +845,53 @@ const styles = StyleSheet.create({
   inputFocused: {
     borderColor: Colors.dark.accent,
   },
-  fieldHint: {
-    fontSize: 11,
-    fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textTertiary,
-    marginTop: 2,
-  },
-  separator: {
+  invoiceDivider: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    paddingVertical: 4,
+    marginTop: 8,
   },
-  separatorLine: {
+  dividerLine: {
     flex: 1,
     height: 1,
     backgroundColor: Colors.dark.border,
   },
-  separatorText: {
+  dividerLabel: {
+    fontSize: 12,
+    fontFamily: 'Inter_600SemiBold',
+    color: Colors.dark.textSecondary,
+    textTransform: 'uppercase' as const,
+    letterSpacing: 0.5,
+  },
+  invoiceHint: {
+    fontSize: 13,
+    fontFamily: 'Inter_400Regular',
+    color: Colors.dark.textTertiary,
+    textAlign: 'center',
+  },
+  orDivider: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 2,
+  },
+  orLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: Colors.dark.border,
+  },
+  orText: {
     fontSize: 12,
     fontFamily: 'Inter_400Regular',
     color: Colors.dark.textTertiary,
   },
   saveBtn: {
-    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
     backgroundColor: Colors.dark.accent,
     paddingVertical: 16,
     borderRadius: 14,
-    marginTop: 24,
+    marginTop: 8,
   },
   saveBtnDisabled: {
     opacity: 0.6,
