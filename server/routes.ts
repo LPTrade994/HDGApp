@@ -282,7 +282,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const onetimeToken = crypto.randomBytes(32).toString("hex");
       googleOAuthTokens.set(onetimeToken, { customer, expires: Date.now() + 60000 });
 
-      res.redirect(`hdgaming://auth?token=${onetimeToken}`);
+      res.redirect(`hdgaming://oauth-callback?token=${onetimeToken}`);
     } catch (error: any) {
       console.error("Google OAuth callback error:", error.message);
       res.status(500).send("Errore durante il login con Google. Riprova.");

@@ -25,7 +25,7 @@ export default function LoginScreen() {
     try {
       const baseUrl = getApiUrl();
       const startUrl = `${baseUrl}/api/auth/google/start`;
-      const result = await WebBrowser.openAuthSessionAsync(startUrl, 'hdgaming');
+      const result = await WebBrowser.openAuthSessionAsync(startUrl, 'hdgaming://oauth-callback');
 
       if (result.type === 'success' && result.url) {
         const url = new URL(result.url);
