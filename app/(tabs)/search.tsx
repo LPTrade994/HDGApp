@@ -222,7 +222,7 @@ export default function SearchScreen() {
   const hasMore = productsQuery.data?.totalPages ? page < productsQuery.data.totalPages : false;
 
   const loadMore = () => {
-    if (hasMore && !productsQuery.isLoading) {
+    if (hasMore && !productsQuery.isFetching) {
       setPage(p => p + 1);
     }
   };
@@ -298,7 +298,7 @@ export default function SearchScreen() {
       </View>
 
       <FlatList
-        data={allProducts}
+        data={(productsQuery.isFetching && page === 1) ? [] : allProducts}
         keyExtractor={(item, index) => `${item.id}-${index}`}
         renderItem={renderItem}
         numColumns={2}
@@ -348,7 +348,7 @@ export default function SearchScreen() {
           </ScrollView>
         }
         ListEmptyComponent={
-          productsQuery.isLoading ? (
+          productsQuery.isFetching ? (
             <View style={styles.loadingGrid}>
               {Array.from({ length: 6 }).map((_, i) => (
                 <View key={i} style={[styles.loadingGridItem, i % 2 === 0 ? { paddingRight: 8 } : { paddingLeft: 8 }]}>
@@ -364,7 +364,7 @@ export default function SearchScreen() {
           )
         }
         ListFooterComponent={
-          productsQuery.isLoading && page > 1 ? (
+          productsQuery.isFetching && page > 1 ? (
             <ActivityIndicator color={Colors.dark.accent} style={{ padding: 20 }} />
           ) : null
         }
