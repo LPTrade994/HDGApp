@@ -157,6 +157,15 @@ export function NotificationProvider({ children, customerId }: { children: React
   async function obtainAndRegisterToken(custId?: number, currentPrefs?: NotifPrefs) {
     if (Platform.OS === 'web') return;
 
+    const isExpoGo = Constants.appOwnership === 'expo';
+    if (isExpoGo) {
+      const storedToken = await AsyncStorage.getItem(TOKEN_KEY);
+      if (storedToken) {
+        setPushToken(storedToken);
+      }
+      return;
+    }
+
     try {
       const tokenData = await Notifications.getExpoPushTokenAsync({
         projectId: Constants.expoConfig?.extra?.eas?.projectId,
