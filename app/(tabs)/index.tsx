@@ -11,6 +11,7 @@ import ProductCard from '@/components/ProductCard';
 import { ProductCardSkeleton } from '@/components/SkeletonLoader';
 import { getQueryFn } from '@/lib/query-client';
 import { useCart } from '@/contexts/CartContext';
+import { useRecentlyViewed } from '@/contexts/RecentlyViewedContext';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const BANNER_WIDTH = SCREEN_WIDTH - 32;
@@ -50,6 +51,7 @@ export default function HomeScreen() {
   const scrollY = useRef(new Animated.Value(0)).current;
   const topPadding = Platform.OS === 'web' ? 67 : insets.top;
   const { itemCount } = useCart();
+  const { recentProducts } = useRecentlyViewed();
   const [headerSearch, setHeaderSearch] = useState('');
   const searchInputRef = useRef<TextInput>(null);
   const [searchBarVisible, setSearchBarVisible] = useState(false);
@@ -491,6 +493,36 @@ export default function HomeScreen() {
           popularQuery.isLoading || refreshing,
           () => router.push({ pathname: '/(tabs)/search', params: { sort: 'popularity' } }),
           { icon: 'trending-up', iconColor: '#34C759', gradientColors: ['rgba(52,199,89,0.10)', 'rgba(52,199,89,0.02)'], borderAccent: 'rgba(52,199,89,0.15)' }
+        )}
+
+        {recentProducts.length > 0 && (
+          <View style={styles.section}>
+            <LinearGradient
+              colors={['rgba(255,255,255,0.05)', 'rgba(255,255,255,0.01)']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={[styles.sectionGradientBox, { borderColor: 'rgba(255,255,255,0.08)' }]}
+            >
+              <View style={styles.sectionHeader}>
+                <View style={styles.sectionTitleBlock}>
+                  <View style={styles.sectionTitleRow}>
+                    <Ionicons name="time-outline" size={22} color={Colors.dark.textSecondary} />
+                    <Text style={styles.sectionTitle}>Visti di recente</Text>
+                  </View>
+                </View>
+              </View>
+              <FlatList
+                horizontal
+                data={recentProducts}
+                keyExtractor={(item) => String(item.id)}
+                renderItem={({ item }) => <ProductCard product={item} />}
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.productScroll}
+                ItemSeparatorComponent={() => <View style={{ width: 12 }} />}
+                scrollEnabled={recentProducts.length > 0}
+              />
+            </LinearGradient>
+          </View>
         )}
       </Animated.ScrollView>
 

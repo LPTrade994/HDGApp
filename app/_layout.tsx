@@ -12,6 +12,7 @@ import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { CartProvider, CartToast } from "@/contexts/CartContext";
 import { WishlistProvider } from "@/contexts/WishlistContext";
 import { NotificationProvider } from "@/contexts/NotificationContext";
+import { RecentlyViewedProvider } from "@/contexts/RecentlyViewedContext";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -145,13 +146,15 @@ export default function RootLayout() {
           <NotificationWrapper>
             <CartProvider>
               <WishlistProvider>
-                <GestureHandlerRootView>
-                  <KeyboardProvider>
-                    <StatusBar style="light" />
-                    <RootLayoutNav />
-                    <CartToast />
-                  </KeyboardProvider>
-                </GestureHandlerRootView>
+                <RecentlyViewedProvider>
+                  <GestureHandlerRootView>
+                    <KeyboardProvider>
+                      <StatusBar style="light" />
+                      <RootLayoutNav />
+                      <CartToast />
+                    </KeyboardProvider>
+                  </GestureHandlerRootView>
+                </RecentlyViewedProvider>
               </WishlistProvider>
             </CartProvider>
           </NotificationWrapper>

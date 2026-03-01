@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { StyleSheet, Text, View, ScrollView, TextInput, Pressable, ActivityIndicator, Platform, Alert, Switch } from 'react-native';
+import { StyleSheet, Text, View, ScrollView, TextInput, Pressable, ActivityIndicator, Platform, Alert, Switch, FlatList } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -11,6 +11,7 @@ import { useCart } from '@/contexts/CartContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { apiRequest, getQueryFn } from '@/lib/query-client';
 import AddressAutocomplete from '@/components/AddressAutocomplete';
+import ProductCard from '@/components/ProductCard';
 
 interface ShippingMethod {
   id: number;
@@ -61,6 +62,7 @@ export default function CheckoutScreen() {
 
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [orderedProductIds, setOrderedProductIds] = useState<number[]>([]);
   const [orderId, setOrderId] = useState<number | null>(null);
   const [paymentUrl, setPaymentUrl] = useState<string | null>(null);
   const [orderStatus, setOrderStatus] = useState<string>('pending');
@@ -306,6 +308,7 @@ export default function CheckoutScreen() {
         }
       }
 
+      setOrderedProductIds(items.map(item => item.id));
       setOrderId(order.id);
       setPaymentUrl(order.payment_url || null);
       setOrderStatus(order.status || 'pending');
@@ -344,6 +347,29 @@ export default function CheckoutScreen() {
     setCheckingPayment(false);
   };
 
+  const orderedProductsQuery = useQuery<any[]>({
+    queryKey: [`/api/products/batch?ids=${orderedProductIds.join(',')}`],
+    enabled: success && orderedProductIds.length > 0,
+  });
+
+  const relatedIds = (() => {
+    if (!orderedProductsQuery.data) return [];
+    const ids = new Set<number>();
+    orderedProductsQuery.data.forEach((p: any) => {
+      (p.related_ids || []).forEach((rid: number) => {
+        if (!orderedProductIds.includes(rid)) ids.add(rid);
+      });
+    });
+    return Array.from(ids).slice(0, 6);
+  })();
+
+  const suggestedProductsQuery = useQuery<any[]>({
+    queryKey: [`/api/products/batch?ids=${relatedIds.join(',')}`],
+    enabled: relatedIds.length > 0,
+  });
+
+  const suggestedProducts = suggestedProductsQuery.data || [];
+
   if (success) {
     const selectedGateway = gateways.find((g: any) => g.id === selectedPayment);
     const needsOnlinePayment = ['revolut_cc', 'revolut_payment_request', 'ppcp-gateway', 'scalapay', 'klarna_payments'].includes(selectedPayment);
@@ -375,7 +401,7 @@ export default function CheckoutScreen() {
     };
 
     return (
-      <View style={[styles.container, styles.centered]}>
+      <ScrollView style={styles.container} contentContainerStyle={[styles.centered, { paddingBottom: bottomPadding + 24 }]}>
         {checkingPayment ? (
           <>
             <ActivityIndicator size="large" color={Colors.dark.accent} />
@@ -444,12 +470,28 @@ export default function CheckoutScreen() {
                 </Text>
               </View>
             )}
+            {suggestedProducts.length > 0 && (
+              <View style={styles.suggestionsSection}>
+                <Text style={styles.suggestionsSectionTitle}>Ti potrebbe piacere</Text>
+                <FlatList
+                  data={suggestedProducts}
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  keyExtractor={(item) => String(item.id)}
+                  contentContainerStyle={{ paddingHorizontal: 4 }}
+                  ItemSeparatorComponent={() => <View style={{ width: 12 }} />}
+                  renderItem={({ item }) => (
+                    <ProductCard product={item} size="small" />
+                  )}
+                />
+              </View>
+            )}
             <Pressable style={styles.successBtn} onPress={() => router.dismissAll()}>
               <Text style={styles.successBtnText}>Torna alla Home</Text>
             </Pressable>
           </>
         )}
-      </View>
+      </ScrollView>
     );
   }
 
@@ -886,6 +928,7 @@ const styles = StyleSheet.create({
   centered: {
     alignItems: 'center',
     justifyContent: 'center',
+    flexGrow: 1,
     gap: 16,
     padding: 24,
   },
@@ -1328,6 +1371,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+  },
+  suggestionsSection: {
+    width: '100%',
+    marginTop: 8,
+  },
+  suggestionsSectionTitle: {
+    fontSize: 18,
+    fontFamily: 'Inter_700Bold',
+    color: Colors.dark.text,
+    marginBottom: 14,
   },
   invoiceFields: {
     gap: 14,

@@ -3,13 +3,14 @@ import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import { useRef } from 'react';
+import { useRef, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
 import Colors from '@/constants/colors';
 import { useCart, CartItem } from '@/contexts/CartContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { decodeHtml } from '@/lib/utils';
+import ProductCard from '@/components/ProductCard';
 
 function useScaleAnimation() {
   const scale = useRef(new Animated.Value(1)).current;
@@ -170,6 +171,53 @@ function CartItemRow({ item }: { item: CartItem }) {
   );
 }
 
+function CrossSellSection({ cartItemIds }: { cartItemIds: number[] }) {
+  const { items: cartItems } = useCart();
+  const cartIdSet = useMemo(() => new Set(cartItems.map(i => i.id)), [cartItems]);
+
+  const batchIds = cartItemIds.join(',');
+  const cartProductsQuery = useQuery<any[]>({
+    queryKey: [`/api/products/batch?ids=${batchIds}`],
+    enabled: batchIds.length > 0,
+  });
+
+  const crossSellIds = useMemo(() => {
+    if (!cartProductsQuery.data) return [];
+    const ids = new Set<number>();
+    cartProductsQuery.data.forEach((p: any) => {
+      (p.cross_sell_ids || []).forEach((id: number) => {
+        if (!cartIdSet.has(id)) ids.add(id);
+      });
+    });
+    return Array.from(ids);
+  }, [cartProductsQuery.data, cartIdSet]);
+
+  const crossSellBatchIds = crossSellIds.join(',');
+  const crossSellQuery = useQuery<any[]>({
+    queryKey: [`/api/products/batch?ids=${crossSellBatchIds}`],
+    enabled: crossSellIds.length > 0,
+  });
+
+  const crossSellProducts = crossSellQuery.data || [];
+
+  if (crossSellProducts.length === 0) return null;
+
+  return (
+    <View style={styles.crossSellSection}>
+      <Text style={styles.crossSellTitle}>Potrebbe interessarti</Text>
+      <FlatList
+        data={crossSellProducts}
+        keyExtractor={(item) => String(item.id)}
+        renderItem={({ item }) => <ProductCard product={item} size="small" />}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.crossSellList}
+        ItemSeparatorComponent={() => <View style={{ width: 12 }} />}
+      />
+    </View>
+  );
+}
+
 export default function CartScreen() {
   const insets = useSafeAreaInsets();
   const { items, total, itemCount, clearCart } = useCart();
@@ -184,6 +232,8 @@ export default function CartScreen() {
     queryKey: [`/api/shipping-methods?country=IT&postcode=&subtotal=${total}`],
     enabled: items.length > 0,
   });
+
+  const cartItemIds = useMemo(() => items.map(i => i.id), [items]);
 
   const shippingLoading = shippingQuery.isLoading && items.length > 0;
   const shippingMethods = shippingQuery.data || [];
@@ -226,6 +276,7 @@ export default function CartScreen() {
             showsVerticalScrollIndicator={false}
             ItemSeparatorComponent={() => <View style={styles.separator} />}
             scrollEnabled={!!items.length}
+            ListFooterComponent={<CrossSellSection cartItemIds={cartItemIds} />}
           />
           <View style={[styles.footer, { paddingBottom: bottomPadding + 90 }]}>
             <View style={styles.summaryRow}>
@@ -512,5 +563,18 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontFamily: 'Inter_600SemiBold',
     color: Colors.dark.accent,
+  },
+  crossSellSection: {
+    marginTop: 24,
+    paddingBottom: 8,
+  },
+  crossSellTitle: {
+    fontSize: 18,
+    fontFamily: 'Inter_700Bold',
+    color: Colors.dark.text,
+    marginBottom: 14,
+  },
+  crossSellList: {
+    paddingRight: 4,
   },
 });

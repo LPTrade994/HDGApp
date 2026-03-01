@@ -1,5 +1,5 @@
-import { useState, useRef } from 'react';
-import { StyleSheet, Text, View, ScrollView, Pressable, ActivityIndicator, Dimensions, Platform, Modal, Animated } from 'react-native';
+import { useState, useRef, useEffect } from 'react';
+import { StyleSheet, Text, View, ScrollView, Pressable, ActivityIndicator, Dimensions, Platform, Modal, Animated, FlatList } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
@@ -12,6 +12,8 @@ import { useWishlist } from '@/contexts/WishlistContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { getQueryFn } from '@/lib/query-client';
 import { decodeHtml } from '@/lib/utils';
+import { useRecentlyViewed } from '@/contexts/RecentlyViewedContext';
+import ProductCard from '@/components/ProductCard';
 
 function useScaleAnimation() {
   const scale = useRef(new Animated.Value(1)).current;
@@ -34,6 +36,7 @@ export default function ProductDetailScreen() {
   const { addItem, isInCart } = useCart();
   const { isInWishlist, toggleItem, addItem: addToWishlist, toggleNotifyBackInStock, items: wishlistItems } = useWishlist();
   const { isLoggedIn } = useAuth();
+  const { addViewed } = useRecentlyViewed();
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const [showNotifyPrompt, setShowNotifyPrompt] = useState(false);
@@ -54,6 +57,31 @@ export default function ProductDetailScreen() {
   });
 
   const product = productQuery.data;
+
+  useEffect(() => {
+    if (product) {
+      addViewed(product);
+    }
+  }, [product?.id, addViewed]);
+
+  const relatedIds: number[] = product?.related_ids || [];
+  const upsellIds: number[] = product?.upsell_ids || product?.cross_sell_ids || [];
+
+  const relatedQuery = useQuery<any[]>({
+    queryKey: [`/api/products/batch?ids=${relatedIds.join(',')}`],
+    queryFn: getQueryFn({ on401: 'returnNull' }),
+    enabled: relatedIds.length > 0,
+  });
+
+  const upsellQuery = useQuery<any[]>({
+    queryKey: [`/api/products/batch?ids=${upsellIds.join(',')}`],
+    queryFn: getQueryFn({ on401: 'returnNull' }),
+    enabled: upsellIds.length > 0,
+  });
+
+  const relatedProducts = (relatedQuery.data || []).filter((p: any) => p && p.id !== product?.id);
+  const upsellProducts = (upsellQuery.data || []).filter((p: any) => p && p.id !== product?.id);
+
   const followerCount = followerCountQuery.data?.count ?? 0;
   const wishlisted = product ? isInWishlist(product.id) : false;
   const wishlistItem = product ? wishlistItems.find(i => i.id === product.id) : null;
@@ -321,6 +349,38 @@ export default function ProductDetailScreen() {
               <Text style={styles.descriptionText}>{description}</Text>
             </View>
           ) : null}
+
+          {relatedProducts.length > 0 && (
+            <View style={styles.relatedSection}>
+              <Text style={styles.sectionLabel}>Potrebbe piacerti anche</Text>
+              <FlatList
+                data={relatedProducts}
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                keyExtractor={(item: any) => String(item.id)}
+                contentContainerStyle={styles.relatedList}
+                renderItem={({ item }: { item: any }) => (
+                  <ProductCard product={item} size="small" />
+                )}
+              />
+            </View>
+          )}
+
+          {upsellProducts.length > 0 && (
+            <View style={styles.relatedSection}>
+              <Text style={styles.sectionLabel}>Acquistati spesso insieme</Text>
+              <FlatList
+                data={upsellProducts}
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                keyExtractor={(item: any) => String(item.id)}
+                contentContainerStyle={styles.relatedList}
+                renderItem={({ item }: { item: any }) => (
+                  <ProductCard product={item} size="small" />
+                )}
+              />
+            </View>
+          )}
         </View>
       </ScrollView>
 
@@ -785,5 +845,13 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontFamily: 'Inter_600SemiBold',
     color: '#fff',
+  },
+  relatedSection: {
+    gap: 12,
+    marginTop: 8,
+  },
+  relatedList: {
+    gap: 12,
+    paddingRight: 4,
   },
 });
