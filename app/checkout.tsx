@@ -33,6 +33,15 @@ const PAYMENT_ICONS: Record<string, { icon: string; color?: string }> = {
   'cheque': { icon: 'storefront-outline', color: Colors.dark.warning },
 };
 
+const EXPRESS_GATEWAY_IDS = ['revolut_payment_request'];
+
+const EXPRESS_GATEWAY_LABELS: Record<string, { label: string; sublabel: string }> = {
+  'revolut_payment_request': {
+    label: 'Apple Pay / Google Pay',
+    sublabel: 'Paga con il wallet del tuo dispositivo',
+  },
+};
+
 function getPaymentIcon(id: string) {
   return PAYMENT_ICONS[id] || { icon: 'wallet-outline' };
 }
@@ -154,6 +163,14 @@ export default function CheckoutScreen() {
   const finalShipping = selectedMethod?.cost ?? 0;
   const grandTotal = total + finalShipping;
 
+  const expressGateways = gateways.filter((g: any) => EXPRESS_GATEWAY_IDS.includes(g.id));
+  const hasCompleteBilling = !!(
+    billing.first_name && billing.last_name &&
+    billing.email && billing.phone &&
+    billing.address_1 && billing.city && billing.postcode
+  );
+  const canExpressCheckout = !isGuest && hasCompleteBilling && expressGateways.length > 0 && availableMethods.length > 0;
+
   useEffect(() => {
     if (availableMethods.length > 0 && !selectedShipping) {
       const defaultMethod = availableMethods.find(m => m.method_id === 'free_shipping' && m.eligible)
@@ -163,7 +180,8 @@ export default function CheckoutScreen() {
     }
   }, [availableMethods.length, selectedShipping]);
 
-  const validate = () => {
+  const validate = (overridePaymentId?: string) => {
+    const activePaymentId = overridePaymentId || selectedPayment;
     if (!billing.first_name || !billing.last_name) {
       Alert.alert('Dati mancanti', 'Inserisci nome e cognome.');
       return false;
@@ -198,7 +216,7 @@ export default function CheckoutScreen() {
       Alert.alert('Spedizione', 'Seleziona un metodo di spedizione.');
       return false;
     }
-    if (!selectedPayment) {
+    if (!activePaymentId) {
       Alert.alert('Pagamento', 'Seleziona un metodo di pagamento.');
       return false;
     }
@@ -219,19 +237,20 @@ export default function CheckoutScreen() {
     return true;
   };
 
-  const handleOrder = async () => {
-    if (!validate()) return;
+  const handleOrder = async (overridePaymentId?: string) => {
+    const activePaymentId = overridePaymentId || selectedPayment;
+    if (!validate(activePaymentId)) return;
 
     setLoading(true);
     try {
-      const selectedGateway = gateways.find((g: any) => g.id === selectedPayment);
+      const selectedGateway = gateways.find((g: any) => g.id === activePaymentId);
       const shippingAddress = sameAsShipping
         ? { ...billing, email: undefined, phone: undefined }
         : { ...shipping };
 
       const orderData: any = {
-        payment_method: selectedPayment,
-        payment_method_title: selectedGateway?.title || selectedPayment,
+        payment_method: activePaymentId,
+        payment_method_title: selectedGateway?.title || activePaymentId,
         set_paid: false,
         customer_id: isGuest ? 0 : (customer?.id || 0),
         billing: { ...billing, state: billing.state || '', country: billing.country || 'IT' },
@@ -318,7 +337,7 @@ export default function CheckoutScreen() {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       }
 
-      const isOnlinePayment = ['revolut_cc', 'revolut_payment_request', 'ppcp-gateway', 'scalapay', 'klarna_payments'].includes(selectedPayment);
+      const isOnlinePayment = ['revolut_cc', 'revolut_payment_request', 'ppcp-gateway', 'scalapay', 'klarna_payments'].includes(activePaymentId);
       if (isOnlinePayment && order.payment_url && Platform.OS !== 'web') {
         try {
           await WebBrowser.openBrowserAsync(order.payment_url, {
@@ -369,6 +388,17 @@ export default function CheckoutScreen() {
   });
 
   const suggestedProducts = suggestedProductsQuery.data || [];
+
+  const handleExpressCheckout = (gatewayId: string) => {
+    if (!selectedShipping && availableMethods.length > 0) {
+      const best = availableMethods.find(m => m.method_id === 'free_shipping' && m.eligible)
+        || availableMethods.find(m => m.method_id === 'flat_rate')
+        || availableMethods[0];
+      if (best) setSelectedShipping(String(best.id));
+    }
+    setSelectedPayment(gatewayId);
+    handleOrder(gatewayId);
+  };
 
   if (success) {
     const selectedGateway = gateways.find((g: any) => g.id === selectedPayment);
@@ -616,6 +646,136 @@ export default function CheckoutScreen() {
           </View>
         )}
 
+        {expressGateways.length > 0 && (
+          <View style={styles.expressSection}>
+            <View style={styles.expressSectionHeader}>
+              <Ionicons name="flash" size={18} color={Colors.dark.warning} />
+              <Text style={styles.expressSectionTitle}>Checkout Express</Text>
+            </View>
+
+            {canExpressCheckout ? (
+              <>
+                <View style={styles.expressReadyInfo}>
+                  <Text style={styles.expressReadyTitle}>
+                    Tutto pronto — ordina in un tap
+                  </Text>
+                  <View style={styles.expressChecks}>
+                    <View style={styles.expressCheckRow}>
+                      <Ionicons name="checkmark-circle" size={16} color={Colors.dark.success} />
+                      <Text style={styles.expressCheckText}>
+                        {billing.first_name} {billing.last_name} · {billing.email}
+                      </Text>
+                    </View>
+                    <View style={styles.expressCheckRow}>
+                      <Ionicons name="checkmark-circle" size={16} color={Colors.dark.success} />
+                      <Text style={styles.expressCheckText}>
+                        {billing.address_1}, {billing.postcode} {billing.city}
+                      </Text>
+                    </View>
+                    {selectedMethod && (
+                      <View style={styles.expressCheckRow}>
+                        <Ionicons name="checkmark-circle" size={16} color={Colors.dark.success} />
+                        <Text style={styles.expressCheckText}>
+                          {selectedMethod.title} {selectedMethod.cost === 0 ? '(gratuita)' : `(${selectedMethod.cost.toFixed(2)} €)`}
+                        </Text>
+                      </View>
+                    )}
+                    <View style={styles.expressCheckRow}>
+                      <Ionicons name="checkmark-circle" size={16} color={Colors.dark.success} />
+                      <Text style={styles.expressCheckText}>
+                        Dati di pagamento gestiti dal wallet
+                      </Text>
+                    </View>
+                  </View>
+                </View>
+
+                <View style={styles.expressButtons}>
+                  {expressGateways.map((gw: any) => {
+                    const info = EXPRESS_GATEWAY_LABELS[gw.id];
+                    return (
+                      <Pressable
+                        key={gw.id}
+                        style={({ pressed }) => [
+                          styles.expressBtn,
+                          pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] },
+                        ]}
+                        onPress={() => handleExpressCheckout(gw.id)}
+                        disabled={loading}
+                      >
+                        {loading && selectedPayment === gw.id ? (
+                          <ActivityIndicator color="#fff" size="small" />
+                        ) : (
+                          <>
+                            <Ionicons name="wallet-outline" size={20} color="#fff" />
+                            <Text style={styles.expressBtnText}>
+                              {info?.label || gw.title}
+                            </Text>
+                            <Ionicons name="arrow-forward" size={18} color="rgba(255,255,255,0.6)" />
+                          </>
+                        )}
+                      </Pressable>
+                    );
+                  })}
+                </View>
+
+                <Text style={styles.expressNote}>
+                  Nessun modulo da compilare. I dati di pagamento sono gestiti in sicurezza dal tuo wallet digitale.
+                </Text>
+              </>
+            ) : isGuest ? (
+              <View style={styles.expressUnavailable}>
+                <Text style={styles.expressUnavailableText}>
+                  Accedi al tuo account per attivare il checkout express e pagare in un tap.
+                </Text>
+                <Pressable style={styles.expressLoginBtn} onPress={() => router.push('/(auth)/login')}>
+                  <Ionicons name="log-in-outline" size={16} color={Colors.dark.accent} />
+                  <Text style={styles.expressLoginBtnText}>Accedi</Text>
+                </Pressable>
+              </View>
+            ) : !hasCompleteBilling ? (
+              <View style={styles.expressUnavailable}>
+                <Text style={styles.expressUnavailableText}>
+                  Compila i tuoi dati una sola volta. Dal prossimo ordine potrai pagare in un tap con Apple Pay.
+                </Text>
+                <View style={styles.expressMissingList}>
+                  {(!billing.first_name || !billing.last_name) && (
+                    <View style={styles.expressMissingRow}>
+                      <Ionicons name="ellipse-outline" size={14} color={Colors.dark.textTertiary} />
+                      <Text style={styles.expressMissingText}>Nome e cognome</Text>
+                    </View>
+                  )}
+                  {(!billing.email) && (
+                    <View style={styles.expressMissingRow}>
+                      <Ionicons name="ellipse-outline" size={14} color={Colors.dark.textTertiary} />
+                      <Text style={styles.expressMissingText}>Email</Text>
+                    </View>
+                  )}
+                  {(!billing.phone) && (
+                    <View style={styles.expressMissingRow}>
+                      <Ionicons name="ellipse-outline" size={14} color={Colors.dark.textTertiary} />
+                      <Text style={styles.expressMissingText}>Telefono</Text>
+                    </View>
+                  )}
+                  {(!billing.address_1 || !billing.city || !billing.postcode) && (
+                    <View style={styles.expressMissingRow}>
+                      <Ionicons name="ellipse-outline" size={14} color={Colors.dark.textTertiary} />
+                      <Text style={styles.expressMissingText}>Indirizzo di spedizione</Text>
+                    </View>
+                  )}
+                </View>
+              </View>
+            ) : null}
+          </View>
+        )}
+
+        {expressGateways.length > 0 && (
+          <View style={styles.expressDivider}>
+            <View style={styles.expressDividerLine} />
+            <Text style={styles.expressDividerText}>oppure compila manualmente</Text>
+            <View style={styles.expressDividerLine} />
+          </View>
+        )}
+
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Dati di fatturazione</Text>
           {!editingBilling && billing.address_1 ? (
@@ -761,6 +921,8 @@ export default function CheckoutScreen() {
               {gateways.map((gw: any) => {
                 const pi = getPaymentIcon(gw.id);
                 const isSelected = selectedPayment === gw.id;
+                const isExpress = EXPRESS_GATEWAY_IDS.includes(gw.id);
+                const expressInfo = EXPRESS_GATEWAY_LABELS[gw.id];
                 return (
                   <Pressable
                     key={gw.id}
@@ -776,10 +938,20 @@ export default function CheckoutScreen() {
                         />
                       </View>
                       <View style={styles.paymentTextWrap}>
-                        <Text style={[styles.paymentTitle, isSelected && styles.paymentTitleSelected]}>
-                          {gw.title}
-                        </Text>
-                        {gw.description ? (
+                        <View style={styles.paymentTitleRow}>
+                          <Text style={[styles.paymentTitle, isSelected && styles.paymentTitleSelected]}>
+                            {gw.title}
+                          </Text>
+                          {isExpress && (
+                            <View style={styles.expressBadge}>
+                              <Ionicons name="flash" size={10} color={Colors.dark.warning} />
+                              <Text style={styles.expressBadgeText}>Express</Text>
+                            </View>
+                          )}
+                        </View>
+                        {isExpress && expressInfo ? (
+                          <Text style={styles.paymentDesc}>{expressInfo.sublabel}</Text>
+                        ) : gw.description ? (
                           <Text style={styles.paymentDesc} numberOfLines={2}>{gw.description}</Text>
                         ) : null}
                       </View>
@@ -978,6 +1150,150 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontFamily: 'Inter_600SemiBold',
     color: Colors.dark.accent,
+  },
+  expressSection: {
+    marginHorizontal: 20,
+    marginBottom: 8,
+    backgroundColor: Colors.dark.card,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 149, 0, 0.2)',
+    padding: 18,
+    gap: 14,
+  },
+  expressSectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  expressSectionTitle: {
+    fontSize: 16,
+    fontFamily: 'Inter_700Bold',
+    color: Colors.dark.text,
+  },
+  expressReadyInfo: {
+    gap: 10,
+  },
+  expressReadyTitle: {
+    fontSize: 15,
+    fontFamily: 'Inter_600SemiBold',
+    color: Colors.dark.text,
+  },
+  expressChecks: {
+    gap: 6,
+  },
+  expressCheckRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  expressCheckText: {
+    flex: 1,
+    fontSize: 13,
+    fontFamily: 'Inter_400Regular',
+    color: Colors.dark.textSecondary,
+  },
+  expressButtons: {
+    gap: 8,
+  },
+  expressBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    backgroundColor: '#1A1A1A',
+    paddingVertical: 16,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#333',
+  },
+  expressBtnText: {
+    fontSize: 16,
+    fontFamily: 'Inter_600SemiBold',
+    color: '#fff',
+    flex: 1,
+    textAlign: 'center',
+  },
+  expressNote: {
+    fontSize: 12,
+    fontFamily: 'Inter_400Regular',
+    color: Colors.dark.textTertiary,
+    textAlign: 'center',
+    lineHeight: 17,
+  },
+  expressUnavailable: {
+    gap: 10,
+  },
+  expressUnavailableText: {
+    fontSize: 13,
+    fontFamily: 'Inter_400Regular',
+    color: Colors.dark.textSecondary,
+    lineHeight: 19,
+  },
+  expressLoginBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 8,
+    backgroundColor: Colors.dark.accentLight,
+  },
+  expressLoginBtnText: {
+    fontSize: 13,
+    fontFamily: 'Inter_600SemiBold',
+    color: Colors.dark.accent,
+  },
+  expressMissingList: {
+    gap: 4,
+    paddingLeft: 2,
+  },
+  expressMissingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  expressMissingText: {
+    fontSize: 13,
+    fontFamily: 'Inter_400Regular',
+    color: Colors.dark.textTertiary,
+  },
+  expressDivider: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginHorizontal: 20,
+    marginVertical: 16,
+    gap: 12,
+  },
+  expressDividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: Colors.dark.border,
+  },
+  expressDividerText: {
+    fontSize: 12,
+    fontFamily: 'Inter_500Medium',
+    color: Colors.dark.textTertiary,
+  },
+  expressBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: 'rgba(255, 149, 0, 0.12)',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  expressBadgeText: {
+    fontSize: 10,
+    fontFamily: 'Inter_600SemiBold',
+    color: Colors.dark.warning,
+  },
+  paymentTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   addressCard: {
     backgroundColor: Colors.dark.card,

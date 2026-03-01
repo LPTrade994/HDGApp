@@ -428,7 +428,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/orders/:id", async (req: Request, res: Response) => {
     try {
       const { data } = await wcFetch(`/orders/${req.params.id}`);
-      res.json(data);
+      const order = data as any;
+
+      if (order && order.customer_id === 0 && (order.status === 'processing' || order.status === 'completed')) {
+        const appCustomerMeta = (order.meta_data || []).find((m: any) => m.key === '_app_customer_id');
+        if (appCustomerMeta && appCustomerMeta.value) {
+          try {
+            await wcPut(`/orders/${req.params.id}`, {
+              customer_id: parseInt(appCustomerMeta.value, 10),
+            });
+          } catch (e: any) {
+            console.error("Failed to re-associate order with customer:", e.message);
+          }
+        }
+      }
+
+      res.json(order);
     } catch (error: any) {
       console.error("Order detail error:", error.message);
       res.status(500).json({ error: error.message });
@@ -614,7 +629,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/orders", async (req: Request, res: Response) => {
     try {
-      const order = await wcPost("/orders", req.body);
+      const body = { ...req.body };
+
+      const ONLINE_GATEWAYS = ['revolut_cc', 'revolut_payment_request', 'ppcp-gateway', 'scalapay', 'klarna_payments'];
+      if (ONLINE_GATEWAYS.includes(body.payment_method) && body.customer_id > 0) {
+        if (!body.meta_data) body.meta_data = [];
+        body.meta_data.push({ key: '_app_customer_id', value: String(body.customer_id) });
+        body.customer_id = 0;
+      }
+
+      const order = await wcPost("/orders", body);
       res.json(order);
     } catch (error: any) {
       console.error("Create order error:", error.message);
