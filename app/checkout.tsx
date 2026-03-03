@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { StyleSheet, Text, View, ScrollView, TextInput, Pressable, ActivityIndicator, Platform, Alert, Switch, FlatList } from 'react-native';
+import { StyleSheet, Text, View, ScrollView, TextInput, Pressable, ActivityIndicator, Platform, Alert, Switch, FlatList, Linking } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -33,11 +33,15 @@ const PAYMENT_ICONS: Record<string, { icon: string; color?: string }> = {
   'cheque': { icon: 'storefront-outline', color: Colors.dark.warning },
 };
 
-const WALLET_DESCRIPTIONS: Record<string, string> = {
-  'revolut_payment_request': 'Apple Pay / Google Pay — nessun inserimento dati',
-};
-
+const QUICK_PAY_METHODS = new Set(['revolut_payment_request', 'ppcp-gateway']);
 const EXPRESS_METHODS = new Set(['revolut_payment_request', 'ppcp-gateway', 'scalapay', 'klarna_payments']);
+
+function cleanDescription(raw: string): string {
+  if (!raw) return '';
+  const stripped = raw.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  if (stripped.length < 4) return '';
+  return stripped.length > 90 ? stripped.slice(0, 87) + '…' : stripped;
+}
 
 function getPaymentIcon(id: string) {
   return PAYMENT_ICONS[id] || { icon: 'wallet-outline' };
@@ -358,11 +362,12 @@ export default function CheckoutScreen() {
     setCheckingPayment(false);
   };
 
-  const expressGateways = gateways.filter((g: any) => EXPRESS_METHODS.has(g.id));
+  const expressGateways = gateways.filter((g: any) => QUICK_PAY_METHODS.has(g.id));
 
   const handleExpressCheckout = async (gateway: any) => {
     if (expressCheckoutLoading) return;
     setExpressCheckoutLoading(gateway.id);
+    const cartSnapshot = items.map(item => item.id);
     try {
       if (Platform.OS !== 'web') {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -379,17 +384,23 @@ export default function CheckoutScreen() {
         Alert.alert('Errore', order.error);
         return;
       }
-      clearCart();
-      setOrderedProductIds(items.map(item => item.id));
+      if (!order.payment_url) {
+        Alert.alert('Errore', 'Il gateway non ha restituito un URL di pagamento. Riprova o usa un altro metodo.');
+        return;
+      }
+      setOrderedProductIds(cartSnapshot);
       setOrderId(order.id);
-      setPaymentUrl(order.payment_url || null);
+      setPaymentUrl(order.payment_url);
       setOrderStatus(order.status || 'pending');
       setSelectedPayment(gateway.id);
+      clearCart();
       setSuccess(true);
       if (Platform.OS !== 'web') {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       }
-      if (order.payment_url && Platform.OS !== 'web') {
+      if (Platform.OS === 'web') {
+        Linking.openURL(order.payment_url);
+      } else {
         try {
           await WebBrowser.openBrowserAsync(order.payment_url, {
             dismissButtonStyle: 'close',
@@ -677,28 +688,46 @@ export default function CheckoutScreen() {
                 </View>
               </View>
               <View style={styles.expressCheckoutButtons}>
-                {expressGateways.map((gateway: any) => {
-                  const isLoading = expressCheckoutLoading === gateway.id;
-                  const icon = gateway.id === 'revolut_payment_request' ? 'wallet-outline' : 'logo-paypal';
-                  const label = gateway.id === 'revolut_payment_request' ? 'Apple Pay / Google Pay' : gateway.title;
+                {(() => {
+                  const appleGateway = expressGateways.find((g: any) => g.id === 'revolut_payment_request');
+                  const paypalGateway = expressGateways.find((g: any) => g.id === 'ppcp-gateway');
                   return (
-                    <Pressable
-                      key={gateway.id}
-                      style={[styles.expressCheckoutBtn, isLoading && { opacity: 0.7 }]}
-                      onPress={() => handleExpressCheckout(gateway)}
-                      disabled={!!expressCheckoutLoading}
-                    >
-                      {isLoading ? (
-                        <ActivityIndicator size="small" color="#fff" />
-                      ) : (
-                        <>
-                          <Ionicons name={icon as any} size={18} color="#fff" />
-                          <Text style={styles.expressCheckoutBtnText}>{label}</Text>
-                        </>
+                    <>
+                      {appleGateway && (
+                        <Pressable
+                          style={[styles.expressCheckoutBtnPrimary, expressCheckoutLoading === appleGateway.id && { opacity: 0.7 }]}
+                          onPress={() => handleExpressCheckout(appleGateway)}
+                          disabled={!!expressCheckoutLoading}
+                        >
+                          {expressCheckoutLoading === appleGateway.id ? (
+                            <ActivityIndicator size="small" color="#000" />
+                          ) : (
+                            <>
+                              <Ionicons name="wallet-outline" size={22} color="#000" />
+                              <Text style={styles.expressCheckoutBtnPrimaryText}>Apple Pay / Google Pay</Text>
+                            </>
+                          )}
+                        </Pressable>
                       )}
-                    </Pressable>
+                      {paypalGateway && (
+                        <Pressable
+                          style={[styles.expressCheckoutBtnSecondary, expressCheckoutLoading === paypalGateway.id && { opacity: 0.7 }]}
+                          onPress={() => handleExpressCheckout(paypalGateway)}
+                          disabled={!!expressCheckoutLoading}
+                        >
+                          {expressCheckoutLoading === paypalGateway.id ? (
+                            <ActivityIndicator size="small" color="#fff" />
+                          ) : (
+                            <>
+                              <Ionicons name="logo-paypal" size={18} color="#009cde" />
+                              <Text style={styles.expressCheckoutBtnSecondaryText}>PayPal</Text>
+                            </>
+                          )}
+                        </Pressable>
+                      )}
+                    </>
                   );
-                })}
+                })()}
               </View>
               <View style={styles.expressCheckoutInfo}>
                 <Ionicons name="shield-checkmark-outline" size={14} color={Colors.dark.textTertiary} />
@@ -869,8 +898,6 @@ export default function CheckoutScreen() {
               {gateways.map((gw: any) => {
                 const pi = getPaymentIcon(gw.id);
                 const isSelected = selectedPayment === gw.id;
-                const walletDesc = WALLET_DESCRIPTIONS[gw.id];
-                const isExpress = EXPRESS_METHODS.has(gw.id);
                 return (
                   <Pressable
                     key={gw.id}
@@ -886,21 +913,15 @@ export default function CheckoutScreen() {
                         />
                       </View>
                       <View style={styles.paymentTextWrap}>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                          <Text style={[styles.paymentTitle, isSelected && styles.paymentTitleSelected]}>
-                            {gw.title}
-                          </Text>
-                          {isExpress && (
-                            <View style={styles.expressBadge}>
-                              <Text style={styles.expressBadgeText}>⚡ Rapido</Text>
-                            </View>
-                          )}
-                        </View>
-                        {walletDesc ? (
-                          <Text style={styles.paymentDesc}>{walletDesc}</Text>
-                        ) : gw.description ? (
-                          <Text style={styles.paymentDesc} numberOfLines={2}>{gw.description}</Text>
-                        ) : null}
+                        <Text style={[styles.paymentTitle, isSelected && styles.paymentTitleSelected]}>
+                          {gw.title}
+                        </Text>
+                        {!QUICK_PAY_METHODS.has(gw.id) && (() => {
+                          const desc = cleanDescription(gw.description || '');
+                          return desc ? (
+                            <Text style={styles.paymentDesc} numberOfLines={2}>{desc}</Text>
+                          ) : null;
+                        })()}
                       </View>
                     </View>
                     <View style={[styles.radioOuter, isSelected && styles.radioOuterSelected]}>
@@ -1317,19 +1338,6 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     backgroundColor: Colors.dark.accent,
   },
-  expressBadge: {
-    backgroundColor: 'rgba(204, 0, 0, 0.12)',
-    borderWidth: 1,
-    borderColor: 'rgba(204, 0, 0, 0.30)',
-    borderRadius: 6,
-    paddingHorizontal: 5,
-    paddingVertical: 1,
-  },
-  expressBadgeText: {
-    fontSize: 10,
-    fontFamily: 'Inter_600SemiBold',
-    color: Colors.dark.accent,
-  },
   expressCheckoutSection: {
     marginHorizontal: 16,
     marginTop: 8,
@@ -1365,21 +1373,35 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   expressCheckoutButtons: {
-    gap: 8,
+    gap: 10,
   },
-  expressCheckoutBtn: {
+  expressCheckoutBtnPrimary: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#1a1a2e',
-    borderWidth: 1,
-    borderColor: Colors.dark.border,
-    borderRadius: 12,
-    paddingVertical: 14,
+    backgroundColor: '#ffffff',
+    borderRadius: 14,
+    paddingVertical: 16,
     gap: 10,
   },
-  expressCheckoutBtnText: {
-    fontSize: 15,
+  expressCheckoutBtnPrimaryText: {
+    fontSize: 16,
+    fontFamily: 'Inter_700Bold',
+    color: '#000000',
+  },
+  expressCheckoutBtnSecondary: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'transparent',
+    borderWidth: 1,
+    borderColor: Colors.dark.border,
+    borderRadius: 14,
+    paddingVertical: 13,
+    gap: 8,
+  },
+  expressCheckoutBtnSecondaryText: {
+    fontSize: 14,
     fontFamily: 'Inter_600SemiBold',
     color: Colors.dark.text,
   },

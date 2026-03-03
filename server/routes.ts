@@ -782,6 +782,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         orderBody.meta_data = [{ key: '_app_customer_id', value: String(customer_id) }];
       }
 
+      if (!orderBody.billing.email || !orderBody.billing.email.includes('@')) {
+        orderBody.billing.email = `express-${Date.now()}@noreply.hdgaming.it`;
+      }
+
       const order = await wcPost("/orders", orderBody);
       res.json(order);
     } catch (error: any) {
