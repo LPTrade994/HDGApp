@@ -27,13 +27,19 @@ export default function SplashScreenOverlay({ onFinish }: SplashScreenOverlayPro
   useEffect(() => {
     logoOpacity.value = withTiming(1, {
       duration: 600,
-      easing: Easing.out(Easing.cubic),
+      easing: Easing.out(Easing.quad),
     });
-    logoScale.value = withSpring(1, {
-      damping: 14,
-      stiffness: 120,
-      mass: 0.8,
-    });
+
+    logoScale.value = withSequence(
+      withSpring(1, { damping: 14, stiffness: 120, mass: 0.8 }),
+      withDelay(
+        700,
+        withSequence(
+          withTiming(1.04, { duration: 350, easing: Easing.inOut(Easing.sin) }),
+          withTiming(1.0, { duration: 350, easing: Easing.inOut(Easing.sin) })
+        )
+      )
+    );
 
     accentOpacity.value = withDelay(
       400,
@@ -41,23 +47,12 @@ export default function SplashScreenOverlay({ onFinish }: SplashScreenOverlayPro
     );
     accentScaleX.value = withDelay(
       400,
-      withTiming(1, { duration: 500, easing: Easing.out(Easing.cubic) })
-    );
-
-    logoScale.value = withSequence(
-      withSpring(1, { damping: 14, stiffness: 120, mass: 0.8 }),
-      withDelay(
-        700,
-        withSequence(
-          withTiming(1.04, { duration: 350, easing: Easing.inOut(Easing.sine) }),
-          withTiming(1.0, { duration: 350, easing: Easing.inOut(Easing.sine) })
-        )
-      )
+      withTiming(1, { duration: 500, easing: Easing.out(Easing.quad) })
     );
 
     overlayOpacity.value = withDelay(
       1600,
-      withTiming(0, { duration: 500, easing: Easing.in(Easing.cubic) }, (finished) => {
+      withTiming(0, { duration: 500, easing: Easing.in(Easing.quad) }, (finished) => {
         if (finished) {
           runOnJS(onFinish)();
         }
