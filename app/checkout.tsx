@@ -664,7 +664,7 @@ export default function CheckoutScreen() {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        {!isGuest && expressGateways.length > 0 && (
+        {expressGateways.length > 0 && (
           <>
             <View style={styles.expressCheckoutSection}>
               <View style={styles.expressCheckoutHeader}>
