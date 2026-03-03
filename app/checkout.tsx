@@ -34,8 +34,10 @@ const PAYMENT_ICONS: Record<string, { icon: string; color?: string }> = {
 };
 
 const WALLET_DESCRIPTIONS: Record<string, string> = {
-  'revolut_payment_request': 'Apple Pay / Google Pay',
+  'revolut_payment_request': 'Apple Pay / Google Pay — nessun inserimento dati',
 };
+
+const EXPRESS_METHODS = new Set(['revolut_payment_request', 'ppcp-gateway', 'scalapay', 'klarna_payments']);
 
 function getPaymentIcon(id: string) {
   return PAYMENT_ICONS[id] || { icon: 'wallet-outline' };
@@ -314,17 +316,19 @@ export default function CheckoutScreen() {
         }
       }
 
+      const isOnlinePayment = ['revolut_cc', 'revolut_payment_request', 'ppcp-gateway', 'scalapay', 'klarna_payments'].includes(activePaymentId);
+
+      clearCart();
       setOrderedProductIds(items.map(item => item.id));
       setOrderId(order.id);
       setPaymentUrl(order.payment_url || null);
       setOrderStatus(order.status || 'pending');
       setSuccess(true);
-      clearCart();
+
       if (Platform.OS !== 'web') {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       }
 
-      const isOnlinePayment = ['revolut_cc', 'revolut_payment_request', 'ppcp-gateway', 'scalapay', 'klarna_payments'].includes(activePaymentId);
       if (isOnlinePayment && order.payment_url && Platform.OS !== 'web') {
         try {
           await WebBrowser.openBrowserAsync(order.payment_url, {
@@ -768,6 +772,7 @@ export default function CheckoutScreen() {
                 const pi = getPaymentIcon(gw.id);
                 const isSelected = selectedPayment === gw.id;
                 const walletDesc = WALLET_DESCRIPTIONS[gw.id];
+                const isExpress = EXPRESS_METHODS.has(gw.id);
                 return (
                   <Pressable
                     key={gw.id}
@@ -783,9 +788,16 @@ export default function CheckoutScreen() {
                         />
                       </View>
                       <View style={styles.paymentTextWrap}>
-                        <Text style={[styles.paymentTitle, isSelected && styles.paymentTitleSelected]}>
-                          {gw.title}
-                        </Text>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                          <Text style={[styles.paymentTitle, isSelected && styles.paymentTitleSelected]}>
+                            {gw.title}
+                          </Text>
+                          {isExpress && (
+                            <View style={styles.expressBadge}>
+                              <Text style={styles.expressBadgeText}>⚡ Rapido</Text>
+                            </View>
+                          )}
+                        </View>
                         {walletDesc ? (
                           <Text style={styles.paymentDesc}>{walletDesc}</Text>
                         ) : gw.description ? (
@@ -1206,6 +1218,19 @@ const styles = StyleSheet.create({
     height: 12,
     borderRadius: 6,
     backgroundColor: Colors.dark.accent,
+  },
+  expressBadge: {
+    backgroundColor: 'rgba(204, 0, 0, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(204, 0, 0, 0.30)',
+    borderRadius: 6,
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+  },
+  expressBadgeText: {
+    fontSize: 10,
+    fontFamily: 'Inter_600SemiBold',
+    color: Colors.dark.accent,
   },
   summaryItem: {
     flexDirection: 'row',

@@ -1,16 +1,20 @@
-import { StyleSheet, Text, View, FlatList, Pressable, Platform, Animated, PanResponder } from 'react-native';
+import { StyleSheet, Text, View, FlatList, Pressable, Platform, Animated, PanResponder, ActivityIndicator, Alert } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import { useRef, useMemo } from 'react';
+import { useRef, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
+import * as WebBrowser from 'expo-web-browser';
 import Colors from '@/constants/colors';
 import { useCart, CartItem } from '@/contexts/CartContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { decodeHtml } from '@/lib/utils';
+import { apiRequest, getQueryFn } from '@/lib/query-client';
 import ProductCard from '@/components/ProductCard';
+
+const EXPRESS_GATEWAYS = ['revolut_payment_request', 'ppcp-gateway'];
 
 function useScaleAnimation() {
   const scale = useRef(new Animated.Value(1)).current;
@@ -221,11 +225,12 @@ function CrossSellSection({ cartItemIds }: { cartItemIds: number[] }) {
 export default function CartScreen() {
   const insets = useSafeAreaInsets();
   const { items, total, itemCount, clearCart } = useCart();
-  const { isLoggedIn } = useAuth();
+  const { isLoggedIn, customer } = useAuth();
   const clearScale = useScaleAnimation();
   const checkoutScale = useScaleAnimation();
   const guestCheckoutScale = useScaleAnimation();
   const loginCheckoutScale = useScaleAnimation();
+  const [expressLoading, setExpressLoading] = useState<string | null>(null);
   const topPadding = Platform.OS === 'web' ? 67 : insets.top;
   const bottomPadding = Platform.OS === 'web' ? 34 : 0;
   const shippingQuery = useQuery<any[]>({
@@ -234,6 +239,50 @@ export default function CartScreen() {
   });
 
   const cartItemIds = useMemo(() => items.map(i => i.id), [items]);
+
+  const gatewaysQuery = useQuery<any[]>({
+    queryKey: ['/api/payment-gateways'],
+    queryFn: getQueryFn({ on401: 'returnNull' }),
+    enabled: isLoggedIn && items.length > 0,
+  });
+
+  const expressGateways = (gatewaysQuery.data || []).filter((g: any) => EXPRESS_GATEWAYS.includes(g.id));
+
+  const handleExpressCheckout = async (gateway: any) => {
+    if (expressLoading) return;
+    setExpressLoading(gateway.id);
+    try {
+      if (Platform.OS !== 'web') {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      }
+      const res = await apiRequest('POST', '/api/express-checkout', {
+        customer_id: customer?.id || 0,
+        payment_method: gateway.id,
+        payment_method_title: gateway.title,
+        items: items.map(i => ({ id: i.id, quantity: i.quantity })),
+        total,
+      });
+      const order = await res.json();
+      if (order.error) {
+        Alert.alert('Errore', order.error);
+        return;
+      }
+      clearCart();
+      if (order.payment_url && Platform.OS !== 'web') {
+        await WebBrowser.openBrowserAsync(order.payment_url, {
+          dismissButtonStyle: 'close',
+          presentationStyle: WebBrowser.WebBrowserPresentationStyle.FULL_SCREEN,
+        });
+        router.push('/orders');
+      } else if (order.payment_url) {
+        window.open(order.payment_url, '_blank');
+      }
+    } catch {
+      Alert.alert('Errore', 'Impossibile completare il checkout rapido. Riprova.');
+    } finally {
+      setExpressLoading(null);
+    }
+  };
 
   const shippingLoading = shippingQuery.isLoading && items.length > 0;
   const shippingMethods = shippingQuery.data || [];
@@ -299,6 +348,41 @@ export default function CartScreen() {
               <Text style={styles.totalLabel}>Totale</Text>
               <Text style={styles.totalValue}>{grandTotal.toFixed(2)} &euro;</Text>
             </View>
+            {isLoggedIn && expressGateways.length > 0 && (
+              <View style={styles.expressSection}>
+                <View style={styles.expressDivider}>
+                  <View style={styles.expressDividerLine} />
+                  <Text style={styles.expressDividerText}>Acquisto rapido</Text>
+                  <View style={styles.expressDividerLine} />
+                </View>
+                <Text style={styles.expressSubtitle}>Senza compilare moduli</Text>
+                {expressGateways.map((gateway: any) => {
+                  const isLoading = expressLoading === gateway.id;
+                  const icon = gateway.id === 'revolut_payment_request' ? 'wallet-outline' : 'logo-paypal';
+                  const label = gateway.id === 'revolut_payment_request' ? 'Apple Pay / Google Pay' : gateway.title;
+                  return (
+                    <Pressable
+                      key={gateway.id}
+                      style={[styles.expressBtn, isLoading && styles.expressBtnLoading]}
+                      onPress={() => handleExpressCheckout(gateway)}
+                      disabled={!!expressLoading}
+                    >
+                      {isLoading ? (
+                        <ActivityIndicator size="small" color="#fff" />
+                      ) : (
+                        <>
+                          <Ionicons name={icon as any} size={18} color="#fff" />
+                          <Text style={styles.expressBtnText}>{label}</Text>
+                          <View style={styles.expressBadge}>
+                            <Text style={styles.expressBadgeText}>⚡</Text>
+                          </View>
+                        </>
+                      )}
+                    </Pressable>
+                  );
+                })}
+              </View>
+            )}
             {isLoggedIn ? (
               <Animated.View style={{ transform: [{ scale: checkoutScale.scale }] }}>
                 <Pressable style={styles.checkoutBtn} onPress={() => router.push('/checkout')} onPressIn={checkoutScale.onPressIn} onPressOut={checkoutScale.onPressOut}>
@@ -563,6 +647,61 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontFamily: 'Inter_600SemiBold',
     color: Colors.dark.accent,
+  },
+  expressSection: {
+    gap: 8,
+    marginTop: 4,
+  },
+  expressDivider: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 2,
+  },
+  expressDividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: Colors.dark.border,
+  },
+  expressDividerText: {
+    fontSize: 11,
+    fontFamily: 'Inter_600SemiBold',
+    color: Colors.dark.textTertiary,
+    letterSpacing: 0.5,
+    textTransform: 'uppercase',
+  },
+  expressSubtitle: {
+    fontSize: 12,
+    fontFamily: 'Inter_400Regular',
+    color: Colors.dark.textSecondary,
+    textAlign: 'center',
+    marginBottom: 2,
+  },
+  expressBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#1a1a2e',
+    borderWidth: 1,
+    borderColor: Colors.dark.border,
+    borderRadius: 14,
+    paddingVertical: 13,
+    gap: 8,
+  },
+  expressBtnLoading: {
+    opacity: 0.7,
+  },
+  expressBtnText: {
+    fontSize: 15,
+    fontFamily: 'Inter_600SemiBold',
+    color: Colors.dark.text,
+  },
+  expressBadge: {
+    position: 'absolute',
+    right: 12,
+  },
+  expressBadgeText: {
+    fontSize: 14,
   },
   crossSellSection: {
     marginTop: 24,

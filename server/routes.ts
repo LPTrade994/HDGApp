@@ -627,6 +627,169 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.post("/api/express-checkout", async (req: Request, res: Response) => {
+    try {
+      const { customer_id, payment_method, payment_method_title, items, total } = req.body;
+
+      if (!payment_method || !items || !Array.isArray(items) || items.length === 0) {
+        return res.status(400).json({ error: "Dati mancanti per express checkout" });
+      }
+
+      let billing: any = {
+        first_name: "",
+        last_name: "",
+        email: "",
+        phone: "",
+        address_1: "",
+        city: "",
+        state: "",
+        postcode: "",
+        country: "IT",
+      };
+      let shipping: any = { ...billing };
+
+      if (customer_id > 0) {
+        try {
+          const { data: customer } = await wcFetch(`/customers/${customer_id}`);
+          if (customer) {
+            if (customer.billing?.address_1) {
+              billing = {
+                first_name: customer.billing.first_name || customer.first_name || "",
+                last_name: customer.billing.last_name || customer.last_name || "",
+                email: customer.billing.email || customer.email || "",
+                phone: customer.billing.phone || "",
+                address_1: customer.billing.address_1 || "",
+                address_2: customer.billing.address_2 || "",
+                city: customer.billing.city || "",
+                state: customer.billing.state || "",
+                postcode: customer.billing.postcode || "",
+                country: customer.billing.country || "IT",
+              };
+            } else {
+              billing.first_name = customer.first_name || "";
+              billing.last_name = customer.last_name || "";
+              billing.email = customer.email || "";
+            }
+            if (customer.shipping?.address_1) {
+              shipping = {
+                first_name: customer.shipping.first_name || billing.first_name,
+                last_name: customer.shipping.last_name || billing.last_name,
+                address_1: customer.shipping.address_1,
+                address_2: customer.shipping.address_2 || "",
+                city: customer.shipping.city || "",
+                state: customer.shipping.state || "",
+                postcode: customer.shipping.postcode || "",
+                country: customer.shipping.country || "IT",
+              };
+            } else {
+              shipping = { ...billing, email: undefined, phone: undefined };
+            }
+          }
+        } catch {}
+      }
+
+      const destCountry = shipping.country || billing.country || "IT";
+      const destPostcode = shipping.postcode || billing.postcode || "";
+      const subtotal = typeof total === "number" ? total : parseFloat(total || "0");
+
+      let shippingLines: any[] = [];
+      try {
+        const { data: zones } = await wcFetch("/shipping/zones");
+        if (Array.isArray(zones)) {
+          const matchPostcode = (pattern: string, pc: string): boolean => {
+            if (!pc) return false;
+            if (pattern.includes("...")) {
+              const [start, end] = pattern.split("...");
+              return pc >= start && pc <= end;
+            }
+            if (pattern.includes("*")) return pc.startsWith(pattern.replace("*", ""));
+            return pattern === pc;
+          };
+
+          let bestZone: { id: number; priority: number } | null = null;
+          for (const zone of zones) {
+            if (zone.id === 0) continue;
+            const { data: locations } = await wcFetch(`/shipping/zones/${zone.id}/locations`);
+            if (!Array.isArray(locations)) continue;
+            let matchPriority = -1;
+            for (const loc of locations) {
+              if (loc.type === "postcode" && matchPostcode(loc.code, destPostcode)) {
+                matchPriority = Math.max(matchPriority, 3);
+              } else if (loc.type === "state" && loc.code.startsWith(destCountry)) {
+                matchPriority = Math.max(matchPriority, 2);
+              } else if (loc.type === "country" && loc.code === destCountry) {
+                matchPriority = Math.max(matchPriority, 1);
+              } else if (loc.type === "continent") {
+                const euCountries = ["AT","BE","BG","HR","CY","CZ","DK","EE","FI","FR","DE","GR","HU","IE","IT","LV","LT","LU","MT","NL","PL","PT","RO","SK","SI","ES","SE"];
+                if (loc.code === "EU" && euCountries.includes(destCountry)) matchPriority = Math.max(matchPriority, 0);
+              }
+            }
+            if (matchPriority >= 0 && (!bestZone || matchPriority > bestZone.priority)) {
+              bestZone = { id: zone.id, priority: matchPriority };
+            }
+          }
+
+          const zoneId = bestZone?.id ?? 0;
+          const { data: methods } = await wcFetch(`/shipping/zones/${zoneId}/methods`);
+          if (Array.isArray(methods)) {
+            const IVA_RATE = 0.22;
+            const parseCost = (s: string) => { const n = parseFloat(s); return isNaN(n) ? 0 : n; };
+            const applyCost = (base: number, taxStatus: string) =>
+              taxStatus === "taxable" && base > 0 ? Math.round(base * (1 + IVA_RATE) * 100) / 100 : base;
+
+            let chosen: any = null;
+            for (const m of methods) {
+              if (!m.enabled) continue;
+              const mType = m.method_id || m.id;
+              const settings = m.settings || {};
+              const taxStatus = settings.tax_status?.value || "taxable";
+              if (mType === "free_shipping") {
+                const minAmount = parseFloat(settings.min_amount?.value || "0");
+                const requires = settings.requires?.value || "";
+                let eligible = true;
+                if (requires === "coupon" || requires === "both") eligible = false;
+                else if ((requires === "min_amount" || requires === "either" || requires === "") && minAmount > 0 && subtotal < minAmount) eligible = false;
+                if (eligible && !chosen) {
+                  chosen = { method_id: "free_shipping", method_title: m.title || "Spedizione gratuita", total: "0.00" };
+                }
+              } else if (mType === "flat_rate" && !chosen) {
+                const base = parseCost(settings.cost?.value || "0");
+                chosen = { method_id: "flat_rate", method_title: m.title || "Tariffa fissa", total: applyCost(base, taxStatus).toFixed(2) };
+              }
+            }
+            if (!chosen) {
+              const first = methods.find((m: any) => m.enabled);
+              if (first) chosen = { method_id: first.method_id || first.id, method_title: first.title || "Spedizione", total: "0.00" };
+            }
+            if (chosen) shippingLines = [chosen];
+          }
+        }
+      } catch {}
+
+      const ONLINE_GATEWAYS = ['revolut_cc', 'revolut_payment_request', 'ppcp-gateway', 'scalapay', 'klarna_payments'];
+      const orderBody: any = {
+        payment_method,
+        payment_method_title: payment_method_title || payment_method,
+        set_paid: false,
+        customer_id: 0,
+        billing,
+        shipping: { ...shipping, email: undefined, phone: undefined },
+        line_items: items.map((item: any) => ({ product_id: item.id, quantity: item.quantity })),
+        shipping_lines: shippingLines,
+      };
+
+      if (ONLINE_GATEWAYS.includes(payment_method) && customer_id > 0) {
+        orderBody.meta_data = [{ key: '_app_customer_id', value: String(customer_id) }];
+      }
+
+      const order = await wcPost("/orders", orderBody);
+      res.json(order);
+    } catch (error: any) {
+      console.error("Express checkout error:", error.message);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   app.post("/api/orders", async (req: Request, res: Response) => {
     try {
       const body = { ...req.body };
