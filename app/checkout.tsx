@@ -73,6 +73,7 @@ export default function CheckoutScreen() {
   const [paymentUrl, setPaymentUrl] = useState<string | null>(null);
   const [orderStatus, setOrderStatus] = useState<string>('pending');
   const [checkingPayment, setCheckingPayment] = useState(false);
+  const [expressCheckoutLoading, setExpressCheckoutLoading] = useState<string | null>(null);
   const [selectedPayment, setSelectedPayment] = useState<string>('');
   const [selectedShipping, setSelectedShipping] = useState<string>('');
   const [sameAsShipping, setSameAsShipping] = useState(true);
@@ -357,6 +358,53 @@ export default function CheckoutScreen() {
     setCheckingPayment(false);
   };
 
+  const expressGateways = gateways.filter((g: any) => EXPRESS_METHODS.has(g.id));
+
+  const handleExpressCheckout = async (gateway: any) => {
+    if (expressCheckoutLoading) return;
+    setExpressCheckoutLoading(gateway.id);
+    try {
+      if (Platform.OS !== 'web') {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      }
+      const res = await apiRequest('POST', '/api/express-checkout', {
+        customer_id: isGuest ? 0 : (customer?.id || 0),
+        payment_method: gateway.id,
+        payment_method_title: gateway.title,
+        items: items.map(item => ({ id: item.id, quantity: item.quantity })),
+        total,
+      });
+      const order = await res.json();
+      if (order.error) {
+        Alert.alert('Errore', order.error);
+        return;
+      }
+      clearCart();
+      setOrderedProductIds(items.map(item => item.id));
+      setOrderId(order.id);
+      setPaymentUrl(order.payment_url || null);
+      setOrderStatus(order.status || 'pending');
+      setSelectedPayment(gateway.id);
+      setSuccess(true);
+      if (Platform.OS !== 'web') {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      }
+      if (order.payment_url && Platform.OS !== 'web') {
+        try {
+          await WebBrowser.openBrowserAsync(order.payment_url, {
+            dismissButtonStyle: 'close',
+            presentationStyle: WebBrowser.WebBrowserPresentationStyle.FULL_SCREEN,
+          });
+          await checkOrderStatus(order.id);
+        } catch {}
+      }
+    } catch {
+      Alert.alert('Errore', 'Impossibile completare il checkout rapido. Riprova.');
+    } finally {
+      setExpressCheckoutLoading(null);
+    }
+  };
+
   const orderedProductsQuery = useQuery<any[]>({
     queryKey: [`/api/products/batch?ids=${orderedProductIds.join(',')}`],
     enabled: success && orderedProductIds.length > 0,
@@ -616,6 +664,56 @@ export default function CheckoutScreen() {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
+        {!isGuest && expressGateways.length > 0 && (
+          <>
+            <View style={styles.expressCheckoutSection}>
+              <View style={styles.expressCheckoutHeader}>
+                <View style={styles.expressCheckoutIconWrap}>
+                  <Ionicons name="flash" size={20} color="#fff" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.expressCheckoutTitle}>Paga subito</Text>
+                  <Text style={styles.expressCheckoutSubtitle}>Senza compilare nessun dato</Text>
+                </View>
+              </View>
+              <View style={styles.expressCheckoutButtons}>
+                {expressGateways.map((gateway: any) => {
+                  const isLoading = expressCheckoutLoading === gateway.id;
+                  const icon = gateway.id === 'revolut_payment_request' ? 'wallet-outline' : 'logo-paypal';
+                  const label = gateway.id === 'revolut_payment_request' ? 'Apple Pay / Google Pay' : gateway.title;
+                  return (
+                    <Pressable
+                      key={gateway.id}
+                      style={[styles.expressCheckoutBtn, isLoading && { opacity: 0.7 }]}
+                      onPress={() => handleExpressCheckout(gateway)}
+                      disabled={!!expressCheckoutLoading}
+                    >
+                      {isLoading ? (
+                        <ActivityIndicator size="small" color="#fff" />
+                      ) : (
+                        <>
+                          <Ionicons name={icon as any} size={18} color="#fff" />
+                          <Text style={styles.expressCheckoutBtnText}>{label}</Text>
+                        </>
+                      )}
+                    </Pressable>
+                  );
+                })}
+              </View>
+              <View style={styles.expressCheckoutInfo}>
+                <Ionicons name="shield-checkmark-outline" size={14} color={Colors.dark.textTertiary} />
+                <Text style={styles.expressCheckoutInfoText}>Indirizzo e dati gestiti dal metodo di pagamento</Text>
+              </View>
+            </View>
+
+            <View style={styles.orDivider}>
+              <View style={styles.orDividerLine} />
+              <Text style={styles.orDividerText}>Oppure compila i dati</Text>
+              <View style={styles.orDividerLine} />
+            </View>
+          </>
+        )}
+
         {isGuest && (
           <View style={styles.guestBanner}>
             <Ionicons name="person-outline" size={18} color={Colors.dark.textSecondary} />
@@ -1231,6 +1329,89 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontFamily: 'Inter_600SemiBold',
     color: Colors.dark.accent,
+  },
+  expressCheckoutSection: {
+    marginHorizontal: 16,
+    marginTop: 8,
+    backgroundColor: Colors.dark.cardElevated,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(204, 0, 0, 0.25)',
+    padding: 16,
+    gap: 14,
+  },
+  expressCheckoutHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  expressCheckoutIconWrap: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: Colors.dark.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  expressCheckoutTitle: {
+    fontSize: 17,
+    fontFamily: 'Inter_700Bold',
+    color: Colors.dark.text,
+  },
+  expressCheckoutSubtitle: {
+    fontSize: 13,
+    fontFamily: 'Inter_400Regular',
+    color: Colors.dark.textSecondary,
+    marginTop: 1,
+  },
+  expressCheckoutButtons: {
+    gap: 8,
+  },
+  expressCheckoutBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#1a1a2e',
+    borderWidth: 1,
+    borderColor: Colors.dark.border,
+    borderRadius: 12,
+    paddingVertical: 14,
+    gap: 10,
+  },
+  expressCheckoutBtnText: {
+    fontSize: 15,
+    fontFamily: 'Inter_600SemiBold',
+    color: Colors.dark.text,
+  },
+  expressCheckoutInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  expressCheckoutInfoText: {
+    fontSize: 11,
+    fontFamily: 'Inter_400Regular',
+    color: Colors.dark.textTertiary,
+  },
+  orDivider: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginHorizontal: 20,
+    marginVertical: 16,
+    gap: 10,
+  },
+  orDividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: Colors.dark.border,
+  },
+  orDividerText: {
+    fontSize: 12,
+    fontFamily: 'Inter_500Medium',
+    color: Colors.dark.textTertiary,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
   },
   summaryItem: {
     flexDirection: 'row',
