@@ -2,7 +2,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { useFonts, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold } from "@expo-google-fonts/inter";
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { StatusBar } from "expo-status-bar";
@@ -13,6 +13,7 @@ import { CartProvider, CartToast } from "@/contexts/CartContext";
 import { WishlistProvider } from "@/contexts/WishlistContext";
 import { NotificationProvider } from "@/contexts/NotificationContext";
 import { RecentlyViewedProvider } from "@/contexts/RecentlyViewedContext";
+import SplashScreenOverlay from "@/components/SplashScreenOverlay";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -130,14 +131,13 @@ export default function RootLayout() {
     Inter_600SemiBold,
     Inter_700Bold,
   });
+  const [showSplash, setShowSplash] = useState(true);
 
   useEffect(() => {
     if (fontsLoaded) {
       SplashScreen.hideAsync();
     }
   }, [fontsLoaded]);
-
-  if (!fontsLoaded) return null;
 
   return (
     <ErrorBoundary>
@@ -147,11 +147,14 @@ export default function RootLayout() {
             <CartProvider>
               <WishlistProvider>
                 <RecentlyViewedProvider>
-                  <GestureHandlerRootView>
+                  <GestureHandlerRootView style={{ flex: 1 }}>
                     <KeyboardProvider>
                       <StatusBar style="light" />
-                      <RootLayoutNav />
+                      {fontsLoaded && <RootLayoutNav />}
                       <CartToast />
+                      {showSplash && (
+                        <SplashScreenOverlay onFinish={() => setShowSplash(false)} />
+                      )}
                     </KeyboardProvider>
                   </GestureHandlerRootView>
                 </RecentlyViewedProvider>
