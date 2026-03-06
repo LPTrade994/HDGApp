@@ -30,8 +30,8 @@ function useScaleAnimation() {
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 export default function ProductDetailScreen() {
-  const { colors } = useTheme();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const { colors, isDark } = useTheme();
+  const styles = useMemo(() => makeStyles(colors, isDark), [colors, isDark]);
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const topPadding = Platform.OS === 'web' ? 67 : insets.top;
@@ -463,7 +463,7 @@ export default function ProductDetailScreen() {
   );
 }
 
-const makeStyles = (colors: ThemeColors) => StyleSheet.create({
+const makeStyles = (colors: ThemeColors, isDark: boolean) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.background,
@@ -521,7 +521,7 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   imageGallery: {
     width: SCREEN_WIDTH,
     height: SCREEN_WIDTH * 0.85,
-    backgroundColor: '#0A0A0A',
+    backgroundColor: isDark ? '#0A0A0A' : '#FFFFFF',
     marginBottom: 4,
   },
   imageSlide: {
