@@ -123,7 +123,18 @@ export default function HomeScreen() {
     setRefreshing(false);
   }, []);
 
+  const DEFAULT_HOME_SECTIONS = [
+    { key: 'new', label: 'Novità', visible: true },
+    { key: 'offers', label: 'Offerte', visible: true },
+    { key: 'preorder', label: 'Pre-ordini', visible: true },
+    { key: 'incoming', label: 'In arrivo', visible: true },
+    { key: 'popular', label: 'Più venduti', visible: true },
+    { key: 'recent', label: 'Visti di recente', visible: true },
+  ];
+
   const banners = appConfigQuery.data?.banners || [];
+  const homeSections: { key: string; label: string; visible: boolean }[] =
+    appConfigQuery.data?.home_sections || DEFAULT_HOME_SECTIONS;
   const featuredCategories = appConfigQuery.data?.featured_categories || [];
   const allCategoriesRaw = categoriesQuery.data || [];
   const allCategories = allCategoriesRaw.filter((c: any) => c.parent === 0);
@@ -279,6 +290,74 @@ export default function HomeScreen() {
     );
   };
 
+  const renderSectionByKey = (key: string) => {
+    switch (key) {
+      case 'new':
+        return renderProductSection(
+          'Novità', newProducts, newProductsQuery.isLoading || refreshing,
+          () => router.push({ pathname: '/(tabs)/search', params: { sort: 'date' } }),
+          { badge: 'NEW', badgeColor: colors.accent, gradientColors: isDark ? ['rgba(238,49,36,0.22)', 'rgba(238,49,36,0.05)'] : ['rgba(204,0,0,0.12)', 'rgba(204,0,0,0.03)'], borderAccent: isDark ? 'rgba(238,49,36,0.35)' : 'rgba(204,0,0,0.25)' }
+        );
+      case 'offers':
+        return renderProductSection(
+          'Offerte', saleProducts, saleProductsQuery.isLoading || refreshing,
+          () => router.push({ pathname: '/(tabs)/search', params: { onSale: 'true' } }),
+          { icon: 'flash', iconColor: '#FFB300', gradientColors: ['rgba(255,179,0,0.22)', 'rgba(255,152,0,0.05)'], borderAccent: 'rgba(255,179,0,0.35)' }
+        );
+      case 'preorder':
+        return renderProductSection(
+          'Pre-ordini', preorderProducts, backorderQuery.isLoading || refreshing,
+          () => router.push({ pathname: '/(tabs)/search', params: { stockStatus: 'onbackorder' } }),
+          { icon: 'calendar-outline', iconColor: '#B388FF', subtitle: 'Prenota ora, ricevi al lancio', gradientColors: ['rgba(149,117,255,0.22)', 'rgba(149,117,255,0.05)'], borderAccent: 'rgba(149,117,255,0.35)' }
+        );
+      case 'incoming':
+        return renderProductSection(
+          'In arrivo', inArrivoProducts, backorderQuery.isLoading || refreshing,
+          () => router.push({ pathname: '/(tabs)/search', params: { stockStatus: 'onbackorder' } }),
+          { icon: 'rocket-outline', iconColor: '#4A9EFF', subtitle: 'Prezzi speciali su ordini anticipati', gradientColors: ['rgba(74,158,255,0.22)', 'rgba(74,158,255,0.05)'], borderAccent: 'rgba(74,158,255,0.35)' }
+        );
+      case 'popular':
+        return renderProductSection(
+          'Più venduti', popularProducts, popularQuery.isLoading || refreshing,
+          () => router.push({ pathname: '/(tabs)/search', params: { sort: 'popularity' } }),
+          { icon: 'trending-up', iconColor: '#34C759', gradientColors: ['rgba(52,199,89,0.22)', 'rgba(52,199,89,0.05)'], borderAccent: 'rgba(52,199,89,0.35)' }
+        );
+      case 'recent':
+        if (recentProducts.length === 0) return null;
+        return (
+          <View style={styles.section}>
+            <LinearGradient
+              colors={isDark ? ['rgba(255,255,255,0.12)', 'rgba(255,255,255,0.03)'] : ['rgba(0,0,0,0.05)', 'rgba(0,0,0,0.01)']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={[styles.sectionGradientBox, { borderColor: isDark ? 'rgba(255,255,255,0.18)' : 'rgba(0,0,0,0.12)' }]}
+            >
+              <View style={styles.sectionHeader}>
+                <View style={styles.sectionTitleBlock}>
+                  <View style={styles.sectionTitleRow}>
+                    <Ionicons name="time-outline" size={22} color={colors.textSecondary} />
+                    <Text style={styles.sectionTitle}>Visti di recente</Text>
+                  </View>
+                </View>
+              </View>
+              <FlatList
+                horizontal
+                data={recentProducts}
+                keyExtractor={(item) => String(item.id)}
+                renderItem={({ item }) => <ProductCard product={item} />}
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.productScroll}
+                ItemSeparatorComponent={() => <View style={{ width: 12 }} />}
+                scrollEnabled={recentProducts.length > 0}
+              />
+            </LinearGradient>
+          </View>
+        );
+      default:
+        return null;
+    }
+  };
+
   return (
     <View style={styles.container}>
       <View style={[styles.stickyHeader, { paddingTop: topPadding + 8 }]}>
@@ -286,7 +365,7 @@ export default function HomeScreen() {
           <View style={styles.stickyHeaderLeft}>
             <Animated.View style={[styles.logoLayer, { opacity: logoOpacity }]} pointerEvents={searchBarVisible ? 'none' : 'auto'}>
               <Image
-                source={require('@/assets/images/logo.png')}
+                source={isDark ? require('@/assets/images/logo.png') : require('@/assets/images/logo-light.jpg')}
                 style={styles.headerLogo}
                 contentFit="contain"
                 contentPosition="left"
@@ -458,74 +537,12 @@ export default function HomeScreen() {
           </LinearGradient>
         </View>
 
-        {renderProductSection(
-          'Novità',
-          newProducts,
-          newProductsQuery.isLoading || refreshing,
-          () => router.push({ pathname: '/(tabs)/search', params: { sort: 'date' } }),
-          { badge: 'NEW', badgeColor: colors.accent, gradientColors: isDark ? ['rgba(238,49,36,0.10)', 'rgba(238,49,36,0.02)'] : ['rgba(204,0,0,0.05)', 'rgba(204,0,0,0.01)'], borderAccent: isDark ? 'rgba(238,49,36,0.15)' : 'rgba(204,0,0,0.1)' }
-        )}
-
-        {renderProductSection(
-          'Offerte',
-          saleProducts,
-          saleProductsQuery.isLoading || refreshing,
-          () => router.push({ pathname: '/(tabs)/search', params: { onSale: 'true' } }),
-          { icon: 'flash', iconColor: '#FFB300', gradientColors: ['rgba(255,179,0,0.10)', 'rgba(255,152,0,0.02)'], borderAccent: 'rgba(255,179,0,0.15)' }
-        )}
-
-        {renderProductSection(
-          'Pre-ordini',
-          preorderProducts,
-          backorderQuery.isLoading || refreshing,
-          () => router.push({ pathname: '/(tabs)/search', params: { stockStatus: 'onbackorder' } }),
-          { icon: 'calendar-outline', iconColor: '#B388FF', subtitle: 'Prenota ora, ricevi al lancio', gradientColors: ['rgba(149,117,255,0.10)', 'rgba(149,117,255,0.02)'], borderAccent: 'rgba(149,117,255,0.15)' }
-        )}
-
-        {renderProductSection(
-          'In arrivo',
-          inArrivoProducts,
-          backorderQuery.isLoading || refreshing,
-          () => router.push({ pathname: '/(tabs)/search', params: { stockStatus: 'onbackorder' } }),
-          { icon: 'rocket-outline', iconColor: '#4A9EFF', subtitle: 'Prezzi speciali su ordini anticipati', gradientColors: ['rgba(74,158,255,0.10)', 'rgba(74,158,255,0.02)'], borderAccent: 'rgba(74,158,255,0.15)' }
-        )}
-
-        {renderProductSection(
-          'Più venduti',
-          popularProducts,
-          popularQuery.isLoading || refreshing,
-          () => router.push({ pathname: '/(tabs)/search', params: { sort: 'popularity' } }),
-          { icon: 'trending-up', iconColor: '#34C759', gradientColors: ['rgba(52,199,89,0.10)', 'rgba(52,199,89,0.02)'], borderAccent: 'rgba(52,199,89,0.15)' }
-        )}
-
-        {recentProducts.length > 0 && (
-          <View style={styles.section}>
-            <LinearGradient
-              colors={isDark ? ['rgba(255,255,255,0.05)', 'rgba(255,255,255,0.01)'] : ['rgba(0,0,0,0.02)', 'rgba(0,0,0,0.005)']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={[styles.sectionGradientBox, { borderColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)' }]}
-            >
-              <View style={styles.sectionHeader}>
-                <View style={styles.sectionTitleBlock}>
-                  <View style={styles.sectionTitleRow}>
-                    <Ionicons name="time-outline" size={22} color={colors.textSecondary} />
-                    <Text style={styles.sectionTitle}>Visti di recente</Text>
-                  </View>
-                </View>
-              </View>
-              <FlatList
-                horizontal
-                data={recentProducts}
-                keyExtractor={(item) => String(item.id)}
-                renderItem={({ item }) => <ProductCard product={item} />}
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.productScroll}
-                ItemSeparatorComponent={() => <View style={{ width: 12 }} />}
-                scrollEnabled={recentProducts.length > 0}
-              />
-            </LinearGradient>
-          </View>
+        {homeSections.map((section) =>
+          section.visible ? (
+            <View key={section.key}>
+              {renderSectionByKey(section.key)}
+            </View>
+          ) : null
         )}
       </Animated.ScrollView>
 

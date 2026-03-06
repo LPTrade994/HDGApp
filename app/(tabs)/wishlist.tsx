@@ -76,8 +76,8 @@ function PriceChangeIndicator({ currentPrice, priceAtAdd }: { currentPrice: numb
 }
 
 function WishlistItemCard({ item }: { item: WishlistItem }) {
-  const { colors } = useTheme();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const { colors, isDark } = useTheme();
+  const styles = useMemo(() => makeStyles(colors, isDark), [colors, isDark]);
   const { removeItem, toggleNotifyBackInStock } = useWishlist();
   const { addItem } = useCart();
   const price = parseFloat(item.price || '0');
@@ -92,7 +92,7 @@ function WishlistItemCard({ item }: { item: WishlistItem }) {
     >
       <View style={styles.cardImageWrap}>
         {item.image ? (
-          <Image source={{ uri: item.image }} style={styles.cardImage} contentFit="cover" transition={200} />
+          <Image source={{ uri: item.image }} style={styles.cardImage} contentFit="contain" transition={200} />
         ) : (
           <View style={styles.cardImagePlaceholder}>
             <Ionicons name="image-outline" size={28} color={colors.textTertiary} />
@@ -184,8 +184,8 @@ function WishlistItemCard({ item }: { item: WishlistItem }) {
 }
 
 export default function WishlistScreen() {
-  const { colors } = useTheme();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const { colors, isDark } = useTheme();
+  const styles = useMemo(() => makeStyles(colors, isDark), [colors, isDark]);
   const insets = useSafeAreaInsets();
   const { items, isSyncing, updateItemsFromLiveData } = useWishlist();
   const { isLoggedIn } = useAuth();
@@ -298,7 +298,7 @@ const styles = StyleSheet.create({
   },
 });
 
-const makeStyles = (colors: ThemeColors) => StyleSheet.create({
+const makeStyles = (colors: ThemeColors, isDark: boolean) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.background,
@@ -403,7 +403,7 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   cardImageWrap: {
     width: 110,
     height: 150,
-    backgroundColor: colors.isDark ? '#0A0A0A' : '#f9f9f9',
+    backgroundColor: isDark ? '#0A0A0A' : '#f0f0f0',
     position: 'relative' as const,
   },
   cardImage: {

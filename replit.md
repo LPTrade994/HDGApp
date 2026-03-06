@@ -46,7 +46,15 @@ The application is built with Expo (React Native) for the frontend and an Expres
     - Push notification sender via Expo Push Notification service, with category-based targeting and preference filtering.
     - System settings management (about text, contact info, social links, shipping threshold).
     - Category hiding system and expanded icon library for visual customization.
-- **Public API:** Exposes `/api/app-config` for the mobile app to fetch dynamic content.
+    - **Home Sections Management:** Admin can reorder and toggle visibility of home page sections (Novità, Offerte, Pre-ordini, In arrivo, Più venduti, Visti di recente) via `/api/admin/home-sections`. Config stored in `app_settings` as `home_sections` JSON.
+- **Public API:** Exposes `/api/app-config` for the mobile app to fetch dynamic content including `home_sections` configuration.
+
+## Recent Changes
+- **T001 Wishlist**: Fixed `contentFit="cover"` → `"contain"` (image zoom); fixed `colors.isDark` bug in `makeStyles` (now passes `isDark` as second param); `cardImageWrap` background now correctly dark/light.
+- **T002 Profile**: Guest users now see login card at top + Impostazioni (theme toggle) + Informazioni always visible below. Removed early return pattern. Acquisti + Logout sections only shown when logged in.
+- **T003 Logo light mode**: `assets/images/logo-light.jpg` (converted to standard JFIF JPEG from attached asset). In `app/(tabs)/index.tsx`, logo conditionally uses `logo.png` (dark) or `logo-light.jpg` (light) based on `isDark`.
+- **T004 Home gradient colors**: Bumped section gradient opacity from ~0.10 to ~0.22 and border opacity from ~0.15 to ~0.35 for more pronounced gaming aesthetic across all 5 product sections.
+- **T005 Admin home sections**: Backend GET/PUT `/api/admin/home-sections`, `app-config` includes `home_sections`. Admin HTML "Sezioni Home" page with up/down reorder + visibility toggle. Frontend renders sections dynamically from API config.
 
 ## External Dependencies
 - **WooCommerce REST API v3:** Core integration for product, category, order, and customer management.

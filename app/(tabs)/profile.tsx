@@ -36,63 +36,78 @@ export default function ProfileScreen() {
     );
   };
 
-  if (!isLoggedIn) {
-    return (
-      <View style={styles.container}>
-        <View style={[styles.header, { paddingTop: topPadding + 12 }]}>
-          <Text style={styles.headerTitle}>Profilo</Text>
-        </View>
-        <View style={styles.loginPrompt}>
-          <View style={styles.avatarPlaceholder}>
-            <Ionicons name="person-outline" size={48} color={colors.textTertiary} />
-          </View>
-          <Text style={styles.loginTitle}>Accedi al tuo account</Text>
-          <Text style={styles.loginSubtitle}>
-            Visualizza i tuoi ordini e gestisci il tuo profilo
-          </Text>
-          <Pressable style={styles.loginBtn} onPress={() => router.push('/(auth)/login')}>
-            <Text style={styles.loginBtnText}>Accedi</Text>
-          </Pressable>
-          <Pressable onPress={() => router.push('/(auth)/register')}>
-            <Text style={styles.registerLink}>Non hai un account? Registrati</Text>
-          </Pressable>
-        </View>
-      </View>
-    );
-  }
+  const initials = isLoggedIn
+    ? `${(customer?.first_name || '')[0] || ''}${(customer?.last_name || '')[0] || ''}`.toUpperCase() || '?'
+    : '';
 
-  const initials = `${(customer?.first_name || '')[0] || ''}${(customer?.last_name || '')[0] || ''}`.toUpperCase() || '?';
+  const purchaseSectionItems = [
+    { icon: 'receipt-outline' as const, label: 'I miei ordini', route: '/orders', badge: ordersCount || undefined },
+    { icon: 'location-outline' as const, label: 'Indirizzi', route: '/addresses' },
+    { icon: 'card-outline' as const, label: 'Metodi di pagamento', route: '/payment-methods' },
+  ];
 
-  const menuSections = [
+  const settingsItems = [
+    { icon: 'notifications-outline' as const, label: 'Notifiche', route: '/notifications' },
     {
-      title: 'Acquisti',
-      items: [
-        { icon: 'receipt-outline' as const, label: 'I miei ordini', route: '/orders', badge: ordersCount || undefined },
-        { icon: 'location-outline' as const, label: 'Indirizzi', route: '/addresses' },
-        { icon: 'card-outline' as const, label: 'Metodi di pagamento', route: '/payment-methods' },
-      ],
-    },
-    {
-      title: 'Impostazioni',
-      items: [
-        { icon: 'notifications-outline' as const, label: 'Notifiche', route: '/notifications' },
-        { 
-          icon: isDark ? 'moon-outline' : 'sunny-outline' as const, 
-          label: 'Tema chiaro', 
-          isToggle: true, 
-          value: !isDark, 
-          onToggle: toggleTheme 
-        },
-      ],
-    },
-    {
-      title: 'Informazioni',
-      items: [
-        { icon: 'help-circle-outline' as const, label: 'Assistenza', route: '/support' },
-        { icon: 'information-circle-outline' as const, label: 'Chi siamo', route: '/about' },
-      ],
+      icon: isDark ? 'moon-outline' : 'sunny-outline' as const,
+      label: 'Tema chiaro',
+      isToggle: true,
+      value: !isDark,
+      onToggle: toggleTheme,
     },
   ];
+
+  const infoItems = [
+    { icon: 'help-circle-outline' as const, label: 'Assistenza', route: '/support' },
+    { icon: 'information-circle-outline' as const, label: 'Chi siamo', route: '/about' },
+  ];
+
+  const renderMenuSection = (title: string, items: any[]) => (
+    <View style={styles.menuBlock}>
+      <Text style={styles.menuSectionTitle}>{title}</Text>
+      <View style={styles.menuSection}>
+        {items.map((item, index) => (
+          <Pressable
+            key={index}
+            style={[styles.menuItem, index < items.length - 1 && styles.menuItemBorder]}
+            onPress={() => {
+              if (item.isToggle) {
+                item.onToggle();
+              } else if (item.route) {
+                router.push(item.route as any);
+              }
+            }}
+          >
+            <View style={styles.menuItemLeft}>
+              <View style={styles.menuIconWrap}>
+                <Ionicons name={item.icon} size={20} color={colors.accent} />
+              </View>
+              <Text style={styles.menuItemLabel}>{item.label}</Text>
+            </View>
+            <View style={styles.menuItemRight}>
+              {item.isToggle ? (
+                <Switch
+                  value={item.value}
+                  onValueChange={item.onToggle}
+                  trackColor={{ false: colors.border, true: colors.accent }}
+                  thumbColor={Platform.OS === 'ios' ? undefined : '#fff'}
+                />
+              ) : (
+                <>
+                  {item.badge > 0 && (
+                    <View style={styles.menuBadge}>
+                      <Text style={styles.menuBadgeText}>{item.badge}</Text>
+                    </View>
+                  )}
+                  <Ionicons name="chevron-forward" size={18} color={colors.textTertiary} />
+                </>
+              )}
+            </View>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
 
   return (
     <View style={styles.container}>
@@ -105,70 +120,49 @@ export default function ProfileScreen() {
           <Text style={styles.headerTitle}>Profilo</Text>
         </View>
 
-        <Pressable style={styles.profileCard} onPress={() => router.push('/edit-profile' as any)}>
-          <View style={styles.avatar}>
-            <Text style={styles.avatarText}>{initials}</Text>
-          </View>
-          <View style={styles.profileInfo}>
-            <Text style={styles.profileName}>
-              {customer?.first_name} {customer?.last_name}
-            </Text>
-            <Text style={styles.profileEmail}>{customer?.email}</Text>
-          </View>
-          <Ionicons name="chevron-forward" size={20} color={colors.textTertiary} />
-        </Pressable>
-
-        {menuSections.map((section, sIdx) => (
-          <View key={sIdx} style={styles.menuBlock}>
-            <Text style={styles.menuSectionTitle}>{section.title}</Text>
-            <View style={styles.menuSection}>
-              {section.items.map((item, index) => (
-                <Pressable
-                  key={index}
-                  style={[styles.menuItem, index < section.items.length - 1 && styles.menuItemBorder]}
-                  onPress={() => {
-                    if ((item as any).isToggle) {
-                      (item as any).onToggle();
-                    } else if (item.route) {
-                      router.push(item.route as any);
-                    }
-                  }}
-                >
-                  <View style={styles.menuItemLeft}>
-                    <View style={styles.menuIconWrap}>
-                      <Ionicons name={item.icon} size={20} color={colors.accent} />
-                    </View>
-                    <Text style={styles.menuItemLabel}>{item.label}</Text>
-                  </View>
-                  <View style={styles.menuItemRight}>
-                    {(item as any).isToggle ? (
-                      <Switch
-                        value={(item as any).value}
-                        onValueChange={(item as any).onToggle}
-                        trackColor={{ false: colors.border, true: colors.accent }}
-                        thumbColor={Platform.OS === 'ios' ? undefined : '#fff'}
-                      />
-                    ) : (
-                      <>
-                        {(item as any).badge > 0 && (
-                          <View style={styles.menuBadge}>
-                            <Text style={styles.menuBadgeText}>{(item as any).badge}</Text>
-                          </View>
-                        )}
-                        <Ionicons name="chevron-forward" size={18} color={colors.textTertiary} />
-                      </>
-                    )}
-                  </View>
-                </Pressable>
-              ))}
+        {isLoggedIn ? (
+          <Pressable style={styles.profileCard} onPress={() => router.push('/edit-profile' as any)}>
+            <View style={styles.avatar}>
+              <Text style={styles.avatarText}>{initials}</Text>
+            </View>
+            <View style={styles.profileInfo}>
+              <Text style={styles.profileName}>
+                {customer?.first_name} {customer?.last_name}
+              </Text>
+              <Text style={styles.profileEmail}>{customer?.email}</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color={colors.textTertiary} />
+          </Pressable>
+        ) : (
+          <View style={styles.loginCard}>
+            <View style={styles.avatarPlaceholder}>
+              <Ionicons name="person-outline" size={36} color={colors.textTertiary} />
+            </View>
+            <View style={styles.loginCardText}>
+              <Text style={styles.loginTitle}>Accedi al tuo account</Text>
+              <Text style={styles.loginSubtitle}>Visualizza ordini e gestisci il profilo</Text>
+            </View>
+            <View style={styles.loginCardActions}>
+              <Pressable style={styles.loginBtn} onPress={() => router.push('/(auth)/login')}>
+                <Text style={styles.loginBtnText}>Accedi</Text>
+              </Pressable>
+              <Pressable style={styles.registerBtn} onPress={() => router.push('/(auth)/register')}>
+                <Text style={styles.registerBtnText}>Registrati</Text>
+              </Pressable>
             </View>
           </View>
-        ))}
+        )}
 
-        <Pressable style={styles.logoutBtn} onPress={handleLogout}>
-          <Ionicons name="log-out-outline" size={20} color={colors.error} />
-          <Text style={styles.logoutText}>Esci</Text>
-        </Pressable>
+        {isLoggedIn && renderMenuSection('Acquisti', purchaseSectionItems)}
+        {renderMenuSection('Impostazioni', settingsItems)}
+        {renderMenuSection('Informazioni', infoItems)}
+
+        {isLoggedIn && (
+          <Pressable style={styles.logoutBtn} onPress={handleLogout}>
+            <Ionicons name="log-out-outline" size={20} color={colors.error} />
+            <Text style={styles.logoutText}>Esci</Text>
+          </Pressable>
+        )}
 
         <Text style={[styles.versionText, { paddingBottom: bottomPadding + 12 }]}>HDGaming v1.0.0</Text>
       </ScrollView>
@@ -193,51 +187,64 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     fontFamily: 'Inter_700Bold',
     color: colors.text,
   },
-  loginPrompt: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+  loginCard: {
+    marginHorizontal: 20,
+    marginBottom: 24,
+    backgroundColor: colors.card,
+    borderRadius: 16,
+    padding: 16,
     gap: 12,
-    paddingBottom: 100,
   },
   avatarPlaceholder: {
-    width: 96,
-    height: 96,
-    borderRadius: 48,
-    backgroundColor: colors.card,
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: colors.background,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 8,
+  },
+  loginCardText: {
+    flex: 1,
+    gap: 2,
   },
   loginTitle: {
-    fontSize: 22,
+    fontSize: 16,
     fontFamily: 'Inter_700Bold',
     color: colors.text,
   },
   loginSubtitle: {
-    fontSize: 14,
+    fontSize: 13,
     fontFamily: 'Inter_400Regular',
     color: colors.textSecondary,
-    textAlign: 'center',
-    paddingHorizontal: 40,
+  },
+  loginCardActions: {
+    flexDirection: 'row',
+    gap: 10,
   },
   loginBtn: {
+    flex: 1,
     backgroundColor: colors.accent,
-    paddingHorizontal: 40,
-    paddingVertical: 14,
-    borderRadius: 28,
-    marginTop: 8,
+    paddingVertical: 11,
+    borderRadius: 12,
+    alignItems: 'center',
   },
   loginBtnText: {
-    fontSize: 16,
+    fontSize: 14,
     fontFamily: 'Inter_600SemiBold',
     color: '#fff',
   },
-  registerLink: {
+  registerBtn: {
+    flex: 1,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingVertical: 11,
+    borderRadius: 12,
+    alignItems: 'center',
+  },
+  registerBtnText: {
     fontSize: 14,
-    fontFamily: 'Inter_500Medium',
-    color: colors.accent,
-    marginTop: 4,
+    fontFamily: 'Inter_600SemiBold',
+    color: colors.textSecondary,
   },
   profileCard: {
     flexDirection: 'row',

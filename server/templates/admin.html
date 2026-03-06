@@ -147,6 +147,10 @@ tr:last-child td{border-bottom:none}
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
       Dashboard
     </div>
+    <div class="nav-item" onclick="showPage('home')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+      Sezioni Home
+    </div>
     <div class="nav-section">Contenuti</div>
     <div class="nav-item" onclick="showPage('banners')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
@@ -192,6 +196,23 @@ tr:last-child td{border-bottom:none}
       <div class="card">
         <div class="card-header"><h3>Ultime notifiche inviate</h3></div>
         <div id="recent-notifs"><p style="color:var(--text3)">Caricamento...</p></div>
+      </div>
+    </div>
+
+    <!-- HOME SECTIONS -->
+    <div class="page" id="page-home">
+      <h1 class="page-title">Sezioni Homepage</h1>
+      <p class="page-subtitle">Scegli quali sezioni mostrare e il loro ordine nella homepage dell'app</p>
+      <div class="card">
+        <div class="card-header">
+          <h3>Ordine e visibilità</h3>
+          <button class="btn-primary btn-sm btn-icon" onclick="saveHomeSections()">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+            Salva
+          </button>
+        </div>
+        <p style="font-size:13px;color:var(--text2);margin-bottom:16px">Usa le frecce per cambiare l'ordine delle sezioni. Disattiva il toggle per nasconderle dall'app.</p>
+        <div id="home-sections-list"></div>
       </div>
     </div>
 
@@ -443,6 +464,7 @@ function showPage(page) {
   if (page === 'wishlist') loadWishlist();
   if (page === 'notifications') loadNotifications();
   if (page === 'settings') loadSettings();
+  if (page === 'home') loadHomeSections();
 }
 
 function toast(msg, type = 'success') {
@@ -840,6 +862,72 @@ async function saveHiddenCategories() {
   try {
     await api('PUT', '/api/admin/hidden-categories', { hidden_ids: hiddenCategoryIds });
     toast('Categorie nascoste aggiornate');
+  } catch (e) { toast(e.message, 'error'); }
+}
+
+// ============ HOME SECTIONS ============
+let homeSectionsData = [];
+
+async function loadHomeSections() {
+  try {
+    homeSectionsData = await api('GET', '/api/admin/home-sections');
+    renderHomeSections();
+  } catch (e) { console.error(e); }
+}
+
+function renderHomeSections() {
+  const container = document.getElementById('home-sections-list');
+  if (!container) return;
+  if (!homeSectionsData.length) {
+    container.innerHTML = '<p style="color:var(--text3)">Nessuna sezione trovata</p>';
+    return;
+  }
+  const sectionIcons = {
+    new: 'star-outline', offers: 'flash-outline', preorder: 'calendar-outline',
+    incoming: 'rocket-outline', popular: 'trending-up-outline', recent: 'time-outline'
+  };
+  container.innerHTML = homeSectionsData.map((s, i) => `
+    <div style="display:flex;align-items:center;gap:14px;padding:14px 0;border-bottom:1px solid var(--border);${!s.visible ? 'opacity:0.5' : ''}">
+      <div style="display:flex;flex-direction:column;gap:2px">
+        <button class="btn-secondary btn-sm" style="padding:4px 10px;line-height:1" onclick="moveSection(${i}, -1)" ${i === 0 ? 'disabled style="opacity:.3;cursor:default"' : ''}>▲</button>
+        <button class="btn-secondary btn-sm" style="padding:4px 10px;line-height:1" onclick="moveSection(${i}, 1)" ${i === homeSectionsData.length - 1 ? 'disabled style="opacity:.3;cursor:default"' : ''}>▼</button>
+      </div>
+      <div style="width:36px;height:36px;border-radius:10px;background:var(--accent-light);display:flex;align-items:center;justify-content:center">
+        <ion-icon name="${sectionIcons[s.key] || 'grid-outline'}" style="font-size:18px;color:var(--accent)"></ion-icon>
+      </div>
+      <div style="flex:1">
+        <div style="font-size:15px;font-weight:600">${esc(s.label)}</div>
+        <div style="font-size:12px;color:var(--text3)">Posizione ${i + 1}</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px">
+        <span style="font-size:12px;color:var(--text2)">${s.visible ? 'Visibile' : 'Nascosta'}</span>
+        <label class="toggle">
+          <input type="checkbox" ${s.visible ? 'checked' : ''} onchange="toggleSectionVisible(${i}, this.checked)">
+          <span class="slider"></span>
+        </label>
+      </div>
+    </div>
+  `).join('');
+}
+
+function moveSection(index, direction) {
+  const newIndex = index + direction;
+  if (newIndex < 0 || newIndex >= homeSectionsData.length) return;
+  const temp = homeSectionsData[index];
+  homeSectionsData[index] = homeSectionsData[newIndex];
+  homeSectionsData[newIndex] = temp;
+  renderHomeSections();
+}
+
+function toggleSectionVisible(index, visible) {
+  homeSectionsData[index] = { ...homeSectionsData[index], visible };
+  renderHomeSections();
+}
+
+async function saveHomeSections() {
+  try {
+    await api('PUT', '/api/admin/home-sections', homeSectionsData);
+    toast('Sezioni home salvate');
   } catch (e) { toast(e.message, 'error'); }
 }
 

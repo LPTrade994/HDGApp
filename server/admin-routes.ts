@@ -332,6 +332,15 @@ export function registerAdminRoutes(app: Express) {
   });
 
   // ---- PUBLIC APP CONFIG ENDPOINTS ----
+  const DEFAULT_HOME_SECTIONS_CONFIG = [
+    { key: 'new', label: 'Novità', visible: true },
+    { key: 'offers', label: 'Offerte', visible: true },
+    { key: 'preorder', label: 'Pre-ordini', visible: true },
+    { key: 'incoming', label: 'In arrivo', visible: true },
+    { key: 'popular', label: 'Più venduti', visible: true },
+    { key: 'recent', label: 'Visti di recente', visible: true },
+  ];
+
   app.get('/api/app-config', async (_req: Request, res: Response) => {
     try {
       const [banners, settings, faq, featuredCats] = await Promise.all([
@@ -344,11 +353,21 @@ export function registerAdminRoutes(app: Express) {
       const settingsMap: Record<string, any> = {};
       settings.rows.forEach(row => { settingsMap[row.key] = row.value; });
 
+      let homeSections = DEFAULT_HOME_SECTIONS_CONFIG;
+      const hsRow = settings.rows.find((r: any) => r.key === 'home_sections');
+      if (hsRow) {
+        try {
+          const parsed = typeof hsRow.value === 'string' ? JSON.parse(hsRow.value) : hsRow.value;
+          if (Array.isArray(parsed) && parsed.length > 0) homeSections = parsed;
+        } catch {}
+      }
+
       res.json({
         banners: banners.rows,
         settings: settingsMap,
         faq: faq.rows,
         featured_categories: featuredCats.rows,
+        home_sections: homeSections,
       });
     } catch (error: any) {
       res.status(500).json({ error: error.message });
@@ -534,6 +553,51 @@ export function registerAdminRoutes(app: Express) {
       );
 
       res.json({ success: true, sent: sentCount, total: validTokens.length, cleaned: invalidTokens.length });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // ---- HOME SECTIONS ----
+  const DEFAULT_HOME_SECTIONS = [
+    { key: 'new', label: 'Novità', visible: true },
+    { key: 'offers', label: 'Offerte', visible: true },
+    { key: 'preorder', label: 'Pre-ordini', visible: true },
+    { key: 'incoming', label: 'In arrivo', visible: true },
+    { key: 'popular', label: 'Più venduti', visible: true },
+    { key: 'recent', label: 'Visti di recente', visible: true },
+  ];
+
+  async function getHomeSections(): Promise<typeof DEFAULT_HOME_SECTIONS> {
+    try {
+      const result = await pool.query("SELECT value FROM app_settings WHERE key = 'home_sections'");
+      if (result.rows.length > 0) {
+        const val = result.rows[0].value;
+        const parsed = typeof val === 'string' ? JSON.parse(val) : val;
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {}
+    return DEFAULT_HOME_SECTIONS;
+  }
+
+  app.get('/api/admin/home-sections', requireAdmin, async (_req: Request, res: Response) => {
+    try {
+      res.json(await getHomeSections());
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.put('/api/admin/home-sections', requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const sections = req.body;
+      if (!Array.isArray(sections)) return res.status(400).json({ error: 'Array richiesto' });
+      await pool.query(
+        `INSERT INTO app_settings (key, value, updated_at) VALUES ('home_sections', $1, NOW())
+         ON CONFLICT (key) DO UPDATE SET value = $1, updated_at = NOW()`,
+        [JSON.stringify(sections)]
+      );
+      res.json({ success: true });
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }
