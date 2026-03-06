@@ -166,7 +166,7 @@ export default function SearchScreen() {
     if (isProductListMode) {
       return `/api/products/batch?ids=${productIds}`;
     }
-    const parts = [`/api/products?per_page=20&page=${page}`];
+    const parts = [`/api/products?per_page=40&page=${page}`];
     if (searchText.trim()) parts.push(`search=${encodeURIComponent(searchText.trim())}`);
     const categoryParts: string[] = [];
     if (selectedPlatform) categoryParts.push(selectedPlatform);
@@ -301,7 +301,7 @@ export default function SearchScreen() {
         contentContainerStyle={styles.gridContent}
         showsVerticalScrollIndicator={false}
         onEndReached={loadMore}
-        onEndReachedThreshold={0.5}
+        onEndReachedThreshold={0.8}
         scrollEnabled={true}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
