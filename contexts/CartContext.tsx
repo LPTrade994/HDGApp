@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Colors from '@/constants/colors';
+import { useTheme } from '@/contexts/ThemeContext';
 
 export interface CartItem {
   id: number;
@@ -39,6 +39,7 @@ const CartContext = createContext<CartContextValue | null>(null);
 
 export function CartToast() {
   const { toastInfo } = useCart();
+  const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const topOffset = Platform.OS === 'web' ? 67 : insets.top;
   const translateY = useRef(new Animated.Value(-120)).current;
@@ -85,38 +86,40 @@ export function CartToast() {
 
   if (!toastInfo) return null;
 
+  const ts = makeToastStyles(colors, isDark);
+
   return (
     <Animated.View
       style={[
-        toastStyles.container,
+        ts.container,
         { top: topOffset + 8, transform: [{ translateY }], opacity },
       ]}
       pointerEvents="none"
     >
-      <View style={toastStyles.card}>
+      <View style={ts.card}>
         {toastInfo.image ? (
           <Image
             source={{ uri: toastInfo.image }}
-            style={toastStyles.thumb}
+            style={ts.thumb}
             contentFit="contain"
             transition={150}
           />
         ) : (
-          <View style={toastStyles.thumbPlaceholder}>
-            <Ionicons name="image-outline" size={18} color={Colors.dark.textTertiary} />
+          <View style={ts.thumbPlaceholder}>
+            <Ionicons name="image-outline" size={18} color={colors.textTertiary} />
           </View>
         )}
-        <View style={toastStyles.textWrap}>
-          <Text style={toastStyles.title} numberOfLines={1}>{toastInfo.name}</Text>
-          <Text style={toastStyles.subtitle}>Aggiunto al carrello</Text>
+        <View style={ts.textWrap}>
+          <Text style={ts.title} numberOfLines={1}>{toastInfo.name}</Text>
+          <Text style={ts.subtitle}>Aggiunto al carrello</Text>
         </View>
-        <Ionicons name="checkmark-circle" size={22} color={Colors.dark.success} />
+        <Ionicons name="checkmark-circle" size={22} color={colors.success} />
       </View>
     </Animated.View>
   );
 }
 
-const toastStyles = StyleSheet.create({
+const makeToastStyles = (colors: any, isDark: boolean) => StyleSheet.create({
   container: {
     position: 'absolute',
     left: 16,
@@ -127,15 +130,15 @@ const toastStyles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: 'rgba(22, 22, 22, 0.95)',
+    backgroundColor: isDark ? 'rgba(22, 22, 22, 0.95)' : 'rgba(255, 255, 255, 0.97)',
     borderRadius: 16,
     paddingHorizontal: 14,
     paddingVertical: 12,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
+    borderColor: isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.08)',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.5,
+    shadowOpacity: isDark ? 0.5 : 0.15,
     shadowRadius: 16,
     elevation: 12,
   },
@@ -143,13 +146,13 @@ const toastStyles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 10,
-    backgroundColor: '#0C0C0C',
+    backgroundColor: isDark ? '#0C0C0C' : '#F0F0F0',
   },
   thumbPlaceholder: {
     width: 40,
     height: 40,
     borderRadius: 10,
-    backgroundColor: '#0C0C0C',
+    backgroundColor: isDark ? '#0C0C0C' : '#F0F0F0',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -160,12 +163,12 @@ const toastStyles = StyleSheet.create({
   title: {
     fontSize: 14,
     fontFamily: 'Inter_600SemiBold',
-    color: Colors.dark.text,
+    color: colors.text,
   },
   subtitle: {
     fontSize: 12,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.success,
+    color: colors.success,
   },
 });
 
