@@ -365,7 +365,7 @@ export default function HomeScreen() {
           <View style={styles.stickyHeaderLeft}>
             <Animated.View style={[styles.logoLayer, { opacity: logoOpacity }]} pointerEvents={searchBarVisible ? 'none' : 'auto'}>
               <Image
-                source={isDark ? require('@/assets/images/logo.png') : require('@/assets/images/logo-light.jpg')}
+                source={isDark ? require('@/assets/images/logo.png') : require('@/assets/images/logo-light.png')}
                 style={styles.headerLogo}
                 contentFit="contain"
                 contentPosition="left"
