@@ -1,28 +1,32 @@
 import { StyleSheet, Text, View, ScrollView, Pressable, ActivityIndicator, Platform, RefreshControl } from 'react-native';
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useMemo } from 'react';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router } from 'expo-router';
-import Colors from '@/constants/colors';
 import { getQueryFn } from '@/lib/query-client';
+import { useTheme } from '@/contexts/ThemeContext';
+import { ThemeColors } from '@/constants/colors';
 
-const STATUS_MAP: Record<string, { label: string; color: string; icon: string }> = {
-  pending: { label: 'In attesa di pagamento', color: Colors.dark.warning, icon: 'time-outline' },
+const getStatusMap = (colors: ThemeColors): Record<string, { label: string; color: string; icon: string }> => ({
+  pending: { label: 'In attesa di pagamento', color: colors.warning, icon: 'time-outline' },
   processing: { label: 'In elaborazione', color: '#3B82F6', icon: 'sync-outline' },
-  'on-hold': { label: 'In sospeso', color: Colors.dark.warning, icon: 'pause-circle-outline' },
-  completed: { label: 'Completato', color: Colors.dark.success, icon: 'checkmark-circle-outline' },
-  cancelled: { label: 'Annullato', color: Colors.dark.error, icon: 'close-circle-outline' },
-  refunded: { label: 'Rimborsato', color: Colors.dark.textSecondary, icon: 'arrow-undo-outline' },
-  failed: { label: 'Fallito', color: Colors.dark.error, icon: 'alert-circle-outline' },
-};
+  'on-hold': { label: 'In sospeso', color: colors.warning, icon: 'pause-circle-outline' },
+  completed: { label: 'Completato', color: colors.success, icon: 'checkmark-circle-outline' },
+  cancelled: { label: 'Annullato', color: colors.error, icon: 'close-circle-outline' },
+  refunded: { label: 'Rimborsato', color: colors.textSecondary, icon: 'arrow-undo-outline' },
+  failed: { label: 'Fallito', color: colors.error, icon: 'alert-circle-outline' },
+});
 
 function formatDate(dateStr: string): string {
   return new Date(dateStr).toLocaleDateString('it-IT', { day: '2-digit', month: 'long', year: 'numeric' });
 }
 
 export default function OrderDetailScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const STATUS_MAP = useMemo(() => getStatusMap(colors), [colors]);
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const topPadding = Platform.OS === 'web' ? 67 : insets.top;
@@ -45,7 +49,7 @@ export default function OrderDetailScreen() {
   if (orderQuery.isLoading) {
     return (
       <View style={[styles.container, styles.centered]}>
-        <ActivityIndicator size="large" color={Colors.dark.accent} />
+        <ActivityIndicator size="large" color={colors.accent} />
       </View>
     );
   }
@@ -53,13 +57,13 @@ export default function OrderDetailScreen() {
   if (!order) {
     return (
       <View style={[styles.container, styles.centered]}>
-        <Ionicons name="alert-circle-outline" size={48} color={Colors.dark.textTertiary} />
+        <Ionicons name="alert-circle-outline" size={48} color={colors.textTertiary} />
         <Text style={styles.emptyText}>Ordine non trovato</Text>
       </View>
     );
   }
 
-  const status = STATUS_MAP[order.status] || { label: order.status, color: Colors.dark.textSecondary, icon: 'help-circle-outline' };
+  const status = STATUS_MAP[order.status] || { label: order.status, color: colors.textSecondary, icon: 'help-circle-outline' };
   const billing = order.billing || {};
   const shippingAddr = order.shipping || {};
 
@@ -67,7 +71,7 @@ export default function OrderDetailScreen() {
     <View style={styles.container}>
       <View style={[styles.header, { paddingTop: topPadding + 4 }]}>
         <Pressable style={styles.backBtn} onPress={() => router.back()}>
-          <Ionicons name="arrow-back" size={22} color={Colors.dark.text} />
+          <Ionicons name="arrow-back" size={22} color={colors.text} />
         </Pressable>
         <Text style={styles.headerTitle}>Ordine #{order.id}</Text>
         <View style={{ width: 40 }} />
@@ -81,8 +85,8 @@ export default function OrderDetailScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            tintColor={Colors.dark.accent}
-            colors={[Colors.dark.accent]}
+            tintColor={colors.accent}
+            colors={[colors.accent]}
           />
         }
       >
@@ -102,7 +106,7 @@ export default function OrderDetailScreen() {
                 {item.image?.src ? (
                   <Image source={{ uri: item.image.src }} style={styles.productImg} contentFit="contain" />
                 ) : (
-                  <Ionicons name="cube-outline" size={20} color={Colors.dark.textTertiary} />
+                  <Ionicons name="cube-outline" size={20} color={colors.textTertiary} />
                 )}
               </View>
               <View style={styles.productInfo}>
@@ -125,7 +129,7 @@ export default function OrderDetailScreen() {
           {(order.shipping_lines || []).map((sl: any) => (
             <View key={sl.id} style={styles.summaryRow}>
               <Text style={styles.summaryLabel}>{sl.method_title}</Text>
-              <Text style={[styles.summaryValue, parseFloat(sl.total) === 0 && { color: Colors.dark.success }]}>
+              <Text style={[styles.summaryValue, parseFloat(sl.total) === 0 && { color: colors.success }]}>
                 {parseFloat(sl.total) === 0 ? 'Gratuita' : `${parseFloat(sl.total).toFixed(2)} €`}
               </Text>
             </View>
@@ -140,7 +144,7 @@ export default function OrderDetailScreen() {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Metodo di pagamento</Text>
           <View style={styles.infoCard}>
-            <Ionicons name="card-outline" size={18} color={Colors.dark.textSecondary} />
+            <Ionicons name="card-outline" size={18} color={colors.textSecondary} />
             <Text style={styles.infoText}>{order.payment_method_title || 'N/A'}</Text>
           </View>
         </View>
@@ -148,7 +152,7 @@ export default function OrderDetailScreen() {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Indirizzo di fatturazione</Text>
           <View style={styles.addressCard}>
-            <Ionicons name="receipt-outline" size={18} color={Colors.dark.accent} />
+            <Ionicons name="receipt-outline" size={18} color={colors.accent} />
             <View style={{ flex: 1 }}>
               <Text style={styles.addressName}>{billing.first_name} {billing.last_name}</Text>
               {billing.company ? <Text style={styles.addressLine}>{billing.company}</Text> : null}
@@ -165,7 +169,7 @@ export default function OrderDetailScreen() {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Indirizzo di spedizione</Text>
           <View style={styles.addressCard}>
-            <Ionicons name="car-outline" size={18} color={Colors.dark.accent} />
+            <Ionicons name="car-outline" size={18} color={colors.accent} />
             <View style={{ flex: 1 }}>
               <Text style={styles.addressName}>{shippingAddr.first_name} {shippingAddr.last_name}</Text>
               {shippingAddr.company ? <Text style={styles.addressLine}>{shippingAddr.company}</Text> : null}
@@ -181,10 +185,10 @@ export default function OrderDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.dark.background,
+    backgroundColor: colors.background,
   },
   centered: {
     alignItems: 'center',
@@ -194,7 +198,7 @@ const styles = StyleSheet.create({
   emptyText: {
     fontSize: 14,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textSecondary,
+    color: colors.textSecondary,
   },
   header: {
     flexDirection: 'row',
@@ -207,14 +211,14 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: Colors.dark.card,
+    backgroundColor: colors.card,
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerTitle: {
     fontSize: 18,
     fontFamily: 'Inter_600SemiBold',
-    color: Colors.dark.text,
+    color: colors.text,
   },
   scroll: {
     flex: 1,
@@ -225,7 +229,7 @@ const styles = StyleSheet.create({
     paddingVertical: 24,
     marginHorizontal: 20,
     marginBottom: 8,
-    backgroundColor: Colors.dark.card,
+    backgroundColor: colors.card,
     borderRadius: 16,
   },
   statusIconWrap: {
@@ -242,7 +246,7 @@ const styles = StyleSheet.create({
   dateText: {
     fontSize: 13,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textSecondary,
+    color: colors.textSecondary,
   },
   section: {
     paddingHorizontal: 20,
@@ -252,14 +256,14 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 16,
     fontFamily: 'Inter_600SemiBold',
-    color: Colors.dark.text,
+    color: colors.text,
     marginBottom: 4,
   },
   productRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: Colors.dark.card,
+    backgroundColor: colors.card,
     borderRadius: 12,
     padding: 12,
   },
@@ -267,7 +271,7 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 8,
-    backgroundColor: '#0A0A0A',
+    backgroundColor: colors.background,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -283,18 +287,18 @@ const styles = StyleSheet.create({
   productName: {
     fontSize: 14,
     fontFamily: 'Inter_500Medium',
-    color: Colors.dark.text,
+    color: colors.text,
     lineHeight: 18,
   },
   productQty: {
     fontSize: 12,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textSecondary,
+    color: colors.textSecondary,
   },
   productPrice: {
     fontSize: 15,
     fontFamily: 'Inter_600SemiBold',
-    color: Colors.dark.text,
+    color: colors.text,
   },
   summaryRow: {
     flexDirection: 'row',
@@ -305,59 +309,59 @@ const styles = StyleSheet.create({
   summaryLabel: {
     fontSize: 14,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textSecondary,
+    color: colors.textSecondary,
   },
   summaryValue: {
     fontSize: 14,
     fontFamily: 'Inter_500Medium',
-    color: Colors.dark.text,
+    color: colors.text,
   },
   divider: {
     height: 1,
-    backgroundColor: Colors.dark.border,
+    backgroundColor: colors.border,
     marginVertical: 8,
   },
   totalLabel: {
     fontSize: 17,
     fontFamily: 'Inter_700Bold',
-    color: Colors.dark.text,
+    color: colors.text,
   },
   totalValue: {
     fontSize: 20,
     fontFamily: 'Inter_700Bold',
-    color: Colors.dark.text,
+    color: colors.text,
   },
   infoCard: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: Colors.dark.card,
+    backgroundColor: colors.card,
     padding: 14,
     borderRadius: 12,
   },
   infoText: {
     fontSize: 14,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textSecondary,
+    color: colors.textSecondary,
   },
   addressCard: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 12,
-    backgroundColor: Colors.dark.card,
+    backgroundColor: colors.card,
     padding: 16,
     borderRadius: 12,
   },
   addressName: {
     fontSize: 15,
     fontFamily: 'Inter_600SemiBold',
-    color: Colors.dark.text,
+    color: colors.text,
     marginBottom: 4,
   },
   addressLine: {
     fontSize: 13,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textSecondary,
+    color: colors.textSecondary,
     lineHeight: 20,
   },
 });

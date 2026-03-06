@@ -23,6 +23,33 @@ const Colors = {
     badge: '#EE3124',
     sale: '#EE3124',
   },
+  light: {
+    background: '#F4F4F4',
+    card: '#FFFFFF',
+    cardElevated: '#ECECEC',
+    text: '#0D0D0D',
+    textSecondary: '#555555',
+    textTertiary: '#888888',
+    accent: '#CC0000',
+    accentDark: '#A80000',
+    accentLight: 'rgba(204, 0, 0, 0.08)',
+    border: '#DEDEDE',
+    borderLight: '#E8E8E8',
+    tint: '#CC0000',
+    tabIconDefault: '#AAAAAA',
+    tabIconSelected: '#CC0000',
+    success: '#2BA84A',
+    warning: '#E08800',
+    error: '#D93025',
+    skeleton: '#E2E2E2',
+    inputBg: '#FFFFFF',
+    overlay: 'rgba(0, 0, 0, 0.45)',
+    badge: '#CC0000',
+    sale: '#CC0000',
+  },
 };
+
+export type ThemeColors = typeof Colors.dark;
+export type ThemeName = 'dark' | 'light';
 
 export default Colors;

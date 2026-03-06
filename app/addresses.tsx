@@ -1,11 +1,12 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useMemo } from 'react';
 import { StyleSheet, Text, View, ScrollView, TextInput, Pressable, ActivityIndicator, Platform, Alert, Modal, KeyboardAvoidingView, Switch } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import Colors from '@/constants/colors';
 import { useAuth } from '@/contexts/AuthContext';
 import AddressAutocomplete from '@/components/AddressAutocomplete';
+import { useTheme } from '@/contexts/ThemeContext';
+import { ThemeColors } from '@/constants/colors';
 
 type AddressType = 'billing' | 'shipping';
 
@@ -87,6 +88,8 @@ function addressesMatch(a: AddressFields, b: AddressFields): boolean {
 }
 
 export default function AddressesScreen() {
+  const { colors, isDark } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const { customer, isLoggedIn, updateCustomer } = useAuth();
   const topPadding = Platform.OS === 'web' ? 67 : insets.top;
@@ -123,7 +126,7 @@ export default function AddressesScreen() {
       setInvoicePec(savedPec);
     }
     setEditMode(type);
-  }, [customer]);
+  }, [customer, billingAddress, shippingAddress, savedVat, savedSdi, savedPec]);
 
   const closeEdit = () => {
     setEditMode(null);
@@ -255,7 +258,7 @@ export default function AddressesScreen() {
   if (!isLoggedIn) {
     return (
       <View style={[styles.container, styles.centered]}>
-        <Ionicons name="lock-closed-outline" size={48} color={Colors.dark.textTertiary} />
+        <Ionicons name="lock-closed-outline" size={48} color={colors.textTertiary} />
         <Text style={styles.emptyText}>Accedi per gestire i tuoi indirizzi</Text>
       </View>
     );
@@ -286,7 +289,7 @@ export default function AddressesScreen() {
           style={[styles.input, isFocused && styles.inputFocused]}
           value={(formData as any)[f.key] || ''}
           onChangeText={v => updateField(f.key, v)}
-          placeholderTextColor={Colors.dark.textTertiary}
+          placeholderTextColor={colors.textTertiary}
           placeholder={f.label}
           keyboardType={f.keyboard || 'default'}
           autoCapitalize={f.key === 'email' ? 'none' : 'sentences'}
@@ -328,13 +331,13 @@ export default function AddressesScreen() {
       <View style={styles.card}>
         <View style={styles.cardHeader}>
           <View style={styles.cardIconWrap}>
-            <Ionicons name="receipt-outline" size={18} color={Colors.dark.accent} />
+            <Ionicons name="receipt-outline" size={18} color={colors.accent} />
           </View>
           <View style={styles.cardTitleWrap}>
             <Text style={styles.cardTitle}>Fatturazione</Text>
             {hasInvoiceData && (
               <View style={styles.invoiceBadge}>
-                <Ionicons name="document-text" size={10} color={Colors.dark.accent} />
+                <Ionicons name="document-text" size={10} color={colors.accent} />
                 <Text style={styles.invoiceBadgeText}>Dati fiscali</Text>
               </View>
             )}
@@ -367,19 +370,19 @@ export default function AddressesScreen() {
           </View>
         ) : (
           <View style={styles.emptyCard}>
-            <Ionicons name="add-circle-outline" size={28} color={Colors.dark.textTertiary} />
+            <Ionicons name="add-circle-outline" size={28} color={colors.textTertiary} />
             <Text style={styles.emptyCardText}>Nessun indirizzo inserito</Text>
           </View>
         )}
 
         <View style={styles.cardActions}>
           <Pressable style={styles.actionBtn} onPress={() => openEdit('billing')}>
-            <Ionicons name={billingFilled ? 'create-outline' : 'add'} size={16} color={Colors.dark.accent} />
+            <Ionicons name={billingFilled ? 'create-outline' : 'add'} size={16} color={colors.accent} />
             <Text style={styles.actionBtnText}>{billingFilled ? 'Modifica' : 'Aggiungi'}</Text>
           </Pressable>
           {hasInvoiceData && (
             <Pressable style={styles.actionBtnDanger} onPress={handleDeleteInvoiceData}>
-              <Ionicons name="trash-outline" size={16} color={Colors.dark.error} />
+              <Ionicons name="trash-outline" size={16} color={colors.error} />
             </Pressable>
           )}
         </View>
@@ -392,21 +395,21 @@ export default function AddressesScreen() {
       <View style={styles.card}>
         <View style={styles.cardHeader}>
           <View style={styles.cardIconWrap}>
-            <Ionicons name="car-outline" size={18} color={Colors.dark.accent} />
+            <Ionicons name="car-outline" size={18} color={colors.accent} />
           </View>
           <Text style={styles.cardTitle}>Spedizione</Text>
         </View>
 
         {sameAddress && shippingFilled ? (
           <View style={styles.sameAddressRow}>
-            <Ionicons name="checkmark-circle" size={18} color={Colors.dark.success} />
+            <Ionicons name="checkmark-circle" size={18} color={colors.success} />
             <Text style={styles.sameAddressText}>Stesso indirizzo di fatturazione</Text>
           </View>
         ) : shippingFilled ? (
           <Text style={styles.addressPreview}>{formatAddress(shippingAddress)}</Text>
         ) : (
           <View style={styles.emptyCard}>
-            <Ionicons name="add-circle-outline" size={28} color={Colors.dark.textTertiary} />
+            <Ionicons name="add-circle-outline" size={28} color={colors.textTertiary} />
             <Text style={styles.emptyCardText}>Nessun indirizzo inserito</Text>
           </View>
         )}
@@ -414,12 +417,12 @@ export default function AddressesScreen() {
         <View style={styles.cardActions}>
           {billingFilled && !sameAddress && (
             <Pressable style={styles.actionBtn} onPress={handleCopyBillingToShipping}>
-              <Ionicons name="copy-outline" size={16} color={Colors.dark.accent} />
+              <Ionicons name="copy-outline" size={16} color={colors.accent} />
               <Text style={styles.actionBtnText}>Usa fatturazione</Text>
             </Pressable>
           )}
           <Pressable style={[styles.actionBtn, { flex: 1 }]} onPress={() => openEdit('shipping')}>
-            <Ionicons name={shippingFilled ? 'create-outline' : 'add'} size={16} color={Colors.dark.accent} />
+            <Ionicons name={shippingFilled ? 'create-outline' : 'add'} size={16} color={colors.accent} />
             <Text style={styles.actionBtnText}>{shippingFilled ? 'Modifica' : 'Aggiungi'}</Text>
           </Pressable>
         </View>
@@ -431,7 +434,7 @@ export default function AddressesScreen() {
     <View style={styles.container}>
       <View style={[styles.header, { paddingTop: topPadding + 4 }]}>
         <Pressable style={styles.backBtn} onPress={() => router.back()}>
-          <Ionicons name="arrow-back" size={22} color={Colors.dark.text} />
+          <Ionicons name="arrow-back" size={22} color={colors.text} />
         </Pressable>
         <Text style={styles.headerTitle}>Indirizzi</Text>
         <View style={{ width: 40 }} />
@@ -463,7 +466,7 @@ export default function AddressesScreen() {
 
           <View style={styles.modalHeader}>
             <Pressable style={styles.modalCloseBtn} onPress={closeEdit}>
-              <Ionicons name="close" size={20} color={Colors.dark.textSecondary} />
+              <Ionicons name="close" size={20} color={colors.textSecondary} />
             </Pressable>
             <Text style={styles.modalTitle}>
               {editMode === 'billing' ? 'Fatturazione' : 'Spedizione'}
@@ -492,7 +495,7 @@ export default function AddressesScreen() {
                   country: billingAddress.country,
                 }));
               }}>
-                <Ionicons name="copy-outline" size={16} color={Colors.dark.accent} />
+                <Ionicons name="copy-outline" size={16} color={colors.accent} />
                 <Text style={styles.copyBillingText}>Copia da fatturazione</Text>
               </Pressable>
             )}
@@ -537,7 +540,7 @@ export default function AddressesScreen() {
                       value={invoiceVat}
                       onChangeText={v => setInvoiceVat(v.replace(/\D/g, '').slice(0, 11))}
                       placeholder="11 cifre"
-                      placeholderTextColor={Colors.dark.textTertiary}
+                      placeholderTextColor={colors.textTertiary}
                       keyboardType="numeric"
                       maxLength={11}
                       onFocus={() => setFocusedField('vat')}
@@ -552,7 +555,7 @@ export default function AddressesScreen() {
                       value={invoiceSdi}
                       onChangeText={v => setInvoiceSdi(v.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 7))}
                       placeholder="7 caratteri"
-                      placeholderTextColor={Colors.dark.textTertiary}
+                      placeholderTextColor={colors.textTertiary}
                       autoCapitalize="characters"
                       maxLength={7}
                       onFocus={() => setFocusedField('sdi')}
@@ -573,7 +576,7 @@ export default function AddressesScreen() {
                       value={invoicePec}
                       onChangeText={setInvoicePec}
                       placeholder="azienda@pec.it"
-                      placeholderTextColor={Colors.dark.textTertiary}
+                      placeholderTextColor={colors.textTertiary}
                       keyboardType="email-address"
                       autoCapitalize="none"
                       onFocus={() => setFocusedField('pec')}
@@ -602,10 +605,10 @@ export default function AddressesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.dark.background,
+    backgroundColor: colors.background,
   },
   centered: {
     alignItems: 'center',
@@ -615,7 +618,7 @@ const styles = StyleSheet.create({
   emptyText: {
     fontSize: 14,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textSecondary,
+    color: colors.textSecondary,
   },
   header: {
     flexDirection: 'row',
@@ -628,34 +631,36 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: Colors.dark.card,
+    backgroundColor: colors.card,
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerTitle: {
     fontSize: 18,
     fontFamily: 'Inter_600SemiBold',
-    color: Colors.dark.text,
+    color: colors.text,
   },
   scroll: {
     flex: 1,
   },
   card: {
-    backgroundColor: Colors.dark.card,
+    backgroundColor: colors.card,
     borderRadius: 16,
-    padding: 18,
-    gap: 14,
+    padding: 16,
+    gap: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
   cardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 12,
   },
   cardIconWrap: {
     width: 36,
     height: 36,
     borderRadius: 10,
-    backgroundColor: Colors.dark.accentLight,
+    backgroundColor: colors.accentLight,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -668,107 +673,103 @@ const styles = StyleSheet.create({
   cardTitle: {
     fontSize: 16,
     fontFamily: 'Inter_600SemiBold',
-    color: Colors.dark.text,
+    color: colors.text,
   },
   invoiceBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: Colors.dark.accentLight,
+    backgroundColor: colors.accentLight,
     paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
+    paddingVertical: 2,
+    borderRadius: 6,
   },
   invoiceBadgeText: {
     fontSize: 10,
     fontFamily: 'Inter_600SemiBold',
-    color: Colors.dark.accent,
+    color: colors.accent,
   },
   cardBody: {
-    gap: 12,
+    gap: 10,
   },
   addressPreview: {
     fontSize: 14,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textSecondary,
-    lineHeight: 22,
-    paddingLeft: 46,
+    color: colors.textSecondary,
+    lineHeight: 20,
   },
   invoicePreview: {
-    paddingLeft: 46,
+    backgroundColor: colors.background,
+    borderRadius: 8,
+    padding: 10,
     gap: 4,
-    paddingTop: 4,
-    borderTopWidth: 1,
-    borderTopColor: Colors.dark.border,
   },
   invoicePreviewRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
   },
   invoiceLabel: {
     fontSize: 12,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textTertiary,
+    color: colors.textTertiary,
   },
   invoiceValue: {
-    fontSize: 13,
-    fontFamily: 'Inter_600SemiBold',
-    color: Colors.dark.text,
+    fontSize: 12,
+    fontFamily: 'Inter_500Medium',
+    color: colors.textSecondary,
   },
   emptyCard: {
+    paddingVertical: 12,
     alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 20,
     gap: 8,
   },
   emptyCardText: {
-    fontSize: 14,
+    fontSize: 13,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textTertiary,
+    color: colors.textTertiary,
   },
   cardActions: {
     flexDirection: 'row',
-    gap: 8,
+    gap: 10,
+    marginTop: 4,
   },
   actionBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    flex: 1,
-    paddingVertical: 12,
-    borderRadius: 12,
-    backgroundColor: Colors.dark.accentLight,
+    backgroundColor: colors.accentLight,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 10,
   },
   actionBtnText: {
-    fontSize: 14,
+    fontSize: 13,
     fontFamily: 'Inter_600SemiBold',
-    color: Colors.dark.accent,
+    color: colors.accent,
   },
   actionBtnDanger: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    backgroundColor: `${Colors.dark.error}15`,
+    width: 40,
+    height: 40,
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: `${colors.error}10`,
+    borderRadius: 10,
   },
   sameAddressRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    paddingLeft: 46,
-    paddingVertical: 8,
+    paddingVertical: 4,
   },
   sameAddressText: {
-    fontSize: 14,
+    fontSize: 13,
     fontFamily: 'Inter_500Medium',
-    color: Colors.dark.success,
+    color: colors.success,
   },
   modalContainer: {
     flex: 1,
-    backgroundColor: Colors.dark.background,
+    backgroundColor: colors.background,
   },
   dragIndicatorWrap: {
     alignItems: 'center',
@@ -779,62 +780,59 @@ const styles = StyleSheet.create({
     width: 36,
     height: 4,
     borderRadius: 2,
-    backgroundColor: Colors.dark.border,
+    backgroundColor: colors.border,
   },
   modalHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingTop: 4,
-    paddingBottom: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.dark.border,
+    paddingHorizontal: 16,
+    paddingBottom: 12,
   },
   modalCloseBtn: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: Colors.dark.card,
+    backgroundColor: colors.card,
     alignItems: 'center',
     justifyContent: 'center',
   },
   modalTitle: {
     fontSize: 17,
     fontFamily: 'Inter_600SemiBold',
-    color: Colors.dark.text,
+    color: colors.text,
   },
   modalScroll: {
     flex: 1,
   },
   modalContent: {
     padding: 20,
-    paddingBottom: 40,
     gap: 16,
+    paddingBottom: 40,
   },
   copyBillingBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
+    backgroundColor: colors.accentLight,
     paddingVertical: 12,
     borderRadius: 12,
-    backgroundColor: Colors.dark.accentLight,
+    marginBottom: 8,
   },
   copyBillingText: {
     fontSize: 14,
     fontFamily: 'Inter_600SemiBold',
-    color: Colors.dark.accent,
+    color: colors.accent,
   },
   sectionLabel: {
-    fontSize: 13,
+    fontSize: 16,
     fontFamily: 'Inter_600SemiBold',
-    color: Colors.dark.textSecondary,
-    textTransform: 'uppercase' as const,
-    letterSpacing: 0.5,
+    color: colors.text,
+    marginBottom: -4,
   },
   formFields: {
-    gap: 14,
+    gap: 12,
   },
   fieldRow: {
     flexDirection: 'row',
@@ -849,68 +847,68 @@ const styles = StyleSheet.create({
   inputLabel: {
     fontSize: 13,
     fontFamily: 'Inter_500Medium',
-    color: Colors.dark.textSecondary,
+    color: colors.textSecondary,
   },
   input: {
-    backgroundColor: Colors.dark.card,
+    backgroundColor: colors.card,
     borderRadius: 12,
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     paddingVertical: 14,
     fontSize: 15,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.text,
-    borderWidth: 1.5,
-    borderColor: Colors.dark.border,
+    color: colors.text,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
   inputFocused: {
-    borderColor: Colors.dark.accent,
+    borderColor: colors.accent,
   },
   invoiceDivider: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    marginTop: 8,
+    paddingVertical: 8,
   },
   dividerLine: {
     flex: 1,
     height: 1,
-    backgroundColor: Colors.dark.border,
+    backgroundColor: colors.border,
   },
   dividerLabel: {
     fontSize: 12,
-    fontFamily: 'Inter_600SemiBold',
-    color: Colors.dark.textSecondary,
-    textTransform: 'uppercase' as const,
-    letterSpacing: 0.5,
+    fontFamily: 'Inter_500Medium',
+    color: colors.textTertiary,
   },
   invoiceHint: {
     fontSize: 13,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textTertiary,
+    color: colors.textTertiary,
     textAlign: 'center',
+    marginTop: -4,
+    marginBottom: 4,
   },
   orDivider: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    paddingVertical: 2,
+    gap: 10,
+    paddingVertical: 4,
   },
   orLine: {
     flex: 1,
     height: 1,
-    backgroundColor: Colors.dark.border,
+    backgroundColor: colors.border,
+    opacity: 0.5,
   },
   orText: {
-    fontSize: 12,
+    fontSize: 11,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textTertiary,
+    color: colors.textTertiary,
   },
   saveBtn: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Colors.dark.accent,
+    backgroundColor: colors.accent,
     paddingVertical: 16,
     borderRadius: 14,
+    alignItems: 'center',
     marginTop: 8,
   },
   saveBtnDisabled: {

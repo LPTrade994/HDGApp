@@ -1,10 +1,11 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useMemo } from 'react';
 import { StyleSheet, Text, View, TextInput, FlatList, Pressable, ActivityIndicator, Platform, Modal, ScrollView, KeyboardAvoidingView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams } from 'expo-router';
-import Colors from '@/constants/colors';
+import { ThemeColors } from '@/constants/colors';
+import { useTheme } from '@/contexts/ThemeContext';
 import ProductCard from '@/components/ProductCard';
 import SkeletonLoader, { ProductCardSkeleton } from '@/components/SkeletonLoader';
 import { getQueryFn } from '@/lib/query-client';
@@ -46,6 +47,8 @@ const PRODUCT_TYPE_OPTIONS: { id: string; label: string; icon: string }[] = [
 ];
 
 export default function SearchScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ categoryId?: string; categoryName?: string; sort?: string; onSale?: string; stockStatus?: string; q?: string; productIds?: string }>();
   const topPadding = Platform.OS === 'web' ? 67 : insets.top;
@@ -262,11 +265,11 @@ export default function SearchScreen() {
       <View style={[styles.header, { paddingTop: topPadding + 12 }]}>
         <View style={styles.searchRow}>
           <View style={styles.searchBar}>
-            <Ionicons name="search" size={18} color={Colors.dark.textTertiary} />
+            <Ionicons name="search" size={18} color={colors.textTertiary} />
             <TextInput
               style={styles.searchInput}
               placeholder="Cerca prodotti..."
-              placeholderTextColor={Colors.dark.textTertiary}
+              placeholderTextColor={colors.textTertiary}
               value={searchText}
               onChangeText={(text) => { setSearchText(text); if (productIds) setProductIds(''); }}
               returnKeyType="search"
@@ -274,12 +277,12 @@ export default function SearchScreen() {
             />
             {searchText.length > 0 && (
               <Pressable onPress={() => setSearchText('')}>
-                <Ionicons name="close-circle" size={18} color={Colors.dark.textTertiary} />
+                <Ionicons name="close-circle" size={18} color={colors.textTertiary} />
               </Pressable>
             )}
           </View>
           <Pressable onPress={openFilters} style={styles.filterBtn} testID="filter-button">
-            <Ionicons name="options-outline" size={20} color={activeFilterCount > 0 ? Colors.dark.accent : Colors.dark.textSecondary} />
+            <Ionicons name="options-outline" size={20} color={activeFilterCount > 0 ? colors.accent : colors.textSecondary} />
             {activeFilterCount > 0 && (
               <View style={styles.filterBadge}>
                 <Text style={styles.filterBadgeText}>{activeFilterCount}</Text>
@@ -350,14 +353,14 @@ export default function SearchScreen() {
             </View>
           ) : (
             <View style={styles.empty}>
-              <Ionicons name="search-outline" size={48} color={Colors.dark.textTertiary} />
+              <Ionicons name="search-outline" size={48} color={colors.textTertiary} />
               <Text style={styles.emptyText}>Nessun prodotto trovato</Text>
             </View>
           )
         }
         ListFooterComponent={
           productsQuery.isFetching && page > 1 ? (
-            <ActivityIndicator color={Colors.dark.accent} style={{ padding: 20 }} />
+            <ActivityIndicator color={colors.accent} style={{ padding: 20 }} />
           ) : null
         }
       />
@@ -372,7 +375,7 @@ export default function SearchScreen() {
           <View style={styles.modalHeader}>
             <Text style={styles.modalTitle}>Filtri</Text>
             <Pressable onPress={() => setShowFilters(false)} style={styles.modalCloseBtn}>
-              <Ionicons name="close" size={18} color={Colors.dark.text} />
+              <Ionicons name="close" size={18} color={colors.text} />
             </Pressable>
           </View>
           <ScrollView style={styles.modalScroll} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
@@ -400,7 +403,7 @@ export default function SearchScreen() {
                   style={[styles.platformOption, !tempPlatform && styles.platformOptionActive]}
                   onPress={() => setTempPlatform('')}
                 >
-                  <Ionicons name="apps-outline" size={18} color={!tempPlatform ? Colors.dark.accent : Colors.dark.textSecondary} />
+                  <Ionicons name="apps-outline" size={18} color={!tempPlatform ? colors.accent : colors.textSecondary} />
                   <Text style={[styles.platformOptionText, !tempPlatform && styles.platformOptionTextActive]}>Tutte</Text>
                 </Pressable>
                 {PLATFORM_OPTIONS.map((p) => (
@@ -409,7 +412,7 @@ export default function SearchScreen() {
                     style={[styles.platformOption, tempPlatform === p.id && styles.platformOptionActive]}
                     onPress={() => setTempPlatform(tempPlatform === p.id ? '' : p.id)}
                   >
-                    <Ionicons name={p.icon as any} size={18} color={tempPlatform === p.id ? Colors.dark.accent : Colors.dark.textSecondary} />
+                    <Ionicons name={p.icon as any} size={18} color={tempPlatform === p.id ? colors.accent : colors.textSecondary} />
                     <Text style={[styles.platformOptionText, tempPlatform === p.id && styles.platformOptionTextActive]}>{p.label}</Text>
                   </Pressable>
                 ))}
@@ -423,7 +426,7 @@ export default function SearchScreen() {
                   style={[styles.platformOption, !tempProductType && styles.platformOptionActive]}
                   onPress={() => setTempProductType('')}
                 >
-                  <Ionicons name="grid-outline" size={18} color={!tempProductType ? Colors.dark.accent : Colors.dark.textSecondary} />
+                  <Ionicons name="grid-outline" size={18} color={!tempProductType ? colors.accent : colors.textSecondary} />
                   <Text style={[styles.platformOptionText, !tempProductType && styles.platformOptionTextActive]}>Tutti</Text>
                 </Pressable>
                 {PRODUCT_TYPE_OPTIONS.map((t) => (
@@ -432,7 +435,7 @@ export default function SearchScreen() {
                     style={[styles.platformOption, tempProductType === t.id && styles.platformOptionActive]}
                     onPress={() => setTempProductType(tempProductType === t.id ? '' : t.id)}
                   >
-                    <Ionicons name={t.icon as any} size={18} color={tempProductType === t.id ? Colors.dark.accent : Colors.dark.textSecondary} />
+                    <Ionicons name={t.icon as any} size={18} color={tempProductType === t.id ? colors.accent : colors.textSecondary} />
                     <Text style={[styles.platformOptionText, tempProductType === t.id && styles.platformOptionTextActive]}>{t.label}</Text>
                   </Pressable>
                 ))}
@@ -447,7 +450,7 @@ export default function SearchScreen() {
                   <TextInput
                     style={styles.priceInput}
                     placeholder="0"
-                    placeholderTextColor={Colors.dark.textTertiary}
+                    placeholderTextColor={colors.textTertiary}
                     value={tempMinPrice}
                     onChangeText={setTempMinPrice}
                     keyboardType="numeric"
@@ -461,7 +464,7 @@ export default function SearchScreen() {
                   <TextInput
                     style={styles.priceInput}
                     placeholder="∞"
-                    placeholderTextColor={Colors.dark.textTertiary}
+                    placeholderTextColor={colors.textTertiary}
                     value={tempMaxPrice}
                     onChangeText={setTempMaxPrice}
                     keyboardType="numeric"
@@ -482,13 +485,13 @@ export default function SearchScreen() {
                     <Ionicons
                       name={opt.icon as any}
                       size={18}
-                      color={tempAvailability === opt.value ? Colors.dark.accent : Colors.dark.textSecondary}
+                      color={tempAvailability === opt.value ? colors.accent : colors.textSecondary}
                     />
                     <Text style={[styles.availabilityOptionText, tempAvailability === opt.value && styles.availabilityOptionTextActive]}>
                       {opt.label}
                     </Text>
                     {tempAvailability === opt.value && (
-                      <Ionicons name="checkmark" size={18} color={Colors.dark.accent} style={{ marginLeft: 'auto' }} />
+                      <Ionicons name="checkmark" size={18} color={colors.accent} style={{ marginLeft: 'auto' }} />
                     )}
                   </Pressable>
                 ))}
@@ -510,10 +513,10 @@ export default function SearchScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.dark.background,
+    backgroundColor: colors.background,
   },
   header: {
     paddingHorizontal: 20,
@@ -528,15 +531,17 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#141414',
+    backgroundColor: colors.inputBg,
     borderRadius: 12,
     paddingHorizontal: 14,
     height: 44,
     gap: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
   searchInput: {
     flex: 1,
-    color: Colors.dark.text,
+    color: colors.text,
     fontSize: 15,
     fontFamily: 'Inter_400Regular',
   },
@@ -544,9 +549,11 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 12,
-    backgroundColor: '#141414',
+    backgroundColor: colors.inputBg,
     alignItems: 'center',
     justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: colors.border,
   },
   filterBadge: {
     position: 'absolute',
@@ -555,7 +562,7 @@ const styles = StyleSheet.create({
     width: 16,
     height: 16,
     borderRadius: 8,
-    backgroundColor: Colors.dark.accent,
+    backgroundColor: colors.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -578,24 +585,24 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     height: 34,
     borderRadius: 17,
-    backgroundColor: '#141414',
+    backgroundColor: colors.card,
     borderWidth: 1,
-    borderColor: Colors.dark.border,
+    borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
   filterChipActive: {
-    backgroundColor: 'rgba(238, 49, 36, 0.12)',
-    borderColor: Colors.dark.accent,
+    backgroundColor: colors.accentLight,
+    borderColor: colors.accent,
   },
   filterChipText: {
     fontSize: 13,
     fontFamily: 'Inter_500Medium',
-    color: Colors.dark.textSecondary,
+    color: colors.textSecondary,
     includeFontPadding: false,
   },
   filterChipTextActive: {
-    color: Colors.dark.accent,
+    color: colors.accent,
     fontFamily: 'Inter_600SemiBold',
   },
   gridContent: {
@@ -624,11 +631,11 @@ const styles = StyleSheet.create({
   emptyText: {
     fontSize: 16,
     fontFamily: 'Inter_500Medium',
-    color: Colors.dark.textTertiary,
+    color: colors.textTertiary,
   },
   modalContainer: {
     flex: 1,
-    backgroundColor: Colors.dark.background,
+    backgroundColor: colors.background,
   },
   modalHeader: {
     flexDirection: 'row',
@@ -638,18 +645,18 @@ const styles = StyleSheet.create({
     paddingTop: 20,
     paddingBottom: 16,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.dark.border,
+    borderBottomColor: colors.border,
   },
   modalTitle: {
     fontSize: 22,
     fontFamily: 'Inter_700Bold',
-    color: Colors.dark.text,
+    color: colors.text,
   },
   modalCloseBtn: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: 'rgba(255,255,255,0.1)',
+    backgroundColor: colors.cardElevated,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -663,7 +670,7 @@ const styles = StyleSheet.create({
   filterSectionTitle: {
     fontSize: 16,
     fontFamily: 'Inter_600SemiBold',
-    color: Colors.dark.text,
+    color: colors.text,
     marginBottom: 14,
   },
   filterOptionsGrid: {
@@ -675,21 +682,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     paddingVertical: 10,
     borderRadius: 20,
-    backgroundColor: '#141414',
+    backgroundColor: colors.card,
     borderWidth: 1,
-    borderColor: Colors.dark.border,
+    borderColor: colors.border,
   },
   filterOptionActive: {
-    backgroundColor: Colors.dark.accentLight,
-    borderColor: Colors.dark.accent,
+    backgroundColor: colors.accentLight,
+    borderColor: colors.accent,
   },
   filterOptionText: {
     fontSize: 14,
     fontFamily: 'Inter_500Medium',
-    color: Colors.dark.textSecondary,
+    color: colors.textSecondary,
   },
   filterOptionTextActive: {
-    color: Colors.dark.accent,
+    color: colors.accent,
   },
   platformOption: {
     flexDirection: 'row',
@@ -698,21 +705,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 20,
-    backgroundColor: '#141414',
+    backgroundColor: colors.card,
     borderWidth: 1,
-    borderColor: Colors.dark.border,
+    borderColor: colors.border,
   },
   platformOptionActive: {
-    backgroundColor: Colors.dark.accentLight,
-    borderColor: Colors.dark.accent,
+    backgroundColor: colors.accentLight,
+    borderColor: colors.accent,
   },
   platformOptionText: {
     fontSize: 14,
     fontFamily: 'Inter_500Medium',
-    color: Colors.dark.textSecondary,
+    color: colors.textSecondary,
   },
   platformOptionTextActive: {
-    color: Colors.dark.accent,
+    color: colors.accent,
     fontFamily: 'Inter_600SemiBold',
   },
   priceRow: {
@@ -726,25 +733,25 @@ const styles = StyleSheet.create({
   priceLabel: {
     fontSize: 12,
     fontFamily: 'Inter_500Medium',
-    color: Colors.dark.textTertiary,
+    color: colors.textTertiary,
     marginBottom: 6,
   },
   priceInput: {
-    backgroundColor: '#141414',
+    backgroundColor: colors.inputBg,
     borderRadius: 12,
     paddingHorizontal: 14,
     height: 44,
-    color: Colors.dark.text,
+    color: colors.text,
     fontSize: 15,
     fontFamily: 'Inter_500Medium',
     borderWidth: 1,
-    borderColor: Colors.dark.border,
+    borderColor: colors.border,
   },
   priceDash: {
     paddingTop: 18,
   },
   priceDashText: {
-    color: Colors.dark.textTertiary,
+    color: colors.textTertiary,
     fontSize: 16,
   },
   categoryList: {
@@ -759,15 +766,15 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   categoryOptionActive: {
-    backgroundColor: 'rgba(238, 49, 36, 0.08)',
+    backgroundColor: colors.accentLight,
   },
   categoryOptionText: {
     fontSize: 15,
     fontFamily: 'Inter_500Medium',
-    color: Colors.dark.textSecondary,
+    color: colors.textSecondary,
   },
   categoryOptionTextActive: {
-    color: Colors.dark.accent,
+    color: colors.accent,
     fontFamily: 'Inter_600SemiBold',
   },
   availabilityList: {
@@ -782,15 +789,15 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   availabilityOptionActive: {
-    backgroundColor: 'rgba(238, 49, 36, 0.08)',
+    backgroundColor: colors.accentLight,
   },
   availabilityOptionText: {
     fontSize: 15,
     fontFamily: 'Inter_500Medium',
-    color: Colors.dark.textSecondary,
+    color: colors.textSecondary,
   },
   availabilityOptionTextActive: {
-    color: Colors.dark.accent,
+    color: colors.accent,
     fontFamily: 'Inter_600SemiBold',
   },
   modalFooter: {
@@ -800,28 +807,28 @@ const styles = StyleSheet.create({
     paddingBottom: 34,
     gap: 12,
     borderTopWidth: 1,
-    borderTopColor: Colors.dark.border,
+    borderTopColor: colors.border,
   },
   resetBtn: {
     flex: 1,
     height: 50,
     borderRadius: 14,
-    backgroundColor: '#141414',
+    backgroundColor: colors.card,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: Colors.dark.border,
+    borderColor: colors.border,
   },
   resetBtnText: {
     fontSize: 15,
     fontFamily: 'Inter_600SemiBold',
-    color: Colors.dark.text,
+    color: colors.text,
   },
   applyBtn: {
     flex: 2,
     height: 50,
     borderRadius: 14,
-    backgroundColor: Colors.dark.accent,
+    backgroundColor: colors.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },

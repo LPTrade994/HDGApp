@@ -7,12 +7,13 @@ import { useRef, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
 import * as WebBrowser from 'expo-web-browser';
-import Colors from '@/constants/colors';
+import { ThemeColors } from '@/constants/colors';
 import { useCart, CartItem } from '@/contexts/CartContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { decodeHtml } from '@/lib/utils';
 import { apiRequest, getQueryFn } from '@/lib/query-client';
 import ProductCard from '@/components/ProductCard';
+import { useTheme } from '@/contexts/ThemeContext';
 
 const EXPRESS_GATEWAYS = ['revolut_payment_request', 'ppcp-gateway'];
 
@@ -31,6 +32,8 @@ const SWIPE_THRESHOLD = -80;
 const DELETE_THRESHOLD = -160;
 
 function CartItemRow({ item }: { item: CartItem }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { updateQuantity, removeItem } = useCart();
   const price = parseFloat(item.price || '0');
   const minusScale = useScaleAnimation();
@@ -128,7 +131,7 @@ function CartItemRow({ item }: { item: CartItem }) {
             <Image source={{ uri: item.image }} style={styles.itemImage} contentFit="contain" transition={200} />
           ) : (
             <View style={styles.itemImagePlaceholder}>
-              <Ionicons name="image-outline" size={24} color={Colors.dark.textTertiary} />
+              <Ionicons name="image-outline" size={24} color={colors.textTertiary} />
             </View>
           )}
         </View>
@@ -143,7 +146,7 @@ function CartItemRow({ item }: { item: CartItem }) {
                 onPressOut={minusScale.onPressOut}
                 onPress={() => handleQuantityChange(item.quantity - 1)}
               >
-                <Ionicons name="remove" size={16} color={Colors.dark.text} />
+                <Ionicons name="remove" size={16} color={colors.text} />
               </Pressable>
             </Animated.View>
             <Text style={styles.qtyText}>{item.quantity}</Text>
@@ -154,7 +157,7 @@ function CartItemRow({ item }: { item: CartItem }) {
                 onPressOut={plusScale.onPressOut}
                 onPress={() => handleQuantityChange(item.quantity + 1)}
               >
-                <Ionicons name="add" size={16} color={Colors.dark.text} />
+                <Ionicons name="add" size={16} color={colors.text} />
               </Pressable>
             </Animated.View>
           </View>
@@ -167,7 +170,7 @@ function CartItemRow({ item }: { item: CartItem }) {
             style={styles.removeBtn}
             hitSlop={8}
           >
-            <Ionicons name="trash-outline" size={18} color={Colors.dark.textTertiary} />
+            <Ionicons name="trash-outline" size={18} color={colors.textTertiary} />
           </Pressable>
         </Animated.View>
       </Animated.View>
@@ -176,6 +179,8 @@ function CartItemRow({ item }: { item: CartItem }) {
 }
 
 function CrossSellSection({ cartItemIds }: { cartItemIds: number[] }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { items: cartItems } = useCart();
   const cartIdSet = useMemo(() => new Set(cartItems.map(i => i.id)), [cartItems]);
 
@@ -223,6 +228,8 @@ function CrossSellSection({ cartItemIds }: { cartItemIds: number[] }) {
 }
 
 export default function CartScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const { items, total, itemCount, clearCart } = useCart();
   const { isLoggedIn, customer } = useAuth();
@@ -308,7 +315,7 @@ export default function CartScreen() {
 
       {items.length === 0 ? (
         <View style={styles.empty}>
-          <Ionicons name="cart-outline" size={64} color={Colors.dark.textTertiary} />
+          <Ionicons name="cart-outline" size={64} color={colors.textTertiary} />
           <Text style={styles.emptyTitle}>Il carrello &egrave; vuoto</Text>
           <Text style={styles.emptySubtitle}>Aggiungi prodotti per iniziare</Text>
           <Pressable style={styles.shopBtn} onPress={() => router.push('/(tabs)/search')}>
@@ -400,7 +407,7 @@ export default function CartScreen() {
                 </Animated.View>
                 <Animated.View style={{ transform: [{ scale: loginCheckoutScale.scale }] }}>
                   <Pressable style={styles.loginCheckoutBtn} onPress={() => router.push('/(auth)/login')} onPressIn={loginCheckoutScale.onPressIn} onPressOut={loginCheckoutScale.onPressOut}>
-                    <Ionicons name="log-in-outline" size={18} color={Colors.dark.accent} />
+                    <Ionicons name="log-in-outline" size={18} color={colors.accent} />
                     <Text style={styles.loginCheckoutBtnText}>Accedi per il checkout</Text>
                   </Pressable>
                 </Animated.View>
@@ -413,10 +420,10 @@ export default function CartScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.dark.background,
+    backgroundColor: colors.background,
   },
   header: {
     flexDirection: 'row',
@@ -428,12 +435,12 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 28,
     fontFamily: 'Inter_700Bold',
-    color: Colors.dark.text,
+    color: colors.text,
   },
   clearBtn: {
     fontSize: 14,
     fontFamily: 'Inter_500Medium',
-    color: Colors.dark.accent,
+    color: colors.accent,
   },
   empty: {
     flex: 1,
@@ -445,16 +452,16 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 20,
     fontFamily: 'Inter_600SemiBold',
-    color: Colors.dark.text,
+    color: colors.text,
     marginTop: 8,
   },
   emptySubtitle: {
     fontSize: 14,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textSecondary,
+    color: colors.textSecondary,
   },
   shopBtn: {
-    backgroundColor: Colors.dark.accent,
+    backgroundColor: colors.accent,
     paddingHorizontal: 24,
     paddingVertical: 12,
     borderRadius: 24,
@@ -479,7 +486,7 @@ const styles = StyleSheet.create({
     top: 0,
     bottom: 0,
     width: 90,
-    backgroundColor: Colors.dark.error,
+    backgroundColor: colors.error,
     borderRadius: 12,
     justifyContent: 'center',
     alignItems: 'center',
@@ -500,7 +507,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     paddingVertical: 14,
     gap: 14,
-    backgroundColor: Colors.dark.background,
+    backgroundColor: colors.background,
   },
   itemRow: {
     flexDirection: 'row',
@@ -512,7 +519,7 @@ const styles = StyleSheet.create({
     height: 80,
     borderRadius: 12,
     overflow: 'hidden',
-    backgroundColor: Colors.dark.card,
+    backgroundColor: colors.card,
   },
   itemImage: {
     width: '100%',
@@ -531,13 +538,13 @@ const styles = StyleSheet.create({
   itemName: {
     fontSize: 14,
     fontFamily: 'Inter_500Medium',
-    color: Colors.dark.text,
+    color: colors.text,
     lineHeight: 18,
   },
   itemPrice: {
     fontSize: 16,
     fontFamily: 'Inter_700Bold',
-    color: Colors.dark.accent,
+    color: colors.accent,
   },
   quantityRow: {
     flexDirection: 'row',
@@ -549,14 +556,14 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: Colors.dark.cardElevated,
+    backgroundColor: colors.cardElevated,
     alignItems: 'center',
     justifyContent: 'center',
   },
   qtyText: {
     fontSize: 15,
     fontFamily: 'Inter_600SemiBold',
-    color: Colors.dark.text,
+    color: colors.text,
     minWidth: 20,
     textAlign: 'center',
   },
@@ -566,13 +573,13 @@ const styles = StyleSheet.create({
   },
   separator: {
     height: 1,
-    backgroundColor: Colors.dark.border,
+    backgroundColor: colors.border,
   },
   footer: {
     paddingHorizontal: 20,
     paddingTop: 16,
     borderTopWidth: 1,
-    borderTopColor: Colors.dark.border,
+    borderTopColor: colors.border,
     gap: 8,
   },
   summaryRow: {
@@ -583,42 +590,42 @@ const styles = StyleSheet.create({
   summaryLabel: {
     fontSize: 14,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textSecondary,
+    color: colors.textSecondary,
   },
   summaryValue: {
     fontSize: 14,
     fontFamily: 'Inter_500Medium',
-    color: Colors.dark.text,
+    color: colors.text,
   },
   freeShipping: {
-    color: Colors.dark.success,
+    color: colors.success,
   },
   shippingHint: {
     fontSize: 12,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.accent,
+    color: colors.accent,
   },
   divider: {
     height: 1,
-    backgroundColor: Colors.dark.border,
+    backgroundColor: colors.border,
     marginVertical: 4,
   },
   totalLabel: {
     fontSize: 18,
     fontFamily: 'Inter_700Bold',
-    color: Colors.dark.text,
+    color: colors.text,
   },
   totalValue: {
     fontSize: 20,
     fontFamily: 'Inter_700Bold',
-    color: Colors.dark.text,
+    color: colors.text,
   },
   checkoutBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: Colors.dark.accent,
+    backgroundColor: colors.accent,
     paddingVertical: 16,
     borderRadius: 14,
     marginTop: 8,
@@ -641,12 +648,12 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: Colors.dark.accent,
+    borderColor: colors.accent,
   },
   loginCheckoutBtnText: {
     fontSize: 15,
     fontFamily: 'Inter_600SemiBold',
-    color: Colors.dark.accent,
+    color: colors.accent,
   },
   expressSection: {
     gap: 8,
@@ -661,59 +668,69 @@ const styles = StyleSheet.create({
   expressDividerLine: {
     flex: 1,
     height: 1,
-    backgroundColor: Colors.dark.border,
+    backgroundColor: colors.border,
   },
   expressDividerText: {
     fontSize: 11,
     fontFamily: 'Inter_600SemiBold',
-    color: Colors.dark.textTertiary,
+    color: colors.textTertiary,
     letterSpacing: 0.5,
     textTransform: 'uppercase',
   },
   expressSubtitle: {
     fontSize: 12,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textSecondary,
+    color: colors.textSecondary,
     textAlign: 'center',
-    marginBottom: 2,
+    marginBottom: 4,
   },
   expressBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#1a1a2e',
-    borderWidth: 1,
-    borderColor: Colors.dark.border,
-    borderRadius: 14,
-    paddingVertical: 13,
-    gap: 8,
+    backgroundColor: '#000',
+    paddingVertical: 14,
+    borderRadius: 12,
+    gap: 10,
+    position: 'relative',
   },
   expressBtnLoading: {
     opacity: 0.7,
   },
   expressBtnText: {
+    color: '#fff',
     fontSize: 15,
     fontFamily: 'Inter_600SemiBold',
-    color: Colors.dark.text,
   },
   expressBadge: {
     position: 'absolute',
+    top: -6,
     right: 12,
+    backgroundColor: colors.warning,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: colors.background,
   },
   expressBadgeText: {
-    fontSize: 14,
+    fontSize: 10,
   },
   crossSellSection: {
     marginTop: 24,
-    paddingBottom: 8,
+    paddingTop: 16,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
   },
   crossSellTitle: {
     fontSize: 18,
     fontFamily: 'Inter_700Bold',
-    color: Colors.dark.text,
-    marginBottom: 14,
+    color: colors.text,
+    marginBottom: 16,
   },
   crossSellList: {
-    paddingRight: 4,
+    paddingBottom: 8,
   },
 });

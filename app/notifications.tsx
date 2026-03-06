@@ -1,11 +1,15 @@
 import { StyleSheet, Text, View, ScrollView, Pressable, Switch, Platform } from 'react-native';
+import { useMemo } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import Colors from '@/constants/colors';
 import { useNotifications } from '@/contexts/NotificationContext';
+import { useTheme } from '@/contexts/ThemeContext';
+import { ThemeColors } from '@/constants/colors';
 
 export default function NotificationsScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const topPadding = Platform.OS === 'web' ? 67 : insets.top;
   const { permissionGranted, prefs, updatePref, requestPermission } = useNotifications();
@@ -14,7 +18,7 @@ export default function NotificationsScreen() {
     <View style={styles.container}>
       <View style={[styles.header, { paddingTop: topPadding + 4 }]}>
         <Pressable style={styles.backBtn} onPress={() => router.back()}>
-          <Ionicons name="arrow-back" size={22} color={Colors.dark.text} />
+          <Ionicons name="arrow-back" size={22} color={colors.text} />
         </Pressable>
         <Text style={styles.headerTitle}>Notifiche</Text>
         <View style={{ width: 40 }} />
@@ -24,7 +28,7 @@ export default function NotificationsScreen() {
         {permissionGranted === false && Platform.OS !== 'web' && (
           <View style={styles.permissionCard}>
             <View style={styles.permissionIconWrap}>
-              <Ionicons name="notifications-off-outline" size={32} color={Colors.dark.warning} />
+              <Ionicons name="notifications-off-outline" size={32} color={colors.warning} />
             </View>
             <Text style={styles.permissionTitle}>Notifiche disabilitate</Text>
             <Text style={styles.permissionText}>
@@ -39,7 +43,7 @@ export default function NotificationsScreen() {
 
         {permissionGranted === true && Platform.OS !== 'web' && (
           <View style={styles.statusCard}>
-            <View style={[styles.statusDot, { backgroundColor: Colors.dark.success }]} />
+            <View style={[styles.statusDot, { backgroundColor: colors.success }]} />
             <Text style={styles.statusText}>Notifiche attive</Text>
           </View>
         )}
@@ -62,7 +66,7 @@ export default function NotificationsScreen() {
               <Switch
                 value={prefs.ordersEnabled}
                 onValueChange={v => updatePref('ordersEnabled', v)}
-                trackColor={{ false: Colors.dark.card, true: Colors.dark.accent }}
+                trackColor={{ false: colors.card, true: colors.accent }}
                 thumbColor="#fff"
               />
             </View>
@@ -71,8 +75,8 @@ export default function NotificationsScreen() {
 
             <View style={styles.prefItem}>
               <View style={styles.prefLeft}>
-                <View style={[styles.prefIcon, { backgroundColor: `${Colors.dark.accent}20` }]}>
-                  <Ionicons name="pricetag-outline" size={18} color={Colors.dark.accent} />
+                <View style={[styles.prefIcon, { backgroundColor: `${colors.accent}20` }]}>
+                  <Ionicons name="pricetag-outline" size={18} color={colors.accent} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.prefTitle}>Promozioni</Text>
@@ -82,7 +86,7 @@ export default function NotificationsScreen() {
               <Switch
                 value={prefs.promotionsEnabled}
                 onValueChange={v => updatePref('promotionsEnabled', v)}
-                trackColor={{ false: Colors.dark.card, true: Colors.dark.accent }}
+                trackColor={{ false: colors.card, true: colors.accent }}
                 thumbColor="#fff"
               />
             </View>
@@ -91,8 +95,8 @@ export default function NotificationsScreen() {
 
             <View style={styles.prefItem}>
               <View style={styles.prefLeft}>
-                <View style={[styles.prefIcon, { backgroundColor: `${Colors.dark.success}20` }]}>
-                  <Ionicons name="megaphone-outline" size={18} color={Colors.dark.success} />
+                <View style={[styles.prefIcon, { backgroundColor: `${colors.success}20` }]}>
+                  <Ionicons name="megaphone-outline" size={18} color={colors.success} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.prefTitle}>Novità</Text>
@@ -102,7 +106,7 @@ export default function NotificationsScreen() {
               <Switch
                 value={prefs.newsEnabled}
                 onValueChange={v => updatePref('newsEnabled', v)}
-                trackColor={{ false: Colors.dark.card, true: Colors.dark.accent }}
+                trackColor={{ false: colors.card, true: colors.accent }}
                 thumbColor="#fff"
               />
             </View>
@@ -110,7 +114,7 @@ export default function NotificationsScreen() {
         </View>
 
         <View style={styles.infoSection}>
-          <Ionicons name="information-circle-outline" size={18} color={Colors.dark.textTertiary} />
+          <Ionicons name="information-circle-outline" size={18} color={colors.textTertiary} />
           <Text style={styles.infoText}>
             Le tue preferenze vengono sincronizzate automaticamente. Le notifiche sugli ordini ti terranno aggiornato sui tuoi acquisti.
           </Text>
@@ -120,10 +124,10 @@ export default function NotificationsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.dark.background,
+    backgroundColor: colors.background,
   },
   header: {
     flexDirection: 'row',
@@ -136,34 +140,34 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: Colors.dark.card,
+    backgroundColor: colors.card,
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerTitle: {
     fontSize: 18,
     fontFamily: 'Inter_600SemiBold',
-    color: Colors.dark.text,
+    color: colors.text,
   },
   scroll: {
     flex: 1,
   },
   permissionCard: {
     marginHorizontal: 20,
-    backgroundColor: Colors.dark.card,
+    backgroundColor: colors.card,
     borderRadius: 16,
     padding: 24,
     alignItems: 'center',
     gap: 10,
     marginBottom: 16,
     borderWidth: 1,
-    borderColor: Colors.dark.border,
+    borderColor: colors.border,
   },
   permissionIconWrap: {
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: `${Colors.dark.warning}15`,
+    backgroundColor: `${colors.warning}15`,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 4,
@@ -171,12 +175,12 @@ const styles = StyleSheet.create({
   permissionTitle: {
     fontSize: 18,
     fontFamily: 'Inter_600SemiBold',
-    color: Colors.dark.text,
+    color: colors.text,
   },
   permissionText: {
     fontSize: 14,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textSecondary,
+    color: colors.textSecondary,
     textAlign: 'center',
     lineHeight: 20,
   },
@@ -184,7 +188,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: Colors.dark.accent,
+    backgroundColor: colors.accent,
     paddingHorizontal: 24,
     paddingVertical: 12,
     borderRadius: 12,
@@ -201,12 +205,12 @@ const styles = StyleSheet.create({
     gap: 8,
     marginHorizontal: 20,
     marginBottom: 16,
-    backgroundColor: Colors.dark.card,
+    backgroundColor: colors.card,
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: Colors.dark.border,
+    borderColor: colors.border,
   },
   statusDot: {
     width: 8,
@@ -216,7 +220,7 @@ const styles = StyleSheet.create({
   statusText: {
     fontSize: 14,
     fontFamily: 'Inter_500Medium',
-    color: Colors.dark.success,
+    color: colors.success,
   },
   section: {
     paddingHorizontal: 20,
@@ -225,20 +229,20 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 18,
     fontFamily: 'Inter_700Bold',
-    color: Colors.dark.text,
+    color: colors.text,
   },
   sectionSubtitle: {
     fontSize: 13,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textSecondary,
+    color: colors.textSecondary,
     marginBottom: 4,
   },
   prefCard: {
-    backgroundColor: Colors.dark.card,
+    backgroundColor: colors.card,
     borderRadius: 16,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: Colors.dark.border,
+    borderColor: colors.border,
   },
   prefItem: {
     flexDirection: 'row',
@@ -263,17 +267,17 @@ const styles = StyleSheet.create({
   prefTitle: {
     fontSize: 15,
     fontFamily: 'Inter_500Medium',
-    color: Colors.dark.text,
+    color: colors.text,
   },
   prefDesc: {
     fontSize: 12,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textSecondary,
+    color: colors.textSecondary,
     marginTop: 2,
   },
   prefDivider: {
     height: 1,
-    backgroundColor: Colors.dark.border,
+    backgroundColor: colors.border,
     marginLeft: 64,
   },
   infoSection: {
@@ -286,7 +290,7 @@ const styles = StyleSheet.create({
   infoText: {
     fontSize: 13,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textTertiary,
+    color: colors.textTertiary,
     flex: 1,
     lineHeight: 19,
   },

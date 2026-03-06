@@ -1,13 +1,17 @@
 import { StyleSheet, Text, View, ScrollView, Pressable, Linking, Platform } from 'react-native';
+import { useMemo } from 'react';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import Colors from '@/constants/colors';
 import { getQueryFn } from '@/lib/query-client';
+import { useTheme } from '@/contexts/ThemeContext';
+import { ThemeColors } from '@/constants/colors';
 
 export default function AboutScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const topPadding = Platform.OS === 'web' ? 67 : insets.top;
 
@@ -36,7 +40,7 @@ export default function AboutScreen() {
     <View style={styles.container}>
       <View style={[styles.header, { paddingTop: topPadding + 4 }]}>
         <Pressable style={styles.backBtn} onPress={() => router.back()}>
-          <Ionicons name="arrow-back" size={22} color={Colors.dark.text} />
+          <Ionicons name="arrow-back" size={22} color={colors.text} />
         </Pressable>
         <Text style={styles.headerTitle}>Chi siamo</Text>
         <View style={{ width: 40 }} />
@@ -70,7 +74,7 @@ export default function AboutScreen() {
           ].map((item, i) => (
             <View key={i} style={styles.featureRow}>
               <View style={styles.featureIcon}>
-                <Ionicons name={item.icon as any} size={20} color={Colors.dark.accent} />
+                <Ionicons name={item.icon as any} size={20} color={colors.accent} />
               </View>
               <Text style={styles.featureText}>{item.text}</Text>
             </View>
@@ -83,7 +87,7 @@ export default function AboutScreen() {
             <View style={styles.socialRow}>
               {socialLinks.map((item, i) => (
                 <Pressable key={i} style={styles.socialBtn} onPress={() => Linking.openURL(item.url)}>
-                  <Ionicons name={item.icon as any} size={24} color={Colors.dark.text} />
+                  <Ionicons name={item.icon as any} size={24} color={colors.text} />
                 </Pressable>
               ))}
             </View>
@@ -113,10 +117,10 @@ export default function AboutScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.dark.background,
+    backgroundColor: colors.background,
   },
   header: {
     flexDirection: 'row',
@@ -129,14 +133,14 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: Colors.dark.card,
+    backgroundColor: colors.card,
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerTitle: {
     fontSize: 18,
     fontFamily: 'Inter_600SemiBold',
-    color: Colors.dark.text,
+    color: colors.text,
   },
   scroll: {
     flex: 1,
@@ -157,24 +161,24 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 28,
     fontFamily: 'Inter_700Bold',
-    color: Colors.dark.text,
+    color: colors.text,
   },
   subtitle: {
     fontSize: 16,
     fontFamily: 'Inter_500Medium',
-    color: Colors.dark.accent,
+    color: colors.accent,
     marginBottom: 4,
   },
   paragraph: {
     fontSize: 15,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textSecondary,
+    color: colors.textSecondary,
     lineHeight: 24,
   },
   sectionTitle: {
     fontSize: 18,
     fontFamily: 'Inter_700Bold',
-    color: Colors.dark.text,
+    color: colors.text,
     marginBottom: 4,
   },
   featureRow: {
@@ -187,14 +191,14 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 10,
-    backgroundColor: Colors.dark.accentLight,
+    backgroundColor: colors.accentLight,
     alignItems: 'center',
     justifyContent: 'center',
   },
   featureText: {
     fontSize: 15,
     fontFamily: 'Inter_500Medium',
-    color: Colors.dark.text,
+    color: colors.text,
     flex: 1,
   },
   socialRow: {
@@ -205,7 +209,7 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 14,
-    backgroundColor: Colors.dark.card,
+    backgroundColor: colors.card,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -214,7 +218,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: Colors.dark.accent,
+    backgroundColor: colors.accent,
     paddingVertical: 14,
     borderRadius: 14,
   },
@@ -227,7 +231,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingVertical: 20,
     marginHorizontal: 20,
-    backgroundColor: Colors.dark.card,
+    backgroundColor: colors.card,
     borderRadius: 16,
     gap: 6,
     marginBottom: 16,
@@ -235,13 +239,13 @@ const styles = StyleSheet.create({
   legalTitle: {
     fontSize: 16,
     fontFamily: 'Inter_700Bold',
-    color: Colors.dark.text,
+    color: colors.text,
     marginBottom: 4,
   },
   legalText: {
     fontSize: 14,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textSecondary,
+    color: colors.textSecondary,
     lineHeight: 20,
   },
   versionSection: {
@@ -251,13 +255,13 @@ const styles = StyleSheet.create({
   versionText: {
     fontSize: 13,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textTertiary,
+    color: colors.textTertiary,
   },
   copyright: {
     textAlign: 'center' as const,
     fontSize: 12,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textTertiary,
+    color: colors.textTertiary,
     paddingVertical: 20,
   },
 });

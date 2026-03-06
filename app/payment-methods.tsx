@@ -1,10 +1,12 @@
 import { StyleSheet, Text, View, ScrollView, Pressable, Platform, ActivityIndicator } from 'react-native';
+import { useMemo } from 'react';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import Colors from '@/constants/colors';
 import { getQueryFn } from '@/lib/query-client';
+import { useTheme } from '@/contexts/ThemeContext';
+import { ThemeColors } from '@/constants/colors';
 
 interface PaymentGateway {
   id: string;
@@ -85,6 +87,8 @@ function groupGateways(gateways: PaymentGateway[]): GatewayCategory[] {
 }
 
 export default function PaymentMethodsScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const topPadding = Platform.OS === 'web' ? 67 : insets.top;
   const bottomPadding = Platform.OS === 'web' ? 34 : insets.bottom;
@@ -101,7 +105,7 @@ export default function PaymentMethodsScreen() {
     <View style={styles.container}>
       <View style={[styles.header, { paddingTop: topPadding + 4 }]}>
         <Pressable style={styles.backBtn} onPress={() => router.back()}>
-          <Ionicons name="arrow-back" size={22} color={Colors.dark.text} />
+          <Ionicons name="arrow-back" size={22} color={colors.text} />
         </Pressable>
         <Text style={styles.headerTitle}>Metodi di pagamento</Text>
         <View style={{ width: 40 }} />
@@ -120,11 +124,11 @@ export default function PaymentMethodsScreen() {
 
         {gatewaysQuery.isLoading ? (
           <View style={styles.loadingWrap}>
-            <ActivityIndicator size="large" color={Colors.dark.accent} />
+            <ActivityIndicator size="large" color={colors.accent} />
           </View>
         ) : gatewaysQuery.isError ? (
           <View style={styles.errorWrap}>
-            <Ionicons name="alert-circle-outline" size={48} color={Colors.dark.textTertiary} />
+            <Ionicons name="alert-circle-outline" size={48} color={colors.textTertiary} />
             <Text style={styles.errorText}>Impossibile caricare i metodi di pagamento</Text>
             <Pressable style={styles.retryBtn} onPress={() => gatewaysQuery.refetch()}>
               <Text style={styles.retryText}>Riprova</Text>
@@ -132,7 +136,7 @@ export default function PaymentMethodsScreen() {
           </View>
         ) : gateways.length === 0 ? (
           <View style={styles.errorWrap}>
-            <Ionicons name="wallet-outline" size={48} color={Colors.dark.textTertiary} />
+            <Ionicons name="wallet-outline" size={48} color={colors.textTertiary} />
             <Text style={styles.errorText}>Nessun metodo di pagamento disponibile</Text>
           </View>
         ) : (
@@ -142,9 +146,9 @@ export default function PaymentMethodsScreen() {
                 <View style={styles.categoryHeader}>
                   <View style={styles.categoryIconWrap}>
                     {cat.iconSet === 'ionicons' ? (
-                      <Ionicons name={cat.icon as any} size={16} color={Colors.dark.accent} />
+                      <Ionicons name={cat.icon as any} size={16} color={colors.accent} />
                     ) : (
-                      <MaterialCommunityIcons name={cat.icon as any} size={16} color={Colors.dark.accent} />
+                      <MaterialCommunityIcons name={cat.icon as any} size={16} color={colors.accent} />
                     )}
                   </View>
                   <Text style={styles.categoryTitle}>{cat.title}</Text>
@@ -159,9 +163,9 @@ export default function PaymentMethodsScreen() {
                       >
                         <View style={styles.gatewayIcon}>
                           {iconInfo.set === 'ionicons' ? (
-                            <Ionicons name={iconInfo.name as any} size={20} color={Colors.dark.accent} />
+                            <Ionicons name={iconInfo.name as any} size={20} color={colors.accent} />
                           ) : (
-                            <MaterialCommunityIcons name={iconInfo.name as any} size={20} color={Colors.dark.accent} />
+                            <MaterialCommunityIcons name={iconInfo.name as any} size={20} color={colors.accent} />
                           )}
                         </View>
                         <View style={styles.gatewayInfo}>
@@ -184,7 +188,7 @@ export default function PaymentMethodsScreen() {
         <View style={styles.infoSection}>
           <View style={styles.infoCard}>
             <View style={styles.infoIconWrap}>
-              <Ionicons name="shield-checkmark-outline" size={20} color={Colors.dark.success} />
+              <Ionicons name="shield-checkmark-outline" size={20} color={colors.success} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.infoTitle}>Pagamenti sicuri</Text>
@@ -199,10 +203,10 @@ export default function PaymentMethodsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.dark.background,
+    backgroundColor: colors.background,
   },
   header: {
     flexDirection: 'row',
@@ -215,14 +219,14 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: Colors.dark.card,
+    backgroundColor: colors.card,
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerTitle: {
     fontSize: 18,
     fontFamily: 'Inter_600SemiBold',
-    color: Colors.dark.text,
+    color: colors.text,
   },
   scroll: {
     flex: 1,
@@ -234,7 +238,7 @@ const styles = StyleSheet.create({
   subtitle: {
     fontSize: 14,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textSecondary,
+    color: colors.textSecondary,
     lineHeight: 20,
   },
   loadingWrap: {
@@ -249,14 +253,14 @@ const styles = StyleSheet.create({
   errorText: {
     fontSize: 15,
     fontFamily: 'Inter_500Medium',
-    color: Colors.dark.textSecondary,
+    color: colors.textSecondary,
     textAlign: 'center',
   },
   retryBtn: {
     paddingHorizontal: 24,
     paddingVertical: 10,
     borderRadius: 20,
-    backgroundColor: Colors.dark.accent,
+    backgroundColor: colors.accent,
     marginTop: 4,
   },
   retryText: {
@@ -280,17 +284,17 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 8,
-    backgroundColor: Colors.dark.accentLight,
+    backgroundColor: colors.accentLight,
     alignItems: 'center',
     justifyContent: 'center',
   },
   categoryTitle: {
     fontSize: 14,
     fontFamily: 'Inter_600SemiBold',
-    color: Colors.dark.text,
+    color: colors.text,
   },
   gatewayList: {
-    backgroundColor: Colors.dark.card,
+    backgroundColor: colors.card,
     borderRadius: 14,
     overflow: 'hidden',
   },
@@ -302,13 +306,13 @@ const styles = StyleSheet.create({
   },
   gatewayBorder: {
     borderBottomWidth: 1,
-    borderBottomColor: Colors.dark.border,
+    borderBottomColor: colors.border,
   },
   gatewayIcon: {
     width: 40,
     height: 40,
     borderRadius: 10,
-    backgroundColor: Colors.dark.accentLight,
+    backgroundColor: colors.accentLight,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -319,12 +323,12 @@ const styles = StyleSheet.create({
   gatewayTitle: {
     fontSize: 15,
     fontFamily: 'Inter_600SemiBold',
-    color: Colors.dark.text,
+    color: colors.text,
   },
   gatewayDesc: {
     fontSize: 12,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textSecondary,
+    color: colors.textSecondary,
     lineHeight: 18,
   },
   infoSection: {
@@ -335,7 +339,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
-    backgroundColor: Colors.dark.card,
+    backgroundColor: colors.card,
     padding: 16,
     borderRadius: 14,
   },
@@ -343,19 +347,19 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 10,
-    backgroundColor: 'rgba(52, 199, 89, 0.12)',
+    backgroundColor: `${colors.success}20`,
     alignItems: 'center',
     justifyContent: 'center',
   },
   infoTitle: {
     fontSize: 15,
     fontFamily: 'Inter_600SemiBold',
-    color: Colors.dark.text,
+    color: colors.text,
   },
   infoDesc: {
     fontSize: 13,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textSecondary,
+    color: colors.textSecondary,
     lineHeight: 19,
     marginTop: 2,
   },

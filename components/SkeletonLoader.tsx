@@ -1,7 +1,8 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { useSharedValue, useAnimatedStyle, withRepeat, withTiming } from 'react-native-reanimated';
-import Colors from '@/constants/colors';
+import { ThemeColors } from '@/constants/colors';
+import { useTheme } from '@/contexts/ThemeContext';
 
 interface SkeletonProps {
   width: number | string;
@@ -11,6 +12,7 @@ interface SkeletonProps {
 }
 
 export default function SkeletonLoader({ width, height, borderRadius = 8, style }: SkeletonProps) {
+  const { colors } = useTheme();
   const opacity = useSharedValue(0.3);
 
   useEffect(() => {
@@ -28,7 +30,7 @@ export default function SkeletonLoader({ width, height, borderRadius = 8, style 
           width: width as any,
           height,
           borderRadius,
-          backgroundColor: Colors.dark.skeleton,
+          backgroundColor: colors.skeleton,
         },
         animatedStyle,
         style,
@@ -38,15 +40,18 @@ export default function SkeletonLoader({ width, height, borderRadius = 8, style 
 }
 
 export function ProductCardSkeleton({ fullWidth }: { fullWidth?: boolean }) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
   return (
-    <View style={[skeletonStyles.card, fullWidth && skeletonStyles.cardFull]}>
-      <View style={skeletonStyles.imageArea}>
+    <View style={[styles.card, fullWidth && styles.cardFull]}>
+      <View style={styles.imageArea}>
         <SkeletonLoader width={60} height={60} borderRadius={8} />
       </View>
-      <View style={skeletonStyles.info}>
+      <View style={styles.info}>
         <SkeletonLoader width="85%" height={12} borderRadius={6} />
         <SkeletonLoader width="60%" height={12} borderRadius={6} />
-        <View style={skeletonStyles.bottomRow}>
+        <View style={styles.bottomRow}>
           <SkeletonLoader width="40%" height={16} borderRadius={6} />
           <SkeletonLoader width={32} height={32} borderRadius={16} />
         </View>
@@ -55,14 +60,14 @@ export function ProductCardSkeleton({ fullWidth }: { fullWidth?: boolean }) {
   );
 }
 
-const skeletonStyles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   card: {
     width: 175,
-    backgroundColor: '#141414',
+    backgroundColor: colors.card,
     borderRadius: 18,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.06)',
+    borderColor: colors.borderLight,
   },
   cardFull: {
     width: '100%',
@@ -70,7 +75,7 @@ const skeletonStyles = StyleSheet.create({
   imageArea: {
     width: '100%',
     height: 170,
-    backgroundColor: '#0C0C0C',
+    backgroundColor: colors.inputBg,
     alignItems: 'center',
     justifyContent: 'center',
     borderTopLeftRadius: 18,

@@ -1,13 +1,14 @@
-import { useRef } from 'react';
+import { useRef, useMemo } from 'react';
 import { StyleSheet, Text, View, Pressable, Platform, Animated } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import Colors from '@/constants/colors';
+import { ThemeColors } from '@/constants/colors';
 import { useCart } from '@/contexts/CartContext';
 import { useWishlist } from '@/contexts/WishlistContext';
 import { decodeHtml } from '@/lib/utils';
+import { useTheme } from '@/contexts/ThemeContext';
 
 interface ProductCardProps {
   product: any;
@@ -15,6 +16,8 @@ interface ProductCardProps {
 }
 
 export default function ProductCard({ product, size = 'medium' }: ProductCardProps) {
+  const { colors, isDark } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { addItem } = useCart();
   const { isInWishlist, toggleItem } = useWishlist();
   const wishlisted = isInWishlist(product.id);
@@ -74,7 +77,7 @@ export default function ProductCard({ product, size = 'medium' }: ProductCardPro
           />
         ) : (
           <View style={styles.imagePlaceholder}>
-            <Ionicons name="image-outline" size={32} color={Colors.dark.textTertiary} />
+            <Ionicons name="image-outline" size={32} color={colors.textTertiary} />
           </View>
         )}
         {onSale && discount > 0 && (
@@ -104,7 +107,7 @@ export default function ProductCard({ product, size = 'medium' }: ProductCardPro
             <Ionicons
               name={wishlisted ? 'heart' : 'heart-outline'}
               size={18}
-              color={wishlisted ? Colors.dark.accent : 'rgba(255,255,255,0.8)'}
+              color={wishlisted ? colors.accent : isDark ? 'rgba(255,255,255,0.8)' : 'rgba(0,0,0,0.6)'}
             />
           </Animated.View>
         </Pressable>
@@ -153,17 +156,17 @@ export default function ProductCard({ product, size = 'medium' }: ProductCardPro
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   card: {
-    backgroundColor: '#141414',
+    backgroundColor: colors.card,
     borderRadius: 18,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.06)',
+    borderColor: colors.borderLight,
   },
   imageContainer: {
     width: '100%',
-    backgroundColor: '#0C0C0C',
+    backgroundColor: colors.inputBg,
     position: 'relative',
     padding: 12,
     borderTopLeftRadius: 18,
@@ -178,13 +181,13 @@ const styles = StyleSheet.create({
     height: '100%',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#141414',
+    backgroundColor: colors.inputBg,
   },
   saleBadge: {
     position: 'absolute',
     top: 10,
     left: 10,
-    backgroundColor: Colors.dark.accent,
+    backgroundColor: colors.accent,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 8,
@@ -201,7 +204,7 @@ const styles = StyleSheet.create({
     width: 30,
     height: 30,
     borderRadius: 15,
-    backgroundColor: 'rgba(0,0,0,0.45)',
+    backgroundColor: colors.overlay,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -212,7 +215,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   name: {
-    color: Colors.dark.text,
+    color: colors.text,
     fontSize: 13,
     fontFamily: 'Inter_500Medium',
     lineHeight: 18,
@@ -228,17 +231,17 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   price: {
-    color: Colors.dark.text,
+    color: colors.text,
     fontSize: 16,
     fontFamily: 'Inter_700Bold',
   },
   salePrice: {
-    color: Colors.dark.accent,
+    color: colors.accent,
     fontSize: 16,
     fontFamily: 'Inter_700Bold',
   },
   regularPriceCrossed: {
-    color: Colors.dark.textTertiary,
+    color: colors.textTertiary,
     fontSize: 12,
     fontFamily: 'Inter_400Regular',
     textDecorationLine: 'line-through',
@@ -252,18 +255,18 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#34C759',
+    backgroundColor: colors.success,
   },
   stockDotRed: {
-    backgroundColor: Colors.dark.error,
+    backgroundColor: colors.error,
   },
   inStockLabel: {
-    color: '#34C759',
+    color: colors.success,
     fontSize: 11,
     fontFamily: 'Inter_500Medium',
   },
   outOfStockLabel: {
-    color: Colors.dark.error,
+    color: colors.error,
     fontSize: 11,
     fontFamily: 'Inter_500Medium',
   },
@@ -271,7 +274,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 10,
     left: 10,
-    backgroundColor: Colors.dark.warning,
+    backgroundColor: colors.warning,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 8,
@@ -285,13 +288,13 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 17,
-    backgroundColor: Colors.dark.accent,
+    backgroundColor: colors.accent,
     alignItems: 'center',
     justifyContent: 'center',
     marginLeft: 8,
   },
   addBtnDisabled: {
-    backgroundColor: Colors.dark.textTertiary,
+    backgroundColor: colors.textTertiary,
     opacity: 0.4,
   },
   inArrivoBadge: {

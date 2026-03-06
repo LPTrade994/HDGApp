@@ -1,14 +1,17 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { StyleSheet, Text, View, TextInput, Pressable, ActivityIndicator, Platform, ScrollView, KeyboardAvoidingView } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as WebBrowser from 'expo-web-browser';
-import Colors from '@/constants/colors';
 import { useAuth } from '@/contexts/AuthContext';
 import { getApiUrl } from '@/lib/query-client';
+import { useTheme } from '@/contexts/ThemeContext';
+import { ThemeColors } from '@/constants/colors';
 
 export default function LoginScreen() {
+  const { colors, isDark } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { login, loginWithCustomerData } = useAuth();
   const insets = useSafeAreaInsets();
   const topPadding = Platform.OS === 'web' ? 67 : insets.top;
@@ -88,7 +91,7 @@ export default function LoginScreen() {
     <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <View style={[styles.topBar, { paddingTop: topPadding + 4 }]}>
         <Pressable style={styles.closeBtn} onPress={() => router.back()} hitSlop={8}>
-          <Ionicons name="close" size={20} color={Colors.dark.text} />
+          <Ionicons name="close" size={20} color={colors.text} />
         </Pressable>
         <View style={{ width: 36 }} />
       </View>
@@ -100,7 +103,7 @@ export default function LoginScreen() {
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.iconWrap}>
-          <Ionicons name="person-circle-outline" size={64} color={Colors.dark.accent} />
+          <Ionicons name="person-circle-outline" size={64} color={colors.accent} />
         </View>
         <Text style={styles.title}>Bentornato</Text>
         <Text style={styles.subtitle}>
@@ -135,7 +138,7 @@ export default function LoginScreen() {
           <TextInput
             style={styles.input}
             placeholder="nome@email.com"
-            placeholderTextColor={Colors.dark.textTertiary}
+            placeholderTextColor={colors.textTertiary}
             value={email}
             onChangeText={setEmail}
             keyboardType="email-address"
@@ -151,7 +154,7 @@ export default function LoginScreen() {
             <TextInput
               style={styles.passwordInput}
               placeholder="La tua password"
-              placeholderTextColor={Colors.dark.textTertiary}
+              placeholderTextColor={colors.textTertiary}
               value={password}
               onChangeText={setPassword}
               secureTextEntry={!showPassword}
@@ -160,14 +163,14 @@ export default function LoginScreen() {
               editable={!isLoading}
             />
             <Pressable onPress={() => setShowPassword(!showPassword)} style={styles.eyeBtn}>
-              <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={20} color={Colors.dark.textSecondary} />
+              <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={20} color={colors.textSecondary} />
             </Pressable>
           </View>
         </View>
 
         {error ? (
           <View style={styles.errorRow}>
-            <Ionicons name="alert-circle" size={16} color={Colors.dark.error} />
+            <Ionicons name="alert-circle" size={16} color={colors.error} />
             <Text style={styles.errorText}>{error}</Text>
           </View>
         ) : null}
@@ -195,10 +198,10 @@ export default function LoginScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.dark.background,
+    backgroundColor: colors.background,
   },
   topBar: {
     flexDirection: 'row',
@@ -211,7 +214,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: Colors.dark.card,
+    backgroundColor: colors.card,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -231,13 +234,13 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 28,
     fontFamily: 'Inter_700Bold',
-    color: Colors.dark.text,
+    color: colors.text,
     textAlign: 'center',
   },
   subtitle: {
     fontSize: 14,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textSecondary,
+    color: colors.textSecondary,
     textAlign: 'center',
     marginBottom: 4,
   },
@@ -249,6 +252,8 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     borderRadius: 14,
     gap: 10,
+    borderWidth: 1,
+    borderColor: '#ddd',
   },
   googleBtnDisabled: {
     opacity: 0.6,
@@ -278,12 +283,12 @@ const styles = StyleSheet.create({
   dividerLine: {
     flex: 1,
     height: 1,
-    backgroundColor: Colors.dark.border,
+    backgroundColor: colors.border,
   },
   dividerText: {
     fontSize: 13,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textTertiary,
+    color: colors.textTertiary,
   },
   inputGroup: {
     gap: 6,
@@ -291,26 +296,26 @@ const styles = StyleSheet.create({
   inputLabel: {
     fontSize: 13,
     fontFamily: 'Inter_500Medium',
-    color: Colors.dark.textSecondary,
+    color: colors.textSecondary,
   },
   input: {
-    backgroundColor: Colors.dark.card,
+    backgroundColor: colors.card,
     borderRadius: 12,
     paddingHorizontal: 16,
     paddingVertical: 14,
     fontSize: 16,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.text,
+    color: colors.text,
     borderWidth: 1,
-    borderColor: Colors.dark.border,
+    borderColor: colors.border,
   },
   passwordWrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.dark.card,
+    backgroundColor: colors.card,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: Colors.dark.border,
+    borderColor: colors.border,
   },
   passwordInput: {
     flex: 1,
@@ -318,7 +323,7 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     fontSize: 16,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.text,
+    color: colors.text,
   },
   eyeBtn: {
     paddingHorizontal: 14,
@@ -332,11 +337,11 @@ const styles = StyleSheet.create({
   errorText: {
     fontSize: 13,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.error,
+    color: colors.error,
     flex: 1,
   },
   loginBtn: {
-    backgroundColor: Colors.dark.accent,
+    backgroundColor: colors.accent,
     paddingVertical: 16,
     borderRadius: 14,
     alignItems: 'center',
@@ -359,11 +364,11 @@ const styles = StyleSheet.create({
   registerText: {
     fontSize: 14,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textSecondary,
+    color: colors.textSecondary,
   },
   registerLink: {
     fontSize: 14,
     fontFamily: 'Inter_600SemiBold',
-    color: Colors.dark.accent,
+    color: colors.accent,
   },
 });

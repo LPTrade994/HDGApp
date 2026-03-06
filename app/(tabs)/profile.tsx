@@ -1,13 +1,17 @@
-import { StyleSheet, Text, View, Pressable, ScrollView, Platform, Alert } from 'react-native';
+import { StyleSheet, Text, View, Pressable, ScrollView, Platform, Alert, Switch } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import Colors from '@/constants/colors';
+import { useMemo } from 'react';
+import { ThemeColors } from '@/constants/colors';
 import { useAuth } from '@/contexts/AuthContext';
 import { getQueryFn } from '@/lib/query-client';
+import { useTheme } from '@/contexts/ThemeContext';
 
 export default function ProfileScreen() {
+  const { colors, isDark, toggleTheme } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const { customer, isLoggedIn, logout } = useAuth();
   const topPadding = Platform.OS === 'web' ? 67 : insets.top;
@@ -40,7 +44,7 @@ export default function ProfileScreen() {
         </View>
         <View style={styles.loginPrompt}>
           <View style={styles.avatarPlaceholder}>
-            <Ionicons name="person-outline" size={48} color={Colors.dark.textTertiary} />
+            <Ionicons name="person-outline" size={48} color={colors.textTertiary} />
           </View>
           <Text style={styles.loginTitle}>Accedi al tuo account</Text>
           <Text style={styles.loginSubtitle}>
@@ -72,6 +76,13 @@ export default function ProfileScreen() {
       title: 'Impostazioni',
       items: [
         { icon: 'notifications-outline' as const, label: 'Notifiche', route: '/notifications' },
+        { 
+          icon: isDark ? 'moon-outline' : 'sunny-outline' as const, 
+          label: 'Tema chiaro', 
+          isToggle: true, 
+          value: !isDark, 
+          onToggle: toggleTheme 
+        },
       ],
     },
     {
@@ -104,7 +115,7 @@ export default function ProfileScreen() {
             </Text>
             <Text style={styles.profileEmail}>{customer?.email}</Text>
           </View>
-          <Ionicons name="chevron-forward" size={20} color={Colors.dark.textTertiary} />
+          <Ionicons name="chevron-forward" size={20} color={colors.textTertiary} />
         </Pressable>
 
         {menuSections.map((section, sIdx) => (
@@ -116,22 +127,37 @@ export default function ProfileScreen() {
                   key={index}
                   style={[styles.menuItem, index < section.items.length - 1 && styles.menuItemBorder]}
                   onPress={() => {
-                    if (item.route) router.push(item.route as any);
+                    if ((item as any).isToggle) {
+                      (item as any).onToggle();
+                    } else if (item.route) {
+                      router.push(item.route as any);
+                    }
                   }}
                 >
                   <View style={styles.menuItemLeft}>
                     <View style={styles.menuIconWrap}>
-                      <Ionicons name={item.icon} size={20} color={Colors.dark.accent} />
+                      <Ionicons name={item.icon} size={20} color={colors.accent} />
                     </View>
                     <Text style={styles.menuItemLabel}>{item.label}</Text>
                   </View>
                   <View style={styles.menuItemRight}>
-                    {(item as any).badge > 0 && (
-                      <View style={styles.menuBadge}>
-                        <Text style={styles.menuBadgeText}>{(item as any).badge}</Text>
-                      </View>
+                    {(item as any).isToggle ? (
+                      <Switch
+                        value={(item as any).value}
+                        onValueChange={(item as any).onToggle}
+                        trackColor={{ false: colors.border, true: colors.accent }}
+                        thumbColor={Platform.OS === 'ios' ? undefined : '#fff'}
+                      />
+                    ) : (
+                      <>
+                        {(item as any).badge > 0 && (
+                          <View style={styles.menuBadge}>
+                            <Text style={styles.menuBadgeText}>{(item as any).badge}</Text>
+                          </View>
+                        )}
+                        <Ionicons name="chevron-forward" size={18} color={colors.textTertiary} />
+                      </>
                     )}
-                    <Ionicons name="chevron-forward" size={18} color={Colors.dark.textTertiary} />
                   </View>
                 </Pressable>
               ))}
@@ -140,7 +166,7 @@ export default function ProfileScreen() {
         ))}
 
         <Pressable style={styles.logoutBtn} onPress={handleLogout}>
-          <Ionicons name="log-out-outline" size={20} color={Colors.dark.error} />
+          <Ionicons name="log-out-outline" size={20} color={colors.error} />
           <Text style={styles.logoutText}>Esci</Text>
         </Pressable>
 
@@ -150,10 +176,10 @@ export default function ProfileScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.dark.background,
+    backgroundColor: colors.background,
   },
   scroll: {
     flex: 1,
@@ -165,7 +191,7 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 28,
     fontFamily: 'Inter_700Bold',
-    color: Colors.dark.text,
+    color: colors.text,
   },
   loginPrompt: {
     flex: 1,
@@ -178,7 +204,7 @@ const styles = StyleSheet.create({
     width: 96,
     height: 96,
     borderRadius: 48,
-    backgroundColor: Colors.dark.card,
+    backgroundColor: colors.card,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 8,
@@ -186,17 +212,17 @@ const styles = StyleSheet.create({
   loginTitle: {
     fontSize: 22,
     fontFamily: 'Inter_700Bold',
-    color: Colors.dark.text,
+    color: colors.text,
   },
   loginSubtitle: {
     fontSize: 14,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textSecondary,
+    color: colors.textSecondary,
     textAlign: 'center',
     paddingHorizontal: 40,
   },
   loginBtn: {
-    backgroundColor: Colors.dark.accent,
+    backgroundColor: colors.accent,
     paddingHorizontal: 40,
     paddingVertical: 14,
     borderRadius: 28,
@@ -210,7 +236,7 @@ const styles = StyleSheet.create({
   registerLink: {
     fontSize: 14,
     fontFamily: 'Inter_500Medium',
-    color: Colors.dark.accent,
+    color: colors.accent,
     marginTop: 4,
   },
   profileCard: {
@@ -224,7 +250,7 @@ const styles = StyleSheet.create({
     width: 64,
     height: 64,
     borderRadius: 32,
-    backgroundColor: Colors.dark.accent,
+    backgroundColor: colors.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -240,12 +266,12 @@ const styles = StyleSheet.create({
   profileName: {
     fontSize: 20,
     fontFamily: 'Inter_700Bold',
-    color: Colors.dark.text,
+    color: colors.text,
   },
   profileEmail: {
     fontSize: 14,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textSecondary,
+    color: colors.textSecondary,
   },
   menuBlock: {
     marginBottom: 8,
@@ -253,7 +279,7 @@ const styles = StyleSheet.create({
   menuSectionTitle: {
     fontSize: 12,
     fontFamily: 'Inter_500Medium',
-    color: Colors.dark.textTertiary,
+    color: colors.textTertiary,
     textTransform: 'uppercase',
     letterSpacing: 1,
     paddingHorizontal: 20,
@@ -261,7 +287,7 @@ const styles = StyleSheet.create({
   },
   menuSection: {
     marginHorizontal: 20,
-    backgroundColor: Colors.dark.card,
+    backgroundColor: colors.card,
     borderRadius: 16,
     overflow: 'hidden',
     marginBottom: 8,
@@ -274,7 +300,7 @@ const styles = StyleSheet.create({
   },
   menuItemBorder: {
     borderBottomWidth: 1,
-    borderBottomColor: Colors.dark.border,
+    borderBottomColor: colors.border,
   },
   menuItemLeft: {
     flexDirection: 'row',
@@ -285,14 +311,14 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 10,
-    backgroundColor: Colors.dark.accentLight,
+    backgroundColor: colors.accentLight,
     alignItems: 'center',
     justifyContent: 'center',
   },
   menuItemLabel: {
     fontSize: 15,
     fontFamily: 'Inter_500Medium',
-    color: Colors.dark.text,
+    color: colors.text,
   },
   menuItemRight: {
     flexDirection: 'row',
@@ -300,7 +326,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   menuBadge: {
-    backgroundColor: Colors.dark.accent,
+    backgroundColor: colors.accent,
     borderRadius: 10,
     minWidth: 22,
     height: 22,
@@ -322,17 +348,17 @@ const styles = StyleSheet.create({
     marginTop: 16,
     paddingVertical: 14,
     borderRadius: 14,
-    backgroundColor: `${Colors.dark.error}15`,
+    backgroundColor: `${colors.error}15`,
   },
   logoutText: {
     fontSize: 15,
     fontFamily: 'Inter_600SemiBold',
-    color: Colors.dark.error,
+    color: colors.error,
   },
   versionText: {
     fontSize: 12,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textTertiary,
+    color: colors.textTertiary,
     textAlign: 'center',
     marginTop: 24,
   },

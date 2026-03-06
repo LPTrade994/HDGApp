@@ -6,12 +6,13 @@ import { useQuery } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
-import Colors from '@/constants/colors';
+import { ThemeColors } from '@/constants/colors';
 import ProductCard from '@/components/ProductCard';
 import { ProductCardSkeleton } from '@/components/SkeletonLoader';
 import { getQueryFn } from '@/lib/query-client';
 import { useCart } from '@/contexts/CartContext';
 import { useRecentlyViewed } from '@/contexts/RecentlyViewedContext';
+import { useTheme } from '@/contexts/ThemeContext';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const BANNER_WIDTH = SCREEN_WIDTH - 32;
@@ -42,6 +43,8 @@ function getCategoryIcon(slug: string): string {
 }
 
 export default function HomeScreen() {
+  const { colors, isDark } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const [refreshing, setRefreshing] = useState(false);
   const [activeBanner, setActiveBanner] = useState(0);
@@ -198,7 +201,7 @@ export default function HomeScreen() {
           {hasImage ? (
             <Image source={{ uri: cat.customImage }} style={styles.categoryImage} contentFit="contain" transition={200} />
           ) : (
-            <Ionicons name={iconName as any} size={24} color={Colors.dark.accent} />
+            <Ionicons name={iconName as any} size={24} color={colors.accent} />
           )}
         </View>
         <Text style={styles.categoryLabel} numberOfLines={1}>{displayName}</Text>
@@ -222,8 +225,8 @@ export default function HomeScreen() {
     }
   ) => {
     if (!isLoading && products.length === 0) return null;
-    const gradientColors = options?.gradientColors || ['rgba(255,255,255,0.03)', 'transparent'];
-    const borderColor = options?.borderAccent || 'rgba(255,255,255,0.06)';
+    const gradientColors = options?.gradientColors || [isDark ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.01)', 'transparent'];
+    const borderColor = options?.borderAccent || (isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)');
     return (
       <View style={styles.section}>
         <LinearGradient
@@ -236,7 +239,7 @@ export default function HomeScreen() {
             <View style={styles.sectionTitleBlock}>
               <View style={styles.sectionTitleRow}>
                 {options?.icon && (
-                  <Ionicons name={options.icon as any} size={22} color={options.iconColor || Colors.dark.accent} />
+                  <Ionicons name={options.icon as any} size={22} color={options.iconColor || colors.accent} />
                 )}
                 <Text style={styles.sectionTitle}>{title}</Text>
                 {options?.badge && (
@@ -251,7 +254,7 @@ export default function HomeScreen() {
             </View>
             <Pressable onPress={onSeeAll} style={styles.seeAllBtn}>
               <Text style={styles.seeAll}>Mostra tutto</Text>
-              <Ionicons name="chevron-forward" size={14} color={Colors.dark.textSecondary} />
+              <Ionicons name="chevron-forward" size={14} color={colors.textSecondary} />
             </Pressable>
           </View>
           <FlatList
@@ -291,12 +294,12 @@ export default function HomeScreen() {
             </Animated.View>
             <Animated.View style={[styles.searchLayer, { opacity: searchBarOpacity }]} pointerEvents={searchBarVisible ? 'auto' : 'none'}>
               <View style={styles.searchBarBtn}>
-                <Ionicons name="search" size={17} color={Colors.dark.textSecondary} />
+                <Ionicons name="search" size={17} color={colors.textSecondary} />
                 <TextInput
                   ref={searchInputRef}
                   style={styles.searchBarInput}
                   placeholder="Cerca prodotti..."
-                  placeholderTextColor={Colors.dark.textTertiary}
+                  placeholderTextColor={colors.textTertiary}
                   value={headerSearch}
                   onChangeText={setHeaderSearch}
                   onSubmitEditing={handleSearchSubmit}
@@ -306,7 +309,7 @@ export default function HomeScreen() {
                 />
                 {headerSearch.length > 0 && (
                   <Pressable onPress={() => setHeaderSearch('')} hitSlop={8}>
-                    <Ionicons name="close-circle" size={16} color={Colors.dark.textTertiary} />
+                    <Ionicons name="close-circle" size={16} color={colors.textTertiary} />
                   </Pressable>
                 )}
               </View>
@@ -317,13 +320,13 @@ export default function HomeScreen() {
               onPress={() => router.push('/notifications')}
               style={styles.headerIconBtn}
             >
-              <Ionicons name="notifications-outline" size={19} color={Colors.dark.textSecondary} />
+              <Ionicons name="notifications-outline" size={19} color={colors.textSecondary} />
             </Pressable>
             <Pressable
               onPress={() => router.push('/(tabs)/cart')}
               style={styles.headerIconBtn}
             >
-              <Ionicons name="cart-outline" size={19} color={Colors.dark.textSecondary} />
+              <Ionicons name="cart-outline" size={19} color={colors.textSecondary} />
               {itemCount > 0 && (
                 <View style={styles.cartBadge}>
                   <Text style={styles.cartBadgeText}>{itemCount > 99 ? '99+' : itemCount}</Text>
@@ -351,12 +354,12 @@ export default function HomeScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            tintColor={Colors.dark.accent}
+            tintColor={colors.accent}
           />
         }
       >
         <View style={styles.shippingStrip}>
-          <Ionicons name="car-outline" size={14} color={Colors.dark.accent} />
+          <Ionicons name="car-outline" size={14} color={colors.accent} />
           <Text style={styles.shippingStripText}>
             Spedizione gratuita oltre <Text style={styles.shippingStripBold}>{shippingThreshold} €</Text>
           </Text>
@@ -397,7 +400,7 @@ export default function HomeScreen() {
                   </View>
                 ) : (
                   <LinearGradient
-                    colors={[Colors.dark.accent, '#B71C1C', '#000']}
+                    colors={[colors.accent, colors.accentDark, '#000']}
                     start={{ x: 0, y: 0 }}
                     end={{ x: 1, y: 1 }}
                     style={styles.heroGradient}
@@ -426,10 +429,10 @@ export default function HomeScreen() {
 
         <View style={styles.section}>
           <LinearGradient
-            colors={['rgba(255,255,255,0.05)', 'rgba(255,255,255,0.01)']}
+            colors={isDark ? ['rgba(255,255,255,0.05)', 'rgba(255,255,255,0.01)'] : ['rgba(0,0,0,0.02)', 'rgba(0,0,0,0.005)']}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
-            style={[styles.sectionGradientBox, { borderColor: 'rgba(255,255,255,0.08)' }]}
+            style={[styles.sectionGradientBox, { borderColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)' }]}
           >
             <View style={styles.sectionHeader}>
               <View style={styles.sectionTitleBlock}>
@@ -437,15 +440,15 @@ export default function HomeScreen() {
               </View>
               <Pressable onPress={() => { setExpandedCategory(null); setShowCategoriesModal(true); }} style={styles.seeAllBtn}>
                 <Text style={styles.seeAll}>Mostra tutto</Text>
-                <Ionicons name="chevron-forward" size={14} color={Colors.dark.textSecondary} />
+                <Ionicons name="chevron-forward" size={14} color={colors.textSecondary} />
               </Pressable>
             </View>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoriesScroll}>
               {categoriesQuery.isLoading ? (
                 Array.from({ length: 6 }).map((_, i) => (
                   <View key={i} style={styles.categoryChip}>
-                    <View style={[styles.categoryIconWrap, { backgroundColor: Colors.dark.skeleton }]} />
-                    <View style={{ width: 46, height: 10, borderRadius: 5, backgroundColor: Colors.dark.skeleton, marginTop: 2 }} />
+                    <View style={[styles.categoryIconWrap, { backgroundColor: colors.skeleton }]} />
+                    <View style={{ width: 46, height: 10, borderRadius: 5, backgroundColor: colors.skeleton, marginTop: 2 }} />
                   </View>
                 ))
               ) : (
@@ -460,7 +463,7 @@ export default function HomeScreen() {
           newProducts,
           newProductsQuery.isLoading || refreshing,
           () => router.push({ pathname: '/(tabs)/search', params: { sort: 'date' } }),
-          { badge: 'NEW', badgeColor: Colors.dark.accent, gradientColors: ['rgba(238,49,36,0.10)', 'rgba(238,49,36,0.02)'], borderAccent: 'rgba(238,49,36,0.15)' }
+          { badge: 'NEW', badgeColor: colors.accent, gradientColors: isDark ? ['rgba(238,49,36,0.10)', 'rgba(238,49,36,0.02)'] : ['rgba(204,0,0,0.05)', 'rgba(204,0,0,0.01)'], borderAccent: isDark ? 'rgba(238,49,36,0.15)' : 'rgba(204,0,0,0.1)' }
         )}
 
         {renderProductSection(
@@ -498,15 +501,15 @@ export default function HomeScreen() {
         {recentProducts.length > 0 && (
           <View style={styles.section}>
             <LinearGradient
-              colors={['rgba(255,255,255,0.05)', 'rgba(255,255,255,0.01)']}
+              colors={isDark ? ['rgba(255,255,255,0.05)', 'rgba(255,255,255,0.01)'] : ['rgba(0,0,0,0.02)', 'rgba(0,0,0,0.005)']}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
-              style={[styles.sectionGradientBox, { borderColor: 'rgba(255,255,255,0.08)' }]}
+              style={[styles.sectionGradientBox, { borderColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)' }]}
             >
               <View style={styles.sectionHeader}>
                 <View style={styles.sectionTitleBlock}>
                   <View style={styles.sectionTitleRow}>
-                    <Ionicons name="time-outline" size={22} color={Colors.dark.textSecondary} />
+                    <Ionicons name="time-outline" size={22} color={colors.textSecondary} />
                     <Text style={styles.sectionTitle}>Visti di recente</Text>
                   </View>
                 </View>
@@ -539,7 +542,7 @@ export default function HomeScreen() {
               onPress={() => setShowCategoriesModal(false)}
               style={styles.modalCloseBtn}
             >
-              <Ionicons name="close" size={18} color={Colors.dark.text} />
+              <Ionicons name="close" size={18} color={colors.text} />
             </Pressable>
           </View>
           <ScrollView style={styles.modalScroll} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
@@ -566,7 +569,7 @@ export default function HomeScreen() {
                       {catImage ? (
                         <Image source={{ uri: catImage }} style={{ width: 24, height: 24 }} contentFit="contain" />
                       ) : (
-                        <Ionicons name={catIcon as any} size={20} color={Colors.dark.accent} />
+                        <Ionicons name={catIcon as any} size={20} color={colors.accent} />
                       )}
                     </View>
                     <Text style={styles.modalCategoryName}>{cat.name}</Text>
@@ -574,9 +577,9 @@ export default function HomeScreen() {
                       <Text style={styles.modalCategoryCountText}>{cat.count}</Text>
                     </View>
                     {subcategories.length > 0 ? (
-                      <Ionicons name={isExpanded ? 'chevron-up' : 'chevron-down'} size={16} color={Colors.dark.textTertiary} />
+                      <Ionicons name={isExpanded ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textTertiary} />
                     ) : (
-                      <Ionicons name="chevron-forward" size={16} color={Colors.dark.textTertiary} />
+                      <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
                     )}
                   </Pressable>
                   {isExpanded && subcategories.length > 0 && (
@@ -588,8 +591,8 @@ export default function HomeScreen() {
                           router.push({ pathname: '/(tabs)/search', params: { categoryId: String(cat.id), categoryName: cat.name } });
                         }}
                       >
-                        <Text style={[styles.subcategoryName, { color: Colors.dark.accent }]}>Tutti in {cat.name}</Text>
-                        <Ionicons name="chevron-forward" size={14} color={Colors.dark.accent} />
+                        <Text style={[styles.subcategoryName, { color: colors.accent }]}>Tutti in {cat.name}</Text>
+                        <Ionicons name="chevron-forward" size={14} color={colors.accent} />
                       </Pressable>
                       {subcategories.map((sub: any) => (
                         <Pressable
@@ -604,7 +607,7 @@ export default function HomeScreen() {
                           <View style={styles.subcategoryCount}>
                             <Text style={styles.subcategoryCountText}>{sub.count}</Text>
                           </View>
-                          <Ionicons name="chevron-forward" size={14} color={Colors.dark.textTertiary} />
+                          <Ionicons name="chevron-forward" size={14} color={colors.textTertiary} />
                         </Pressable>
                       ))}
                     </View>
@@ -619,10 +622,10 @@ export default function HomeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.dark.background,
+    backgroundColor: colors.background,
   },
   scroll: {
     flex: 1,
@@ -633,11 +636,11 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     zIndex: 10,
-    backgroundColor: Colors.dark.background,
+    backgroundColor: colors.background,
     paddingHorizontal: 16,
     paddingBottom: 8,
     borderBottomWidth: 0.5,
-    borderBottomColor: 'rgba(255,255,255,0.05)',
+    borderBottomColor: colors.border,
   },
   stickyHeaderInner: {
     flexDirection: 'row',
@@ -670,19 +673,19 @@ const styles = StyleSheet.create({
   searchBarBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#111111',
+    backgroundColor: colors.card,
     borderRadius: 12,
     paddingHorizontal: 14,
     height: 38,
     gap: 10,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.06)',
+    borderColor: colors.border,
   },
   searchBarInput: {
     flex: 1,
     fontSize: 14,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.text,
+    color: colors.text,
     padding: 0,
     margin: 0,
     height: 38,
@@ -700,18 +703,18 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: '#111111',
+    backgroundColor: colors.card,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.05)',
+    borderColor: colors.border,
   },
   cartBadge: {
     position: 'absolute',
     top: -3,
     right: -5,
-    backgroundColor: Colors.dark.accent,
+    backgroundColor: colors.accent,
     borderRadius: 10,
     minWidth: 18,
     height: 18,
@@ -719,7 +722,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 4,
     borderWidth: 2,
-    borderColor: Colors.dark.background,
+    borderColor: colors.background,
   },
   cartBadgeText: {
     fontSize: 9,
@@ -734,19 +737,19 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     marginHorizontal: 16,
     marginBottom: 12,
-    backgroundColor: 'rgba(238, 49, 36, 0.06)',
+    backgroundColor: colors.accentLight,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: 'rgba(238, 49, 36, 0.1)',
+    borderColor: colors.border,
   },
   shippingStripText: {
     fontSize: 12,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textSecondary,
+    color: colors.textSecondary,
   },
   shippingStripBold: {
     fontFamily: 'Inter_600SemiBold',
-    color: Colors.dark.text,
+    color: colors.text,
   },
   heroBanner: {
     marginHorizontal: 16,
@@ -802,121 +805,119 @@ const styles = StyleSheet.create({
   heroBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
     backgroundColor: '#fff',
-    alignSelf: 'flex-start',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
     borderRadius: 20,
+    alignSelf: 'flex-start',
+    gap: 4,
     marginTop: 8,
   },
   heroBtnText: {
-    fontSize: 13,
-    fontFamily: 'Inter_600SemiBold',
+    fontSize: 12,
+    fontFamily: 'Inter_700Bold',
     color: '#000',
   },
   dotsContainer: {
     flexDirection: 'row',
     justifyContent: 'center',
-    gap: 5,
-    paddingVertical: 10,
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
+    gap: 6,
+    marginTop: 10,
   },
   dot: {
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: 'rgba(255,255,255,0.3)',
+    backgroundColor: colors.border,
   },
   dotActive: {
-    backgroundColor: '#fff',
-    width: 20,
+    width: 16,
+    backgroundColor: colors.accent,
   },
   section: {
     marginBottom: 28,
   },
+  sectionGradientBox: {
+    borderRadius: 20,
+    padding: 16,
+    borderWidth: 1,
+  },
   sectionHeader: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
     marginBottom: 16,
+    paddingHorizontal: 4,
   },
   sectionTitleBlock: {
     flex: 1,
-    marginRight: 12,
-  },
-  sectionTitle: {
-    fontSize: 24,
-    fontFamily: 'Inter_700Bold',
-    color: Colors.dark.text,
-    letterSpacing: -0.5,
+    gap: 2,
   },
   sectionTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
+  sectionTitle: {
+    fontSize: 18,
+    fontFamily: 'Inter_700Bold',
+    color: colors.text,
+  },
   sectionSubtitle: {
-    fontSize: 13,
+    fontSize: 12,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textSecondary,
-    marginTop: 2,
+    color: colors.textSecondary,
   },
   sectionBadge: {
-    backgroundColor: Colors.dark.accent,
-    paddingHorizontal: 7,
+    paddingHorizontal: 6,
     paddingVertical: 2,
-    borderRadius: 5,
+    borderRadius: 4,
+    backgroundColor: colors.accent,
   },
   sectionBadgeText: {
+    color: '#fff',
     fontSize: 10,
     fontFamily: 'Inter_700Bold',
-    color: '#fff',
-    letterSpacing: 0.5,
-  },
-  sectionGradientBox: {
-    borderRadius: 16,
-    borderWidth: 1,
-    marginHorizontal: 12,
-    paddingVertical: 18,
   },
   seeAllBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 2,
-    marginTop: 4,
   },
   seeAll: {
     fontSize: 13,
-    fontFamily: 'Inter_500Medium',
-    color: Colors.dark.textSecondary,
+    fontFamily: 'Inter_600SemiBold',
+    color: colors.textSecondary,
+  },
+  productScroll: {
+    paddingLeft: 4,
+    paddingRight: 16,
+  },
+  skeletonRow: {
+    flexDirection: 'row',
+    gap: 12,
   },
   categoriesScroll: {
-    paddingHorizontal: 16,
-    gap: 10,
+    paddingHorizontal: 4,
+    gap: 16,
   },
   categoryChip: {
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
     width: 70,
   },
   categoryIconWrap: {
     width: 56,
     height: 56,
-    borderRadius: 16,
-    backgroundColor: '#111111',
+    borderRadius: 28,
+    backgroundColor: colors.card,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.06)',
+    borderColor: colors.border,
   },
   categoryIconWrapImage: {
-    backgroundColor: '#0A0A0A',
-    padding: 8,
+    padding: 10,
   },
   categoryImage: {
     width: '100%',
@@ -925,42 +926,28 @@ const styles = StyleSheet.create({
   categoryLabel: {
     fontSize: 11,
     fontFamily: 'Inter_500Medium',
-    color: Colors.dark.textSecondary,
+    color: colors.text,
     textAlign: 'center',
-  },
-  productScroll: {
-    paddingHorizontal: 16,
-  },
-  skeletonRow: {
-    flexDirection: 'row',
-    gap: 12,
   },
   modalContainer: {
     flex: 1,
-    backgroundColor: Colors.dark.background,
+    backgroundColor: colors.background,
   },
   modalHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingTop: 20,
-    paddingBottom: 16,
+    padding: 20,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.dark.border,
+    borderBottomColor: colors.border,
   },
   modalTitle: {
-    fontSize: 22,
+    fontSize: 20,
     fontFamily: 'Inter_700Bold',
-    color: Colors.dark.text,
+    color: colors.text,
   },
   modalCloseBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    alignItems: 'center',
-    justifyContent: 'center',
+    padding: 4,
   },
   modalScroll: {
     flex: 1,
@@ -968,71 +955,68 @@ const styles = StyleSheet.create({
   modalCategoryRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 14,
+    padding: 16,
+    gap: 12,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.04)',
+    borderBottomColor: colors.border,
   },
   modalCategoryIcon: {
     width: 40,
     height: 40,
     borderRadius: 12,
-    backgroundColor: '#111111',
+    backgroundColor: colors.card,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 14,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.06)',
+    borderColor: colors.border,
   },
   modalCategoryIconImage: {
-    padding: 6,
+    padding: 8,
   },
   modalCategoryName: {
     flex: 1,
-    fontSize: 16,
+    fontSize: 15,
     fontFamily: 'Inter_600SemiBold',
-    color: Colors.dark.text,
+    color: colors.text,
   },
   modalCategoryCount: {
-    backgroundColor: 'rgba(255,255,255,0.06)',
+    backgroundColor: colors.cardElevated,
     paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingVertical: 2,
     borderRadius: 10,
-    marginRight: 10,
   },
   modalCategoryCountText: {
     fontSize: 11,
-    fontFamily: 'Inter_500Medium',
-    color: Colors.dark.textSecondary,
+    fontFamily: 'Inter_600SemiBold',
+    color: colors.textSecondary,
   },
   subcategoriesWrap: {
-    backgroundColor: 'rgba(255,255,255,0.02)',
+    backgroundColor: colors.card,
+    paddingBottom: 8,
   },
   subcategoryRow: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: 12,
-    paddingLeft: 74,
+    paddingLeft: 68,
     paddingRight: 20,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.03)',
+    gap: 12,
   },
   subcategoryName: {
     flex: 1,
     fontSize: 14,
-    fontFamily: 'Inter_500Medium',
-    color: Colors.dark.textSecondary,
+    fontFamily: 'Inter_400Regular',
+    color: colors.textSecondary,
   },
   subcategoryCount: {
-    backgroundColor: 'rgba(255,255,255,0.04)',
+    backgroundColor: colors.cardElevated,
     paddingHorizontal: 6,
-    paddingVertical: 2,
+    paddingVertical: 1,
     borderRadius: 8,
-    marginRight: 8,
   },
   subcategoryCountText: {
     fontSize: 10,
-    fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textTertiary,
+    fontFamily: 'Inter_500Medium',
+    color: colors.textTertiary,
   },
 });

@@ -17,8 +17,8 @@ The application is built with Expo (React Native) for the frontend and an Expres
 - **Data Management:** React Query for efficient data fetching and caching.
 - **Local Persistence:** AsyncStorage manages client-side data such as cart contents and wishlists.
 - **UI/UX:**
-    - **Theme:** Exclusively dark mode, optimized for OLED displays.
-    - **Color Palette:** Pure black (`#000000`), HDGaming red (`#EE3124`), and white (`#FFFFFF`).
+    - **Theme:** Supports both dark mode (default) and light mode. Theme is toggled from the Profile screen and persisted via AsyncStorage (`hdgaming_theme` key). Implemented via `ThemeContext` (`contexts/ThemeContext.tsx`) with `useTheme()` hook returning `{ colors, isDark, toggleTheme }`. All screens and components use `makeStyles(colors)` pattern with `useMemo`.
+    - **Color Palette:** Dark: pure black (`#000000`), HDGaming red (`#EE3124`), white. Light: light gray (`#F4F4F4`), gaming red (`#CC0000`), near-black text.
     - **Typography:** Uses the Inter font family (Regular, Medium, SemiBold, Bold).
     - **Aesthetics:** Minimalist, clean, elegant, and premium design language.
     - **Interactive Elements:** Features like pull-to-refresh, smart address selection, haptic feedback, and subtle scale animations on interactive buttons enhance user experience. Add-to-cart shows a floating toast notification with product thumbnail. Cart items support swipe-to-delete gesture. All interactive buttons have scale-down press animations. Product cards have a subtle 0.97 scale press effect. Cart and wishlist item removals use LayoutAnimation for smooth transitions.

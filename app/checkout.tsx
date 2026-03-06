@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { StyleSheet, Text, View, ScrollView, TextInput, Pressable, ActivityIndicator, Platform, Alert, Switch, FlatList, Linking } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -6,12 +6,13 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
 import * as WebBrowser from 'expo-web-browser';
-import Colors from '@/constants/colors';
+import { useTheme } from '@/contexts/ThemeContext';
 import { useCart } from '@/contexts/CartContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { apiRequest, getQueryFn } from '@/lib/query-client';
 import AddressAutocomplete from '@/components/AddressAutocomplete';
 import ProductCard from '@/components/ProductCard';
+import { ThemeColors } from '@/constants/colors';
 
 interface ShippingMethod {
   id: number;
@@ -23,14 +24,14 @@ interface ShippingMethod {
 }
 
 const PAYMENT_ICONS: Record<string, { icon: string; color?: string }> = {
-  'revolut_cc': { icon: 'card-outline', color: Colors.dark.accent },
+  'revolut_cc': { icon: 'card-outline' },
   'revolut_payment_request': { icon: 'wallet-outline', color: '#fff' },
   'ppcp-gateway': { icon: 'logo-paypal', color: '#0070BA' },
   'scalapay': { icon: 'timer-outline', color: '#6B4EFF' },
   'klarna_payments': { icon: 'time-outline', color: '#FFB3C7' },
   'bacs': { icon: 'business-outline' },
-  'cod': { icon: 'cash-outline', color: Colors.dark.success },
-  'cheque': { icon: 'storefront-outline', color: Colors.dark.warning },
+  'cod': { icon: 'cash-outline' },
+  'cheque': { icon: 'storefront-outline' },
 };
 
 const QUICK_PAY_METHODS = new Set(['revolut_payment_request', 'ppcp-gateway']);
@@ -43,8 +44,12 @@ function cleanDescription(raw: string): string {
   return stripped.length > 90 ? stripped.slice(0, 87) + '…' : stripped;
 }
 
-function getPaymentIcon(id: string) {
-  return PAYMENT_ICONS[id] || { icon: 'wallet-outline' };
+function getPaymentIcon(id: string, colors: ThemeColors) {
+  const data = PAYMENT_ICONS[id] || { icon: 'wallet-outline' };
+  if (id === 'revolut_cc') return { ...data, color: colors.accent };
+  if (id === 'cod') return { ...data, color: colors.success };
+  if (id === 'cheque') return { ...data, color: colors.warning };
+  return data;
 }
 
 const emptyAddress = {
@@ -63,6 +68,8 @@ const emptyAddress = {
 
 export default function CheckoutScreen() {
   const insets = useSafeAreaInsets();
+  const { colors, isDark } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { items, total, clearCart } = useCart();
   const { customer, isLoggedIn, updateCustomer } = useAuth();
   const params = useLocalSearchParams<{ guest?: string }>();
@@ -473,12 +480,12 @@ export default function CheckoutScreen() {
       <ScrollView style={styles.container} contentContainerStyle={[styles.centered, { paddingBottom: bottomPadding + 24 }]}>
         {checkingPayment ? (
           <>
-            <ActivityIndicator size="large" color={Colors.dark.accent} />
+            <ActivityIndicator size="large" color={colors.accent} />
             <Text style={[styles.successSubtitle, { marginTop: 16 }]}>Verifica pagamento...</Text>
           </>
         ) : (
           <>
-            <View style={[styles.successIcon, isPaid ? {} : isPending ? { backgroundColor: Colors.dark.warning } : {}]}>
+            <View style={[styles.successIcon, isPaid ? {} : isPending ? { backgroundColor: colors.warning } : {}]}>
               <Ionicons name={isPaid ? 'checkmark' : isPending ? 'time' : 'checkmark'} size={48} color="#fff" />
             </View>
             <Text style={styles.successTitle}>
@@ -490,7 +497,7 @@ export default function CheckoutScreen() {
             {isPending && (
               <>
                 <View style={styles.paymentNotice}>
-                  <Ionicons name="card-outline" size={20} color={Colors.dark.warning} />
+                  <Ionicons name="card-outline" size={20} color={colors.warning} />
                   <Text style={styles.paymentNoticeText}>
                     Completa il pagamento per finalizzare il tuo ordine.
                   </Text>
@@ -502,22 +509,22 @@ export default function CheckoutScreen() {
                   </Pressable>
                 )}
                 <Pressable style={styles.checkStatusBtn} onPress={handleCheckStatus}>
-                  <Ionicons name="refresh" size={18} color={Colors.dark.text} />
+                  <Ionicons name="refresh" size={18} color={colors.text} />
                   <Text style={styles.checkStatusBtnText}>Verifica pagamento</Text>
                 </Pressable>
               </>
             )}
             {isPaid && needsOnlinePayment && (
               <View style={[styles.paymentNotice, { borderColor: 'rgba(52, 199, 89, 0.3)', backgroundColor: 'rgba(52, 199, 89, 0.08)' }]}>
-                <Ionicons name="checkmark-circle" size={20} color={Colors.dark.success} />
-                <Text style={[styles.paymentNoticeText, { color: Colors.dark.success }]}>
+                <Ionicons name="checkmark-circle" size={20} color={colors.success} />
+                <Text style={[styles.paymentNoticeText, { color: colors.success }]}>
                   Pagamento ricevuto tramite {selectedGateway?.title}. Riceverai una conferma via email.
                 </Text>
               </View>
             )}
             {selectedPayment === 'bacs' && (
               <View style={styles.paymentNotice}>
-                <Ionicons name="business-outline" size={20} color={Colors.dark.warning} />
+                <Ionicons name="business-outline" size={20} color={colors.warning} />
                 <Text style={styles.paymentNoticeText}>
                   Riceverai i dati per il bonifico bancario via email. L'ordine verrà elaborato dopo la ricezione del pagamento.
                 </Text>
@@ -525,7 +532,7 @@ export default function CheckoutScreen() {
             )}
             {selectedPayment === 'cod' && (
               <View style={styles.paymentNotice}>
-                <Ionicons name="cash-outline" size={20} color={Colors.dark.success} />
+                <Ionicons name="cash-outline" size={20} color={colors.success} />
                 <Text style={styles.paymentNoticeText}>
                   Pagherai al corriere al momento della consegna.
                 </Text>
@@ -533,7 +540,7 @@ export default function CheckoutScreen() {
             )}
             {isPickup && (
               <View style={styles.paymentNotice}>
-                <Ionicons name="storefront-outline" size={20} color={Colors.dark.warning} />
+                <Ionicons name="storefront-outline" size={20} color={colors.warning} />
                 <Text style={styles.paymentNoticeText}>
                   Ritira il tuo ordine presso la nostra sede. Ti contatteremo per concordare il ritiro.
                 </Text>
@@ -578,7 +585,7 @@ export default function CheckoutScreen() {
         onChangeText={onChange}
         keyboardType={options?.keyboard || 'default'}
         autoCapitalize={options?.capitalize || 'words'}
-        placeholderTextColor={Colors.dark.textTertiary}
+        placeholderTextColor={colors.textTertiary}
       />
     </View>
   );
@@ -635,7 +642,7 @@ export default function CheckoutScreen() {
     <View style={styles.addressCard}>
       <View style={styles.addressCardContent}>
         <View style={styles.addressCardIcon}>
-          <Ionicons name="location" size={20} color={Colors.dark.accent} />
+          <Ionicons name="location" size={20} color={colors.accent} />
         </View>
         <View style={styles.addressCardInfo}>
           <Text style={styles.addressCardName}>
@@ -653,7 +660,7 @@ export default function CheckoutScreen() {
         </View>
       </View>
       <Pressable style={styles.addressCardEditBtn} onPress={onEdit}>
-        <Ionicons name="create-outline" size={16} color={Colors.dark.accent} />
+        <Ionicons name="create-outline" size={16} color={colors.accent} />
         <Text style={styles.addressCardEditText}>Modifica</Text>
       </Pressable>
     </View>
@@ -663,7 +670,7 @@ export default function CheckoutScreen() {
     <View style={styles.container}>
       <View style={[styles.header, { paddingTop: topPadding + 4 }]}>
         <Pressable style={styles.backBtn} onPress={() => router.back()}>
-          <Ionicons name="arrow-back" size={22} color={Colors.dark.text} />
+          <Ionicons name="arrow-back" size={22} color={colors.text} />
         </Pressable>
         <Text style={styles.headerTitle}>Checkout</Text>
         <View style={{ width: 40 }} />
@@ -730,7 +737,7 @@ export default function CheckoutScreen() {
                 })()}
               </View>
               <View style={styles.expressCheckoutInfo}>
-                <Ionicons name="shield-checkmark-outline" size={14} color={Colors.dark.textTertiary} />
+                <Ionicons name="shield-checkmark-outline" size={14} color={colors.textTertiary} />
                 <Text style={styles.expressCheckoutInfoText}>Indirizzo e dati gestiti dal metodo di pagamento</Text>
               </View>
             </View>
@@ -745,7 +752,7 @@ export default function CheckoutScreen() {
 
         {isGuest && (
           <View style={styles.guestBanner}>
-            <Ionicons name="person-outline" size={18} color={Colors.dark.textSecondary} />
+            <Ionicons name="person-outline" size={18} color={colors.textSecondary} />
             <Text style={styles.guestBannerText}>Stai ordinando come ospite</Text>
             <Pressable onPress={() => router.push('/(auth)/login')}>
               <Text style={styles.guestLoginLink}>Accedi</Text>
@@ -762,7 +769,7 @@ export default function CheckoutScreen() {
               {renderAddressForm(billing, setBilling, true)}
               {!isGuest && (
                 <View style={styles.saveToggleRow}>
-                  <Ionicons name="bookmark-outline" size={16} color={saveBillingToProfile ? Colors.dark.accent : Colors.dark.textTertiary} />
+                  <Ionicons name="bookmark-outline" size={16} color={saveBillingToProfile ? colors.accent : colors.textTertiary} />
                   <Text style={styles.saveToggleText}>
                     {sameAsShipping && !isPickup ? 'Salva indirizzi sul profilo' : 'Salva sul profilo'}
                   </Text>
@@ -772,7 +779,7 @@ export default function CheckoutScreen() {
                       setSaveBillingToProfile(val);
                       if (sameAsShipping) setSaveShippingToProfile(val);
                     }}
-                    trackColor={{ false: Colors.dark.border, true: Colors.dark.accent }}
+                    trackColor={{ false: colors.border, true: colors.accent }}
                     thumbColor="#fff"
                   />
                 </View>
@@ -793,7 +800,7 @@ export default function CheckoutScreen() {
                     setEditingShipping(false);
                   }
                 }}
-                trackColor={{ false: Colors.dark.border, true: Colors.dark.accent }}
+                trackColor={{ false: colors.border, true: colors.accent }}
                 thumbColor="#fff"
               />
             </View>
@@ -807,12 +814,12 @@ export default function CheckoutScreen() {
                     {renderAddressForm(shipping, setShipping, false)}
                     {!isGuest && (
                       <View style={styles.saveToggleRow}>
-                        <Ionicons name="bookmark-outline" size={16} color={saveShippingToProfile ? Colors.dark.accent : Colors.dark.textTertiary} />
+                        <Ionicons name="bookmark-outline" size={16} color={saveShippingToProfile ? colors.accent : colors.textTertiary} />
                         <Text style={styles.saveToggleText}>Salva sul profilo</Text>
                         <Switch
                           value={saveShippingToProfile}
                           onValueChange={setSaveShippingToProfile}
-                          trackColor={{ false: Colors.dark.border, true: Colors.dark.accent }}
+                          trackColor={{ false: colors.border, true: colors.accent }}
                           thumbColor="#fff"
                         />
                       </View>
@@ -828,7 +835,7 @@ export default function CheckoutScreen() {
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Metodo di spedizione</Text>
             {shippingQuery.isLoading ? (
-              <ActivityIndicator color={Colors.dark.accent} style={{ paddingVertical: 20 }} />
+              <ActivityIndicator color={colors.accent} style={{ paddingVertical: 20 }} />
             ) : availableMethods.length === 0 ? (
               <Text style={styles.noShippingText}>
                 {hasAddress ? 'Nessun metodo di spedizione disponibile per questo indirizzo.' : 'Compila l\'indirizzo per vedere i metodi di spedizione.'}
@@ -851,7 +858,7 @@ export default function CheckoutScreen() {
                           <Ionicons
                             name={shippingIcon as any}
                             size={20}
-                            color={isSelected ? '#fff' : Colors.dark.textSecondary}
+                            color={isSelected ? '#fff' : colors.textSecondary}
                           />
                         </View>
                         <View style={styles.paymentTextWrap}>
@@ -866,11 +873,11 @@ export default function CheckoutScreen() {
                         </View>
                       </View>
                       <View style={styles.shippingCostWrap}>
-                        <Text style={[styles.shippingCostText, method.cost === 0 && { color: Colors.dark.success }]}>
+                        <Text style={[styles.shippingCostText, method.cost === 0 && { color: colors.success }]}>
                           {method.cost === 0 ? 'Gratuita' : `${method.cost.toFixed(2)} €`}
                         </Text>
-                        <View style={[styles.paymentRadio, isSelected && styles.paymentRadioSelected]}>
-                          {isSelected && <View style={styles.paymentRadioDot} />}
+                        <View style={[styles.radioOuter, isSelected && styles.radioOuterSelected]}>
+                          {isSelected && <View style={styles.radioInner} />}
                         </View>
                       </View>
                     </Pressable>
@@ -878,7 +885,7 @@ export default function CheckoutScreen() {
                 })}
                 {shippingMethods.some(m => m.method_id === 'free_shipping' && !m.eligible && m.min_amount) && (
                   <View style={styles.freeShippingHint}>
-                    <Ionicons name="information-circle-outline" size={16} color={Colors.dark.textTertiary} />
+                    <Ionicons name="information-circle-outline" size={16} color={colors.textTertiary} />
                     <Text style={styles.freeShippingHintText}>
                       Spedizione gratuita per ordini da {shippingMethods.find(m => m.method_id === 'free_shipping')?.min_amount?.toFixed(2)} €
                     </Text>
@@ -892,11 +899,11 @@ export default function CheckoutScreen() {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Metodo di pagamento</Text>
           {gatewaysQuery.isLoading ? (
-            <ActivityIndicator color={Colors.dark.accent} style={{ paddingVertical: 20 }} />
+            <ActivityIndicator color={colors.accent} style={{ paddingVertical: 20 }} />
           ) : (
             <View style={styles.paymentList}>
               {gateways.map((gw: any) => {
-                const pi = getPaymentIcon(gw.id);
+                const pi = getPaymentIcon(gw.id, colors);
                 const isSelected = selectedPayment === gw.id;
                 return (
                   <Pressable
@@ -909,7 +916,7 @@ export default function CheckoutScreen() {
                         <Ionicons
                           name={pi.icon as any}
                           size={20}
-                          color={isSelected ? '#fff' : (pi.color || Colors.dark.textSecondary)}
+                          color={isSelected ? '#fff' : (pi.color || colors.textSecondary)}
                         />
                       </View>
                       <View style={styles.paymentTextWrap}>
@@ -941,7 +948,7 @@ export default function CheckoutScreen() {
             value={orderNotes}
             onChangeText={setOrderNotes}
             placeholder="Aggiungi note per il tuo ordine (opzionale)"
-            placeholderTextColor={Colors.dark.textTertiary}
+            placeholderTextColor={colors.textTertiary}
             multiline
             numberOfLines={3}
             textAlignVertical="top"
@@ -951,13 +958,13 @@ export default function CheckoutScreen() {
         <View style={styles.section}>
           <View style={styles.invoiceToggleRow}>
             <View style={styles.invoiceToggleLeft}>
-              <Ionicons name="document-text-outline" size={20} color={Colors.dark.accent} />
+              <Ionicons name="document-text-outline" size={20} color={colors.accent} />
               <Text style={styles.sectionTitle}>Richiedi fattura</Text>
             </View>
             <Switch
               value={wantInvoice}
               onValueChange={setWantInvoice}
-              trackColor={{ false: Colors.dark.border, true: Colors.dark.accent }}
+              trackColor={{ false: colors.border, true: colors.accent }}
               thumbColor="#fff"
             />
           </View>
@@ -970,7 +977,7 @@ export default function CheckoutScreen() {
                   value={invoiceVat}
                   onChangeText={v => setInvoiceVat(v.replace(/\D/g, '').slice(0, 11))}
                   placeholder="12345678901"
-                  placeholderTextColor={Colors.dark.textTertiary}
+                  placeholderTextColor={colors.textTertiary}
                   keyboardType="numeric"
                   maxLength={11}
                 />
@@ -982,7 +989,7 @@ export default function CheckoutScreen() {
                   value={invoiceSdi}
                   onChangeText={v => setInvoiceSdi(v.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 7))}
                   placeholder="ABC1234"
-                  placeholderTextColor={Colors.dark.textTertiary}
+                  placeholderTextColor={colors.textTertiary}
                   autoCapitalize="characters"
                   maxLength={7}
                 />
@@ -994,7 +1001,7 @@ export default function CheckoutScreen() {
                   value={invoicePec}
                   onChangeText={setInvoicePec}
                   placeholder="azienda@pec.it"
-                  placeholderTextColor={Colors.dark.textTertiary}
+                  placeholderTextColor={colors.textTertiary}
                   keyboardType="email-address"
                   autoCapitalize="none"
                 />
@@ -1024,7 +1031,7 @@ export default function CheckoutScreen() {
             <Text style={styles.summaryLabel}>
               {selectedMethod?.title || (isPickup ? 'Ritiro in sede' : 'Spedizione')}
             </Text>
-            <Text style={[styles.summaryItemPrice, finalShipping === 0 && { color: Colors.dark.success }]}>
+            <Text style={[styles.summaryItemPrice, finalShipping === 0 && { color: colors.success }]}>
               {finalShipping === 0 ? 'Gratuita' : `${finalShipping.toFixed(2)} €`}
             </Text>
           </View>
@@ -1060,10 +1067,10 @@ export default function CheckoutScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.dark.background,
+    backgroundColor: colors.background,
   },
   centered: {
     alignItems: 'center',
@@ -1083,14 +1090,14 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: Colors.dark.card,
+    backgroundColor: colors.card,
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerTitle: {
     fontSize: 18,
     fontFamily: 'Inter_600SemiBold',
-    color: Colors.dark.text,
+    color: colors.text,
   },
   scroll: {
     flex: 1,
@@ -1101,29 +1108,29 @@ const styles = StyleSheet.create({
     gap: 8,
     marginHorizontal: 20,
     marginBottom: 16,
-    backgroundColor: Colors.dark.card,
+    backgroundColor: colors.card,
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: Colors.dark.border,
+    borderColor: colors.border,
   },
   guestBannerText: {
     flex: 1,
     fontSize: 13,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textSecondary,
+    color: colors.textSecondary,
   },
   guestLoginLink: {
     fontSize: 13,
     fontFamily: 'Inter_600SemiBold',
-    color: Colors.dark.accent,
+    color: colors.accent,
   },
   addressCard: {
-    backgroundColor: Colors.dark.card,
+    backgroundColor: colors.card,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: Colors.dark.border,
+    borderColor: colors.border,
     padding: 16,
     gap: 12,
   },
@@ -1146,18 +1153,18 @@ const styles = StyleSheet.create({
   addressCardName: {
     fontSize: 15,
     fontFamily: 'Inter_600SemiBold',
-    color: Colors.dark.text,
+    color: colors.text,
   },
   addressCardLine: {
     fontSize: 13,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textSecondary,
+    color: colors.textSecondary,
     lineHeight: 18,
   },
   addressCardContact: {
     fontSize: 12,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textTertiary,
+    color: colors.textTertiary,
     marginTop: 2,
   },
   addressCardEditBtn: {
@@ -1173,7 +1180,7 @@ const styles = StyleSheet.create({
   addressCardEditText: {
     fontSize: 13,
     fontFamily: 'Inter_500Medium',
-    color: Colors.dark.accent,
+    color: colors.accent,
   },
   section: {
     paddingHorizontal: 20,
@@ -1183,7 +1190,7 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 18,
     fontFamily: 'Inter_700Bold',
-    color: Colors.dark.text,
+    color: colors.text,
     marginBottom: 4,
   },
   row: {
@@ -1196,18 +1203,18 @@ const styles = StyleSheet.create({
   inputLabel: {
     fontSize: 12,
     fontFamily: 'Inter_500Medium',
-    color: Colors.dark.textSecondary,
+    color: colors.textSecondary,
   },
   input: {
-    backgroundColor: Colors.dark.card,
+    backgroundColor: colors.card,
     borderRadius: 10,
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 15,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.text,
+    color: colors.text,
     borderWidth: 1,
-    borderColor: Colors.dark.border,
+    borderColor: colors.border,
   },
   notesInput: {
     minHeight: 80,
@@ -1221,7 +1228,7 @@ const styles = StyleSheet.create({
   switchLabel: {
     fontSize: 15,
     fontFamily: 'Inter_500Medium',
-    color: Colors.dark.text,
+    color: colors.text,
   },
   saveToggleRow: {
     flexDirection: 'row',
@@ -1229,19 +1236,19 @@ const styles = StyleSheet.create({
     marginTop: 12,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: Colors.dark.border,
+    borderTopColor: colors.border,
     gap: 8,
   },
   saveToggleText: {
     flex: 1,
     fontSize: 14,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textSecondary,
+    color: colors.textSecondary,
   },
   noShippingText: {
     fontSize: 14,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textTertiary,
+    color: colors.textTertiary,
     textAlign: 'center',
     paddingVertical: 16,
   },
@@ -1253,7 +1260,7 @@ const styles = StyleSheet.create({
   shippingCostText: {
     fontSize: 14,
     fontFamily: 'Inter_600SemiBold',
-    color: Colors.dark.text,
+    color: colors.text,
   },
   freeShippingHint: {
     flexDirection: 'row',
@@ -1265,7 +1272,7 @@ const styles = StyleSheet.create({
   freeShippingHintText: {
     fontSize: 13,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textTertiary,
+    color: colors.textTertiary,
   },
   paymentList: {
     gap: 8,
@@ -1277,12 +1284,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 14,
     borderRadius: 12,
-    backgroundColor: Colors.dark.card,
+    backgroundColor: colors.card,
     borderWidth: 1,
-    borderColor: Colors.dark.border,
+    borderColor: colors.border,
   },
   paymentOptionSelected: {
-    borderColor: Colors.dark.accent,
+    borderColor: colors.accent,
     backgroundColor: 'rgba(238, 49, 36, 0.06)',
   },
   paymentOptionLeft: {
@@ -1295,12 +1302,12 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 10,
-    backgroundColor: Colors.dark.cardElevated,
+    backgroundColor: colors.cardElevated,
     alignItems: 'center',
     justifyContent: 'center',
   },
   paymentIconWrapSelected: {
-    backgroundColor: Colors.dark.accent,
+    backgroundColor: colors.accent,
   },
   paymentTextWrap: {
     flex: 1,
@@ -1309,7 +1316,7 @@ const styles = StyleSheet.create({
   paymentTitle: {
     fontSize: 14,
     fontFamily: 'Inter_600SemiBold',
-    color: Colors.dark.text,
+    color: colors.text,
   },
   paymentTitleSelected: {
     color: '#fff',
@@ -1317,7 +1324,7 @@ const styles = StyleSheet.create({
   paymentDesc: {
     fontSize: 12,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textTertiary,
+    color: colors.textTertiary,
     lineHeight: 16,
   },
   radioOuter: {
@@ -1325,23 +1332,23 @@ const styles = StyleSheet.create({
     height: 22,
     borderRadius: 11,
     borderWidth: 2,
-    borderColor: Colors.dark.borderLight,
+    borderColor: colors.borderLight,
     alignItems: 'center',
     justifyContent: 'center',
   },
   radioOuterSelected: {
-    borderColor: Colors.dark.accent,
+    borderColor: colors.accent,
   },
   radioInner: {
     width: 12,
     height: 12,
     borderRadius: 6,
-    backgroundColor: Colors.dark.accent,
+    backgroundColor: colors.accent,
   },
   expressCheckoutSection: {
     marginHorizontal: 16,
     marginTop: 8,
-    backgroundColor: Colors.dark.cardElevated,
+    backgroundColor: colors.cardElevated,
     borderRadius: 16,
     borderWidth: 1,
     borderColor: 'rgba(204, 0, 0, 0.25)',
@@ -1357,19 +1364,19 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 12,
-    backgroundColor: Colors.dark.accent,
+    backgroundColor: colors.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },
   expressCheckoutTitle: {
     fontSize: 17,
     fontFamily: 'Inter_700Bold',
-    color: Colors.dark.text,
+    color: colors.text,
   },
   expressCheckoutSubtitle: {
     fontSize: 13,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textSecondary,
+    color: colors.textSecondary,
     marginTop: 1,
   },
   expressCheckoutButtons: {
@@ -1395,7 +1402,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: 'transparent',
     borderWidth: 1,
-    borderColor: Colors.dark.border,
+    borderColor: colors.border,
     borderRadius: 14,
     paddingVertical: 13,
     gap: 8,
@@ -1403,7 +1410,7 @@ const styles = StyleSheet.create({
   expressCheckoutBtnSecondaryText: {
     fontSize: 14,
     fontFamily: 'Inter_600SemiBold',
-    color: Colors.dark.text,
+    color: colors.text,
   },
   expressCheckoutInfo: {
     flexDirection: 'row',
@@ -1414,7 +1421,7 @@ const styles = StyleSheet.create({
   expressCheckoutInfoText: {
     fontSize: 11,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textTertiary,
+    color: colors.textTertiary,
   },
   orDivider: {
     flexDirection: 'row',
@@ -1426,12 +1433,12 @@ const styles = StyleSheet.create({
   orDividerLine: {
     flex: 1,
     height: 1,
-    backgroundColor: Colors.dark.border,
+    backgroundColor: colors.border,
   },
   orDividerText: {
     fontSize: 12,
     fontFamily: 'Inter_500Medium',
-    color: Colors.dark.textTertiary,
+    color: colors.textTertiary,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
@@ -1444,34 +1451,34 @@ const styles = StyleSheet.create({
   summaryItemName: {
     fontSize: 14,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textSecondary,
+    color: colors.textSecondary,
     flex: 1,
     marginRight: 16,
   },
   summaryItemPrice: {
     fontSize: 14,
     fontFamily: 'Inter_500Medium',
-    color: Colors.dark.text,
+    color: colors.text,
   },
   summaryLabel: {
     fontSize: 14,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textSecondary,
+    color: colors.textSecondary,
   },
   divider: {
     height: 1,
-    backgroundColor: Colors.dark.border,
+    backgroundColor: colors.border,
     marginVertical: 6,
   },
   totalLabel: {
     fontSize: 17,
     fontFamily: 'Inter_700Bold',
-    color: Colors.dark.text,
+    color: colors.text,
   },
   totalPrice: {
     fontSize: 20,
     fontFamily: 'Inter_700Bold',
-    color: Colors.dark.text,
+    color: colors.text,
   },
   bottomBar: {
     position: 'absolute',
@@ -1480,9 +1487,9 @@ const styles = StyleSheet.create({
     right: 0,
     paddingHorizontal: 20,
     paddingTop: 14,
-    backgroundColor: Colors.dark.background,
+    backgroundColor: colors.background,
     borderTopWidth: 1,
-    borderTopColor: Colors.dark.border,
+    borderTopColor: colors.border,
     gap: 10,
   },
   bottomTotal: {
@@ -1493,19 +1500,19 @@ const styles = StyleSheet.create({
   bottomTotalLabel: {
     fontSize: 14,
     fontFamily: 'Inter_500Medium',
-    color: Colors.dark.textSecondary,
+    color: colors.textSecondary,
   },
   bottomTotalValue: {
     fontSize: 18,
     fontFamily: 'Inter_700Bold',
-    color: Colors.dark.text,
+    color: colors.text,
   },
   orderBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: Colors.dark.accent,
+    backgroundColor: colors.accent,
     paddingVertical: 16,
     borderRadius: 14,
   },
@@ -1521,25 +1528,25 @@ const styles = StyleSheet.create({
     width: 80,
     height: 80,
     borderRadius: 40,
-    backgroundColor: Colors.dark.success,
+    backgroundColor: colors.success,
     alignItems: 'center',
     justifyContent: 'center',
   },
   successTitle: {
     fontSize: 24,
     fontFamily: 'Inter_700Bold',
-    color: Colors.dark.text,
+    color: colors.text,
   },
   successSubtitle: {
     fontSize: 15,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textSecondary,
+    color: colors.textSecondary,
   },
   paymentNotice: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 10,
-    backgroundColor: Colors.dark.card,
+    backgroundColor: colors.card,
     paddingHorizontal: 16,
     paddingVertical: 14,
     borderRadius: 12,
@@ -1549,7 +1556,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 13,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textSecondary,
+    color: colors.textSecondary,
     lineHeight: 18,
   },
   payNowBtn: {
@@ -1557,7 +1564,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: Colors.dark.success,
+    backgroundColor: colors.success,
     paddingHorizontal: 28,
     paddingVertical: 16,
     borderRadius: 14,
@@ -1575,7 +1582,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: Colors.dark.cardElevated,
+    backgroundColor: colors.cardElevated,
     paddingHorizontal: 24,
     paddingVertical: 14,
     borderRadius: 14,
@@ -1585,10 +1592,10 @@ const styles = StyleSheet.create({
   checkStatusBtnText: {
     fontSize: 15,
     fontFamily: 'Inter_500Medium',
-    color: Colors.dark.text,
+    color: colors.text,
   },
   successBtn: {
-    backgroundColor: Colors.dark.accent,
+    backgroundColor: colors.accent,
     paddingHorizontal: 32,
     paddingVertical: 14,
     borderRadius: 14,
@@ -1616,7 +1623,7 @@ const styles = StyleSheet.create({
   suggestionsSectionTitle: {
     fontSize: 18,
     fontFamily: 'Inter_700Bold',
-    color: Colors.dark.text,
+    color: colors.text,
     marginBottom: 14,
   },
   invoiceFields: {
@@ -1629,6 +1636,6 @@ const styles = StyleSheet.create({
   invoiceFieldLabel: {
     fontSize: 13,
     fontFamily: 'Inter_500Medium',
-    color: Colors.dark.textSecondary,
+    color: colors.textSecondary,
   },
 });

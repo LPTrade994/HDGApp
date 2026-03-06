@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
 import { StyleSheet, Text, View, ScrollView, Pressable, ActivityIndicator, Dimensions, Platform, Modal, Animated, FlatList } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
@@ -6,7 +6,8 @@ import { useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams, router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
-import Colors from '@/constants/colors';
+import { ThemeColors } from '@/constants/colors';
+import { useTheme } from '@/contexts/ThemeContext';
 import { useCart } from '@/contexts/CartContext';
 import { useWishlist } from '@/contexts/WishlistContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -29,6 +30,8 @@ function useScaleAnimation() {
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 export default function ProductDetailScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const topPadding = Platform.OS === 'web' ? 67 : insets.top;
@@ -90,7 +93,7 @@ export default function ProductDetailScreen() {
   if (productQuery.isLoading) {
     return (
       <View style={[styles.container, styles.centered]}>
-        <ActivityIndicator size="large" color={Colors.dark.accent} />
+        <ActivityIndicator size="large" color={colors.accent} />
       </View>
     );
   }
@@ -98,7 +101,7 @@ export default function ProductDetailScreen() {
   if (!product) {
     return (
       <View style={[styles.container, styles.centered]}>
-        <Ionicons name="alert-circle-outline" size={48} color={Colors.dark.textTertiary} />
+        <Ionicons name="alert-circle-outline" size={48} color={colors.textTertiary} />
         <Text style={styles.errorText}>Prodotto non trovato</Text>
         <Pressable style={styles.backBtnLarge} onPress={() => router.back()}>
           <Text style={styles.backBtnLargeText}>Torna indietro</Text>
@@ -131,7 +134,7 @@ export default function ProductDetailScreen() {
 
   const getShippingInfo = () => {
     if (stockStatus === 'outofstock') {
-      return { icon: 'close-circle' as const, text: 'Prodotto non disponibile', color: Colors.dark.error };
+      return { icon: 'close-circle' as const, text: 'Prodotto non disponibile', color: colors.error };
     }
     if (isPreorder) {
       const deliveryDate = new Date(releaseDateIso);
@@ -140,13 +143,13 @@ export default function ProductDetailScreen() {
       return {
         icon: 'time-outline' as const,
         text: `Pre-ordine \u2022 Uscita: ${releaseDate}\nConsegna prevista entro il ${deliveryDate.toLocaleDateString('it-IT', options)}`,
-        color: Colors.dark.warning,
+        color: colors.warning,
       };
     }
     if (isInArrivo) {
       return { icon: 'cube-outline' as const, text: 'In arrivo \u2022 Consegna prevista in 7-10 giorni lavorativi', color: '#4A9EFF' };
     }
-    return { icon: 'checkmark-circle' as const, text: 'Disponibile \u2022 Spedizione in 1-3 giorni lavorativi', color: Colors.dark.success };
+    return { icon: 'checkmark-circle' as const, text: 'Disponibile \u2022 Spedizione in 1-3 giorni lavorativi', color: colors.success };
   };
 
   const shippingInfo = getShippingInfo();
@@ -202,14 +205,14 @@ export default function ProductDetailScreen() {
     <View style={styles.container}>
       <View style={[styles.topBar, { paddingTop: topPadding + 4 }]}>
         <Pressable style={styles.topBarBtn} onPress={() => router.back()}>
-          <Ionicons name="arrow-back" size={22} color={Colors.dark.text} />
+          <Ionicons name="arrow-back" size={22} color={colors.text} />
         </Pressable>
         <View style={styles.topBarRight}>
           <Pressable style={styles.topBarBtn} onPress={handleWishlistToggle}>
             <Ionicons
               name={wishlisted ? 'heart' : 'heart-outline'}
               size={22}
-              color={wishlisted ? Colors.dark.accent : Colors.dark.text}
+              color={wishlisted ? colors.accent : colors.text}
             />
           </Pressable>
         </View>
@@ -241,7 +244,7 @@ export default function ProductDetailScreen() {
               </View>
             )) : (
               <View style={[styles.imageSlide, styles.imagePlaceholder]}>
-                <Ionicons name="image-outline" size={64} color={Colors.dark.textTertiary} />
+                <Ionicons name="image-outline" size={64} color={colors.textTertiary} />
               </View>
             )}
           </ScrollView>
@@ -283,9 +286,9 @@ export default function ProductDetailScreen() {
               <Ionicons
                 name={stockStatus === 'outofstock' ? 'close-circle' : isPreorder ? 'time-outline' : isInArrivo ? 'cube-outline' : 'checkmark-circle'}
                 size={16}
-                color={stockStatus === 'outofstock' ? Colors.dark.error : isPreorder ? Colors.dark.warning : isInArrivo ? '#4A9EFF' : Colors.dark.success}
+                color={stockStatus === 'outofstock' ? colors.error : isPreorder ? colors.warning : isInArrivo ? '#4A9EFF' : colors.success}
               />
-              <Text style={[styles.stockText, { color: stockStatus === 'outofstock' ? Colors.dark.error : isPreorder ? Colors.dark.warning : isInArrivo ? '#4A9EFF' : Colors.dark.success }]}>
+              <Text style={[styles.stockText, { color: stockStatus === 'outofstock' ? colors.error : isPreorder ? colors.warning : isInArrivo ? '#4A9EFF' : colors.success }]}>
                 {stockStatus === 'outofstock' ? 'Non disponibile' : isPreorder ? 'Pre-ordine' : isInArrivo ? 'In arrivo' : 'Disponibile'}
               </Text>
             </View>
@@ -293,7 +296,7 @@ export default function ProductDetailScreen() {
 
           {followerCount > 0 && (
             <View style={styles.followerRow}>
-              <Ionicons name="people-outline" size={16} color={Colors.dark.textSecondary} />
+              <Ionicons name="people-outline" size={16} color={colors.textSecondary} />
               <Text style={styles.followerText}>
                 {followerCount} {followerCount === 1 ? 'persona segue' : 'persone seguono'} questo prodotto
               </Text>
@@ -308,7 +311,7 @@ export default function ProductDetailScreen() {
               <Ionicons
                 name={notifyEnabled ? 'notifications' : 'notifications-outline'}
                 size={18}
-                color={notifyEnabled ? '#fff' : Colors.dark.accent}
+                color={notifyEnabled ? '#fff' : colors.accent}
               />
               <Text style={[styles.notifyToggleText, notifyEnabled && styles.notifyToggleTextActive]}>
                 {notifyEnabled ? 'Notifica attiva' : 'Avvisami quando disponibile'}
@@ -336,7 +339,7 @@ export default function ProductDetailScreen() {
               <Text style={styles.sectionLabel}>Caratteristiche</Text>
               {keypoints.map((kp, i) => (
                 <View key={i} style={styles.keypointRow}>
-                  <Ionicons name="chevron-forward" size={14} color={Colors.dark.accent} />
+                  <Ionicons name="chevron-forward" size={14} color={colors.accent} />
                   <Text style={styles.keypointText}>{kp}</Text>
                 </View>
               ))}
@@ -393,7 +396,7 @@ export default function ProductDetailScreen() {
               onPressOut={qtyMinusScale.onPressOut}
               onPress={() => setQuantity(q => Math.max(1, q - 1))}
             >
-              <Ionicons name="remove" size={18} color={Colors.dark.text} />
+              <Ionicons name="remove" size={18} color={colors.text} />
             </Pressable>
           </Animated.View>
           <Text style={styles.qtyValue}>{quantity}</Text>
@@ -404,7 +407,7 @@ export default function ProductDetailScreen() {
               onPressOut={qtyPlusScale.onPressOut}
               onPress={() => setQuantity(q => q + 1)}
             >
-              <Ionicons name="add" size={18} color={Colors.dark.text} />
+              <Ionicons name="add" size={18} color={colors.text} />
             </Pressable>
           </Animated.View>
         </View>
@@ -437,7 +440,7 @@ export default function ProductDetailScreen() {
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <View style={styles.modalIconWrap}>
-              <Ionicons name="notifications-outline" size={32} color={Colors.dark.accent} />
+              <Ionicons name="notifications-outline" size={32} color={colors.accent} />
             </View>
             <Text style={styles.modalTitle}>Prodotto non disponibile</Text>
             <Text style={styles.modalMessage}>
@@ -445,7 +448,7 @@ export default function ProductDetailScreen() {
             </Text>
             <View style={styles.modalActions}>
               <Pressable style={styles.modalBtnSecondary} onPress={handleNotifyNo}>
-                <Ionicons name="close" size={20} color={Colors.dark.textSecondary} />
+                <Ionicons name="close" size={20} color={colors.textSecondary} />
                 <Text style={styles.modalBtnSecondaryText}>No</Text>
               </Pressable>
               <Pressable style={styles.modalBtnPrimary} onPress={handleNotifyYes}>
@@ -460,10 +463,10 @@ export default function ProductDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.dark.background,
+    backgroundColor: colors.background,
   },
   centered: {
     alignItems: 'center',
@@ -473,10 +476,10 @@ const styles = StyleSheet.create({
   errorText: {
     fontSize: 16,
     fontFamily: 'Inter_500Medium',
-    color: Colors.dark.textSecondary,
+    color: colors.textSecondary,
   },
   backBtnLarge: {
-    backgroundColor: Colors.dark.card,
+    backgroundColor: colors.card,
     paddingHorizontal: 24,
     paddingVertical: 12,
     borderRadius: 12,
@@ -484,7 +487,7 @@ const styles = StyleSheet.create({
   backBtnLargeText: {
     fontSize: 14,
     fontFamily: 'Inter_500Medium',
-    color: Colors.dark.text,
+    color: colors.text,
   },
   topBar: {
     position: 'absolute',
@@ -561,12 +564,12 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     marginTop: -16,
-    backgroundColor: Colors.dark.background,
+    backgroundColor: colors.background,
   },
   categoryText: {
     fontSize: 12,
     fontFamily: 'Inter_500Medium',
-    color: Colors.dark.accent,
+    color: colors.accent,
     textTransform: 'uppercase',
     letterSpacing: 1,
     marginBottom: 2,
@@ -574,7 +577,7 @@ const styles = StyleSheet.create({
   productName: {
     fontSize: 22,
     fontFamily: 'Inter_700Bold',
-    color: Colors.dark.text,
+    color: colors.text,
     lineHeight: 28,
   },
   priceSection: {
@@ -588,16 +591,16 @@ const styles = StyleSheet.create({
   currentPrice: {
     fontSize: 28,
     fontFamily: 'Inter_700Bold',
-    color: Colors.dark.text,
+    color: colors.text,
   },
   originalPrice: {
     fontSize: 18,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textTertiary,
+    color: colors.textTertiary,
     textDecorationLine: 'line-through',
   },
   discountBadge: {
-    backgroundColor: Colors.dark.accent,
+    backgroundColor: colors.accent,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 6,
@@ -619,7 +622,7 @@ const styles = StyleSheet.create({
   brandText: {
     fontSize: 13,
     fontFamily: 'Inter_500Medium',
-    color: Colors.dark.textSecondary,
+    color: colors.textSecondary,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
     marginTop: -4,
@@ -628,7 +631,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 12,
-    backgroundColor: Colors.dark.card,
+    backgroundColor: colors.card,
     padding: 16,
     borderRadius: 14,
     marginTop: 4,
@@ -641,13 +644,13 @@ const styles = StyleSheet.create({
   shippingSubtext: {
     fontSize: 12,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textTertiary,
+    color: colors.textTertiary,
     marginTop: 4,
   },
   keypointsSection: {
     gap: 10,
     marginTop: 4,
-    backgroundColor: Colors.dark.card,
+    backgroundColor: colors.card,
     borderRadius: 14,
     padding: 16,
   },
@@ -659,7 +662,7 @@ const styles = StyleSheet.create({
   keypointText: {
     fontSize: 14,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textSecondary,
+    color: colors.textSecondary,
     flex: 1,
     lineHeight: 20,
   },
@@ -670,12 +673,12 @@ const styles = StyleSheet.create({
   sectionLabel: {
     fontSize: 16,
     fontFamily: 'Inter_600SemiBold',
-    color: Colors.dark.text,
+    color: colors.text,
   },
   descriptionText: {
     fontSize: 14,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textSecondary,
+    color: colors.textSecondary,
     lineHeight: 22,
   },
   bottomBar: {
@@ -688,15 +691,15 @@ const styles = StyleSheet.create({
     gap: 14,
     paddingHorizontal: 20,
     paddingTop: 14,
-    backgroundColor: Colors.dark.background,
+    backgroundColor: colors.background,
     borderTopWidth: 1,
-    borderTopColor: Colors.dark.border,
+    borderColor: colors.border,
   },
   quantityControls: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: Colors.dark.card,
+    backgroundColor: colors.card,
     borderRadius: 12,
     paddingHorizontal: 6,
     paddingVertical: 6,
@@ -705,14 +708,14 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 8,
-    backgroundColor: Colors.dark.cardElevated,
+    backgroundColor: colors.cardElevated,
     alignItems: 'center',
     justifyContent: 'center',
   },
   qtyValue: {
     fontSize: 16,
     fontFamily: 'Inter_600SemiBold',
-    color: Colors.dark.text,
+    color: colors.text,
     minWidth: 24,
     textAlign: 'center',
   },
@@ -722,12 +725,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: Colors.dark.accent,
+    backgroundColor: colors.accent,
     paddingVertical: 14,
     borderRadius: 14,
   },
   addToCartBtnDisabled: {
-    backgroundColor: Colors.dark.textTertiary,
+    backgroundColor: colors.textTertiary,
     opacity: 0.5,
   },
   addToCartText: {
@@ -744,27 +747,27 @@ const styles = StyleSheet.create({
   followerText: {
     fontSize: 13,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textSecondary,
+    color: colors.textSecondary,
   },
   notifyToggle: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: Colors.dark.card,
+    backgroundColor: colors.card,
     borderWidth: 1,
-    borderColor: Colors.dark.accent,
+    borderColor: colors.accent,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 12,
   },
   notifyToggleActive: {
-    backgroundColor: Colors.dark.accent,
-    borderColor: Colors.dark.accent,
+    backgroundColor: colors.accent,
+    borderColor: colors.accent,
   },
   notifyToggleText: {
     fontSize: 14,
     fontFamily: 'Inter_500Medium',
-    color: Colors.dark.accent,
+    color: colors.accent,
     flex: 1,
   },
   notifyToggleTextActive: {
@@ -772,13 +775,13 @@ const styles = StyleSheet.create({
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: Colors.dark.overlay,
+    backgroundColor: colors.overlay,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 32,
   },
   modalContent: {
-    backgroundColor: Colors.dark.cardElevated,
+    backgroundColor: colors.cardElevated,
     borderRadius: 20,
     padding: 28,
     width: '100%',
@@ -790,7 +793,7 @@ const styles = StyleSheet.create({
     width: 60,
     height: 60,
     borderRadius: 30,
-    backgroundColor: Colors.dark.accentLight,
+    backgroundColor: colors.accentLight,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 4,
@@ -798,13 +801,13 @@ const styles = StyleSheet.create({
   modalTitle: {
     fontSize: 18,
     fontFamily: 'Inter_700Bold',
-    color: Colors.dark.text,
+    color: colors.text,
     textAlign: 'center',
   },
   modalMessage: {
     fontSize: 14,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textSecondary,
+    color: colors.textSecondary,
     textAlign: 'center',
     lineHeight: 20,
   },
@@ -822,14 +825,14 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingVertical: 12,
     borderRadius: 12,
-    backgroundColor: Colors.dark.card,
+    backgroundColor: colors.card,
     borderWidth: 1,
-    borderColor: Colors.dark.border,
+    borderColor: colors.border,
   },
   modalBtnSecondaryText: {
     fontSize: 15,
     fontFamily: 'Inter_500Medium',
-    color: Colors.dark.textSecondary,
+    color: colors.textSecondary,
   },
   modalBtnPrimary: {
     flex: 1,
@@ -839,7 +842,7 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingVertical: 12,
     borderRadius: 12,
-    backgroundColor: Colors.dark.accent,
+    backgroundColor: colors.accent,
   },
   modalBtnPrimaryText: {
     fontSize: 15,

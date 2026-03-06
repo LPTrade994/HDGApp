@@ -1,8 +1,9 @@
-import { useState, useRef, useCallback } from 'react';
+import { useState, useRef, useCallback, useMemo } from 'react';
 import { StyleSheet, Text, View, TextInput, Pressable, ActivityIndicator, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import Colors from '@/constants/colors';
+import { ThemeColors } from '@/constants/colors';
 import { getApiUrl } from '@/lib/query-client';
+import { useTheme } from '@/contexts/ThemeContext';
 
 interface AddressResult {
   address_1: string;
@@ -24,6 +25,8 @@ interface Props {
 }
 
 export default function AddressAutocomplete({ onSelect, focusedField, onFocusChange }: Props) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const [query, setQuery] = useState('');
   const [predictions, setPredictions] = useState<Prediction[]>([]);
   const [loading, setLoading] = useState(false);
@@ -96,23 +99,23 @@ export default function AddressAutocomplete({ onSelect, focusedField, onFocusCha
     <View style={styles.container}>
       <View style={styles.searchRow}>
         <View style={[styles.inputWrap, isFocused && styles.inputWrapFocused]}>
-          <Ionicons name="search" size={16} color={Colors.dark.textTertiary} style={styles.searchIcon} />
+          <Ionicons name="search" size={16} color={colors.textTertiary} style={styles.searchIcon} />
           <TextInput
             style={styles.input}
             value={query}
             onChangeText={handleChangeText}
             placeholder="Cerca indirizzo..."
-            placeholderTextColor={Colors.dark.textTertiary}
+            placeholderTextColor={colors.textTertiary}
             autoCapitalize="words"
             autoCorrect={false}
             onFocus={() => onFocusChange('address_search')}
             onBlur={() => onFocusChange(null)}
           />
-          {loading && <ActivityIndicator size="small" color={Colors.dark.accent} style={styles.loadingIcon} />}
-          {selecting && <ActivityIndicator size="small" color={Colors.dark.accent} style={styles.loadingIcon} />}
+          {loading && <ActivityIndicator size="small" color={colors.accent} style={styles.loadingIcon} />}
+          {selecting && <ActivityIndicator size="small" color={colors.accent} style={styles.loadingIcon} />}
           {query.length > 0 && !loading && !selecting && (
             <Pressable onPress={handleClear} style={styles.clearBtn} hitSlop={8}>
-              <Ionicons name="close-circle" size={18} color={Colors.dark.textTertiary} />
+              <Ionicons name="close-circle" size={18} color={colors.textTertiary} />
             </Pressable>
           )}
         </View>
@@ -126,7 +129,7 @@ export default function AddressAutocomplete({ onSelect, focusedField, onFocusCha
               style={[styles.predictionItem, index < predictions.length - 1 && styles.predictionBorder]}
               onPress={() => handleSelect(p)}
             >
-              <Ionicons name="location-outline" size={16} color={Colors.dark.accent} />
+              <Ionicons name="location-outline" size={16} color={colors.accent} />
               <Text style={styles.predictionText} numberOfLines={2}>{p.description}</Text>
             </Pressable>
           ))}
@@ -140,7 +143,7 @@ export default function AddressAutocomplete({ onSelect, focusedField, onFocusCha
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   container: {
     zIndex: 10,
   },
@@ -152,14 +155,14 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.dark.card,
+    backgroundColor: colors.card,
     borderRadius: 12,
     borderWidth: 1.5,
-    borderColor: Colors.dark.border,
+    borderColor: colors.border,
     paddingHorizontal: 12,
   },
   inputWrapFocused: {
-    borderColor: Colors.dark.accent,
+    borderColor: colors.accent,
   },
   searchIcon: {
     marginRight: 8,
@@ -169,7 +172,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     fontSize: 15,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.text,
+    color: colors.text,
   },
   loadingIcon: {
     marginLeft: 8,
@@ -179,10 +182,10 @@ const styles = StyleSheet.create({
     padding: 2,
   },
   dropdown: {
-    backgroundColor: Colors.dark.card,
+    backgroundColor: colors.card,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: Colors.dark.border,
+    borderColor: colors.border,
     marginTop: 6,
   },
   predictionItem: {
@@ -194,19 +197,19 @@ const styles = StyleSheet.create({
   },
   predictionBorder: {
     borderBottomWidth: 1,
-    borderBottomColor: Colors.dark.border,
+    borderBottomColor: colors.border,
   },
   predictionText: {
     flex: 1,
     fontSize: 14,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.text,
+    color: colors.text,
     lineHeight: 20,
   },
   noResults: {
     fontSize: 13,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textTertiary,
+    color: colors.textTertiary,
     textAlign: 'center',
     paddingVertical: 8,
   },

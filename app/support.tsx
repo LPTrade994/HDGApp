@@ -1,13 +1,14 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { StyleSheet, Text, View, ScrollView, Pressable, Linking, Platform, LayoutAnimation } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import Colors from '@/constants/colors';
 import { getQueryFn } from '@/lib/query-client';
+import { useTheme } from '@/contexts/ThemeContext';
+import { ThemeColors } from '@/constants/colors';
 
-function FaqItem({ question, answer }: { question: string; answer: string }) {
+function FaqItem({ question, answer, colors, styles }: { question: string; answer: string; colors: ThemeColors; styles: any }) {
   const [expanded, setExpanded] = useState(false);
 
   const toggle = () => {
@@ -22,7 +23,7 @@ function FaqItem({ question, answer }: { question: string; answer: string }) {
         <Ionicons
           name={expanded ? 'chevron-up' : 'chevron-down'}
           size={18}
-          color={Colors.dark.textTertiary}
+          color={colors.textTertiary}
         />
       </View>
       {expanded && <Text style={styles.faqAnswer}>{answer}</Text>}
@@ -31,6 +32,8 @@ function FaqItem({ question, answer }: { question: string; answer: string }) {
 }
 
 export default function SupportScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const topPadding = Platform.OS === 'web' ? 67 : insets.top;
 
@@ -92,7 +95,7 @@ export default function SupportScreen() {
     <View style={styles.container}>
       <View style={[styles.header, { paddingTop: topPadding + 4 }]}>
         <Pressable style={styles.backBtn} onPress={() => router.back()}>
-          <Ionicons name="arrow-back" size={22} color={Colors.dark.text} />
+          <Ionicons name="arrow-back" size={22} color={colors.text} />
         </Pressable>
         <Text style={styles.headerTitle}>Assistenza</Text>
         <View style={{ width: 40 }} />
@@ -105,13 +108,13 @@ export default function SupportScreen() {
           {contactItems.map((item, i) => (
             <Pressable key={i} style={styles.contactCard} onPress={item.action}>
               <View style={styles.contactIcon}>
-                <Ionicons name={item.icon} size={22} color={Colors.dark.accent} />
+                <Ionicons name={item.icon} size={22} color={colors.accent} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.contactTitle}>{item.title}</Text>
                 <Text style={styles.contactSubtitle}>{item.subtitle}</Text>
               </View>
-              <Ionicons name="chevron-forward" size={18} color={Colors.dark.textTertiary} />
+              <Ionicons name="chevron-forward" size={18} color={colors.textTertiary} />
             </Pressable>
           ))}
         </View>
@@ -121,7 +124,7 @@ export default function SupportScreen() {
           <View style={styles.hoursCard}>
             <View style={styles.hoursRow}>
               <View style={styles.hoursIcon}>
-                <Ionicons name="time-outline" size={20} color={Colors.dark.accent} />
+                <Ionicons name="time-outline" size={20} color={colors.accent} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.hoursLabel}>Lun - Ven</Text>
@@ -131,7 +134,7 @@ export default function SupportScreen() {
             <View style={styles.hoursDivider} />
             <View style={styles.hoursRow}>
               <View style={styles.hoursIcon}>
-                <Ionicons name="time-outline" size={20} color={Colors.dark.accent} />
+                <Ionicons name="time-outline" size={20} color={colors.accent} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.hoursLabel}>Sab - Dom</Text>
@@ -148,6 +151,8 @@ export default function SupportScreen() {
               key={i}
               question={item.question || item.q}
               answer={item.answer || item.a}
+              colors={colors}
+              styles={styles}
             />
           ))}
         </View>
@@ -156,10 +161,10 @@ export default function SupportScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.dark.background,
+    backgroundColor: colors.background,
   },
   header: {
     flexDirection: 'row',
@@ -172,14 +177,14 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: Colors.dark.card,
+    backgroundColor: colors.card,
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerTitle: {
     fontSize: 18,
     fontFamily: 'Inter_600SemiBold',
-    color: Colors.dark.text,
+    color: colors.text,
   },
   scroll: {
     flex: 1,
@@ -193,19 +198,19 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 20,
     fontFamily: 'Inter_700Bold',
-    color: Colors.dark.text,
+    color: colors.text,
   },
   sectionSubtitle: {
     fontSize: 14,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textSecondary,
+    color: colors.textSecondary,
     marginBottom: 4,
   },
   contactCard: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
-    backgroundColor: Colors.dark.card,
+    backgroundColor: colors.card,
     padding: 16,
     borderRadius: 14,
   },
@@ -213,23 +218,23 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 12,
-    backgroundColor: Colors.dark.accentLight,
+    backgroundColor: colors.accentLight,
     alignItems: 'center',
     justifyContent: 'center',
   },
   contactTitle: {
     fontSize: 15,
     fontFamily: 'Inter_600SemiBold',
-    color: Colors.dark.text,
+    color: colors.text,
   },
   contactSubtitle: {
     fontSize: 13,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textSecondary,
+    color: colors.textSecondary,
     marginTop: 2,
   },
   hoursCard: {
-    backgroundColor: Colors.dark.card,
+    backgroundColor: colors.card,
     borderRadius: 14,
     padding: 16,
   },
@@ -242,29 +247,29 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 10,
-    backgroundColor: Colors.dark.accentLight,
+    backgroundColor: colors.accentLight,
     alignItems: 'center',
     justifyContent: 'center',
   },
   hoursLabel: {
     fontSize: 15,
     fontFamily: 'Inter_600SemiBold',
-    color: Colors.dark.text,
+    color: colors.text,
   },
   hoursValue: {
     fontSize: 13,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textSecondary,
+    color: colors.textSecondary,
     marginTop: 2,
   },
   hoursDivider: {
     height: 1,
-    backgroundColor: Colors.dark.border,
+    backgroundColor: colors.border,
     marginVertical: 12,
     marginLeft: 54,
   },
   faqCard: {
-    backgroundColor: Colors.dark.card,
+    backgroundColor: colors.card,
     borderRadius: 14,
     padding: 16,
     gap: 8,
@@ -278,13 +283,13 @@ const styles = StyleSheet.create({
   faqQuestion: {
     fontSize: 15,
     fontFamily: 'Inter_600SemiBold',
-    color: Colors.dark.text,
+    color: colors.text,
     flex: 1,
   },
   faqAnswer: {
     fontSize: 14,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textSecondary,
+    color: colors.textSecondary,
     lineHeight: 21,
   },
 });

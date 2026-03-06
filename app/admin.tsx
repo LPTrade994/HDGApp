@@ -1,11 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { Platform, View, Text, StyleSheet, Pressable } from 'react-native';
 import { router } from 'expo-router';
 import { getApiUrl } from '@/lib/query-client';
-import Colors from '@/constants/colors';
 import { Ionicons } from '@expo/vector-icons';
+import { useTheme } from '@/contexts/ThemeContext';
+import { ThemeColors } from '@/constants/colors';
 
 export default function AdminPage() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const apiUrl = getApiUrl();
   const adminUrl = `${apiUrl}admin`;
 
@@ -33,7 +36,7 @@ export default function AdminPage() {
   return (
     <View style={styles.container}>
       <Pressable style={styles.backBtn} onPress={() => router.back()}>
-        <Ionicons name="arrow-back" size={22} color={Colors.dark.text} />
+        <Ionicons name="arrow-back" size={22} color={colors.text} />
       </Pressable>
       <Text style={styles.text}>Il pannello admin è accessibile solo da browser web.</Text>
       <Text style={styles.subText}>Apri il link nel browser del computer.</Text>
@@ -41,10 +44,10 @@ export default function AdminPage() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0a0a0a',
+    backgroundColor: colors.background,
   },
   backBtn: {
     position: 'absolute',
@@ -53,7 +56,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: Colors.dark.card,
+    backgroundColor: colors.card,
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 10,
@@ -61,7 +64,7 @@ const styles = StyleSheet.create({
   text: {
     fontSize: 16,
     fontFamily: 'Inter_500Medium',
-    color: Colors.dark.text,
+    color: colors.text,
     textAlign: 'center',
     marginTop: 100,
     paddingHorizontal: 24,
@@ -69,7 +72,7 @@ const styles = StyleSheet.create({
   subText: {
     fontSize: 14,
     fontFamily: 'Inter_400Regular',
-    color: Colors.dark.textSecondary,
+    color: colors.textSecondary,
     textAlign: 'center',
     marginTop: 8,
     paddingHorizontal: 24,
