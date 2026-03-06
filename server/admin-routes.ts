@@ -3,6 +3,46 @@ import bcrypt from "bcryptjs";
 import { pool } from "./db";
 import { Expo, type ExpoPushMessage } from "expo-server-sdk";
 
+const WC_BASE_URL = (process.env.WC_STORE_URL || "https://hdgaming.it") + "/wp-json/wc/v3";
+const WC_KEY = process.env.WC_CONSUMER_KEY || "";
+const WC_SECRET = process.env.WC_CONSUMER_SECRET || "";
+
+async function wcAdminFetch(endpoint: string) {
+  const url = new URL(`${WC_BASE_URL}${endpoint}`);
+  url.searchParams.set("consumer_key", WC_KEY);
+  url.searchParams.set("consumer_secret", WC_SECRET);
+  const res = await fetch(url.toString());
+  if (!res.ok) { const t = await res.text(); throw new Error(`WC ${res.status}: ${t}`); }
+  return { data: await res.json() };
+}
+
+async function wcAdminPost(endpoint: string, body: any) {
+  const url = new URL(`${WC_BASE_URL}${endpoint}`);
+  url.searchParams.set("consumer_key", WC_KEY);
+  url.searchParams.set("consumer_secret", WC_SECRET);
+  const res = await fetch(url.toString(), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!res.ok) { const t = await res.text(); throw new Error(`WC ${res.status}: ${t}`); }
+  return res.json();
+}
+
+async function wcAdminPut(endpoint: string, body: any) {
+  const url = new URL(`${WC_BASE_URL}${endpoint}`);
+  url.searchParams.set("consumer_key", WC_KEY);
+  url.searchParams.set("consumer_secret", WC_SECRET);
+  const res = await fetch(url.toString(), { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!res.ok) { const t = await res.text(); throw new Error(`WC ${res.status}: ${t}`); }
+  return res.json();
+}
+
+async function wcAdminDelete(endpoint: string) {
+  const url = new URL(`${WC_BASE_URL}${endpoint}`);
+  url.searchParams.set("consumer_key", WC_KEY);
+  url.searchParams.set("consumer_secret", WC_SECRET);
+  const res = await fetch(url.toString(), { method: "DELETE" });
+  if (!res.ok) { const t = await res.text(); throw new Error(`WC ${res.status}: ${t}`); }
+  return res.json();
+}
+
 const expo = new Expo();
 
 const sessions: Map<string, { username: string; expires: number }> = new Map();
@@ -597,6 +637,92 @@ export function registerAdminRoutes(app: Express) {
          ON CONFLICT (key) DO UPDATE SET value = $1, updated_at = NOW()`,
         [JSON.stringify(sections)]
       );
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get('/api/admin/orders/:id/tracking', requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const orderId = req.params.id;
+      try {
+        const { data } = await wcAdminFetch(`/orders/${orderId}/shipment-trackings`);
+        return res.json(Array.isArray(data) ? data : []);
+      } catch {
+        // plugin API not available
+      }
+      const { data: order } = await wcAdminFetch(`/orders/${orderId}`);
+      const meta = (order.meta_data || []).find((m: any) => m.key === '_wc_shipment_tracking_items');
+      const items = meta?.value || [];
+      res.json(Array.isArray(items) ? items : []);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post('/api/admin/orders/:id/tracking', requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const orderId = req.params.id;
+      const { tracking_provider, tracking_number, date_shipped, custom_tracking_link } = req.body;
+      if (!tracking_number) return res.status(400).json({ error: 'tracking_number obbligatorio' });
+
+      try {
+        const result = await wcAdminPost(`/orders/${orderId}/shipment-trackings`, {
+          tracking_provider: tracking_provider || '',
+          tracking_number,
+          date_shipped: date_shipped || new Date().toISOString().split('T')[0],
+          custom_tracking_link: custom_tracking_link || '',
+        });
+        return res.json(result);
+      } catch {
+        // plugin API not available, update meta_data directly
+      }
+
+      const { data: order } = await wcAdminFetch(`/orders/${orderId}`);
+      const existingMeta: any[] = order.meta_data || [];
+      const trackingIdx = existingMeta.findIndex((m: any) => m.key === '_wc_shipment_tracking_items');
+      const existing = trackingIdx >= 0 ? (existingMeta[trackingIdx].value || []) : [];
+      const newItem = {
+        tracking_id: Date.now().toString(),
+        tracking_provider: tracking_provider || '',
+        tracking_number,
+        tracking_link: custom_tracking_link || '',
+        date_shipped: date_shipped || new Date().toISOString().split('T')[0],
+      };
+      const updatedItems = [...(Array.isArray(existing) ? existing : []), newItem];
+      const updatedMeta = [...existingMeta];
+      if (trackingIdx >= 0) {
+        updatedMeta[trackingIdx] = { key: '_wc_shipment_tracking_items', value: updatedItems };
+      } else {
+        updatedMeta.push({ key: '_wc_shipment_tracking_items', value: updatedItems });
+      }
+      await wcAdminPut(`/orders/${orderId}`, { meta_data: updatedMeta });
+      res.json(newItem);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.delete('/api/admin/orders/:id/tracking/:trackingId', requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const { id: orderId, trackingId } = req.params;
+      try {
+        await wcAdminDelete(`/orders/${orderId}/shipment-trackings/${trackingId}`);
+        return res.json({ success: true });
+      } catch {
+        // plugin API not available
+      }
+      const { data: order } = await wcAdminFetch(`/orders/${orderId}`);
+      const existingMeta: any[] = order.meta_data || [];
+      const trackingIdx = existingMeta.findIndex((m: any) => m.key === '_wc_shipment_tracking_items');
+      if (trackingIdx >= 0) {
+        const existing: any[] = existingMeta[trackingIdx].value || [];
+        const updated = existing.filter((t: any) => String(t.tracking_id) !== String(trackingId));
+        const updatedMeta = [...existingMeta];
+        updatedMeta[trackingIdx] = { key: '_wc_shipment_tracking_items', value: updated };
+        await wcAdminPut(`/orders/${orderId}`, { meta_data: updatedMeta });
+      }
       res.json({ success: true });
     } catch (error: any) {
       res.status(500).json({ error: error.message });

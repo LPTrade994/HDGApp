@@ -450,6 +450,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/orders/:id/tracking", async (req: Request, res: Response) => {
+    try {
+      const orderId = req.params.id;
+      try {
+        const { data } = await wcFetch(`/orders/${orderId}/shipment-trackings`);
+        return res.json(Array.isArray(data) ? data : []);
+      } catch {
+        // plugin API not available, fall back to meta_data
+      }
+      const { data: order } = await wcFetch(`/orders/${orderId}`);
+      const trackingMeta = (order.meta_data || []).find((m: any) => m.key === '_wc_shipment_tracking_items');
+      const items = trackingMeta?.value || [];
+      res.json(Array.isArray(items) ? items : []);
+    } catch (error: any) {
+      console.error("Tracking fetch error:", error.message);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   app.get("/api/payment-gateways", async (_req: Request, res: Response) => {
     try {
       const { data } = await wcFetch("/payment_gateways");

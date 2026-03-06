@@ -177,6 +177,10 @@ tr:last-child td{border-bottom:none}
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>
       Notifiche Push
     </div>
+    <div class="nav-item" onclick="showPage('tracking')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13" rx="2"/><path d="M16 8h4l3 3v5h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
+      Tracking Ordini
+    </div>
     <div class="nav-section">Impostazioni</div>
     <div class="nav-item" onclick="showPage('settings')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
@@ -352,7 +356,64 @@ tr:last-child td{border-bottom:none}
       </div>
     </div>
 
-    <!-- SETTINGS -->
+    <!-- TRACKING ORDINI -->
+    <div class="page" id="page-tracking">
+      <h1 class="page-title">Tracking Ordini</h1>
+      <p class="page-subtitle">Aggiungi e gestisci i codici di tracciatura per gli ordini dei clienti</p>
+
+      <div class="card">
+        <div class="card-header"><h3>Cerca ordine</h3></div>
+        <div style="display:flex;gap:10px;align-items:flex-end">
+          <div class="field" style="flex:1;margin:0">
+            <label>Numero ordine</label>
+            <input type="number" id="trk-order-id" placeholder="Es. 1234" onkeydown="if(event.key==='Enter')searchTrackingOrder()">
+          </div>
+          <button class="btn-primary" onclick="searchTrackingOrder()">Cerca</button>
+        </div>
+        <div id="trk-order-info" style="margin-top:16px;display:none"></div>
+      </div>
+
+      <div id="trk-main" style="display:none">
+        <div class="card">
+          <div class="card-header"><h3>Tracking esistenti</h3><button class="btn-secondary btn-sm btn-icon" onclick="loadOrderTracking()">Aggiorna</button></div>
+          <div id="trk-list"><p style="color:var(--text3)">Nessun tracking presente</p></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><h3>Aggiungi tracking</h3></div>
+          <div class="field">
+            <label>Corriere</label>
+            <select id="trk-provider">
+              <option value="">Seleziona corriere</option>
+              <option value="BRT">BRT</option>
+              <option value="GLS">GLS</option>
+              <option value="DHL">DHL</option>
+              <option value="Poste Italiane">Poste Italiane</option>
+              <option value="UPS">UPS</option>
+              <option value="FedEx">FedEx</option>
+              <option value="SDA">SDA</option>
+              <option value="Nexive">Nexive</option>
+              <option value="TNT">TNT</option>
+              <option value="Altro">Altro</option>
+            </select>
+          </div>
+          <div class="field" style="margin-top:12px">
+            <label>Codice di tracciatura *</label>
+            <input type="text" id="trk-number" placeholder="Es. 12345678901234">
+          </div>
+          <div class="field" style="margin-top:12px">
+            <label>Data di spedizione</label>
+            <input type="date" id="trk-date">
+          </div>
+          <div class="field" style="margin-top:12px">
+            <label>Link tracciatura (opzionale)</label>
+            <input type="url" id="trk-link" placeholder="https://...">
+          </div>
+          <button class="btn-primary btn-sm" style="margin-top:16px" onclick="addTracking()">Aggiungi tracking</button>
+        </div>
+      </div>
+    </div>
+
     <div class="page" id="page-settings">
       <h1 class="page-title">Impostazioni</h1>
       <p class="page-subtitle">Configura le impostazioni generali dell'app</p>
@@ -1216,6 +1277,101 @@ async function changePassword() {
 }
 
 function esc(s) { if (!s) return ''; const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+let currentTrackingOrderId = null;
+
+async function searchTrackingOrder() {
+  const orderId = document.getElementById('trk-order-id').value.trim();
+  if (!orderId) { toast('Inserisci un numero ordine', 'error'); return; }
+  const infoEl = document.getElementById('trk-order-info');
+  const mainEl = document.getElementById('trk-main');
+  infoEl.style.display = 'block';
+  infoEl.innerHTML = '<p style="color:var(--text3)">Ricerca in corso...</p>';
+  mainEl.style.display = 'none';
+  try {
+    const order = await api('GET', `/api/orders/${orderId}`);
+    if (!order || !order.id) { infoEl.innerHTML = '<p style="color:var(--text3)">Ordine non trovato</p>'; return; }
+    const statusLabels = {pending:'In attesa',processing:'In elaborazione','on-hold':'In sospeso',completed:'Completato',cancelled:'Annullato',refunded:'Rimborsato',failed:'Fallito'};
+    const statusColors = {pending:'var(--warning)',processing:'#3B82F6','on-hold':'var(--warning)',completed:'var(--success)',cancelled:'#FF3B30',refunded:'var(--text2)',failed:'#FF3B30'};
+    const statusLabel = statusLabels[order.status] || order.status;
+    const statusColor = statusColors[order.status] || 'var(--text2)';
+    const customerName = `${order.billing?.first_name || ''} ${order.billing?.last_name || ''}`.trim() || 'Cliente ospite';
+    infoEl.innerHTML = `<div style="display:flex;align-items:center;gap:12px;background:var(--card2);border-radius:10px;padding:12px 16px">
+      <div>
+        <div style="font-weight:600;font-size:15px">#${order.id} — ${esc(customerName)}</div>
+        <div style="font-size:13px;color:var(--text2);margin-top:2px">${new Date(order.date_created).toLocaleDateString('it-IT',{day:'2-digit',month:'long',year:'numeric'})}</div>
+      </div>
+      <span class="badge" style="margin-left:auto;background:${statusColor}22;color:${statusColor}">${esc(statusLabel)}</span>
+    </div>`;
+    currentTrackingOrderId = orderId;
+    mainEl.style.display = 'block';
+    document.getElementById('trk-date').value = new Date().toISOString().split('T')[0];
+    await loadOrderTracking();
+  } catch (e) {
+    infoEl.innerHTML = `<p style="color:#FF3B30">${esc(e.message)}</p>`;
+  }
+}
+
+async function loadOrderTracking() {
+  if (!currentTrackingOrderId) return;
+  const listEl = document.getElementById('trk-list');
+  listEl.innerHTML = '<p style="color:var(--text3)">Caricamento...</p>';
+  try {
+    const items = await api('GET', `/api/admin/orders/${currentTrackingOrderId}/tracking`);
+    if (!items || items.length === 0) {
+      listEl.innerHTML = '<p style="color:var(--text3)">Nessun tracking presente per questo ordine</p>';
+      return;
+    }
+    listEl.innerHTML = items.map(item => `
+      <div style="display:flex;align-items:center;gap:12px;background:var(--card2);border-radius:10px;padding:12px 16px;margin-bottom:8px">
+        <div style="flex:1">
+          ${item.tracking_provider ? `<div style="font-size:11px;font-weight:600;color:var(--accent);text-transform:uppercase;letter-spacing:.5px;margin-bottom:3px">${esc(item.tracking_provider)}</div>` : ''}
+          <div style="font-weight:600;font-size:15px;letter-spacing:1px">${esc(item.tracking_number)}</div>
+          ${item.date_shipped ? `<div style="font-size:12px;color:var(--text2);margin-top:2px">Spedito il ${new Date(item.date_shipped).toLocaleDateString('it-IT',{day:'2-digit',month:'long',year:'numeric'})}</div>` : ''}
+          ${item.tracking_link ? `<div style="font-size:12px;margin-top:4px"><a href="${esc(item.tracking_link)}" target="_blank" style="color:var(--accent)">Apri link tracciatura ↗</a></div>` : ''}
+        </div>
+        <button class="btn-secondary btn-sm" style="color:#FF3B30;border-color:#FF3B3030" onclick="deleteTracking('${esc(String(item.tracking_id))}')">Elimina</button>
+      </div>
+    `).join('');
+  } catch (e) {
+    listEl.innerHTML = `<p style="color:#FF3B30">${esc(e.message)}</p>`;
+  }
+}
+
+async function addTracking() {
+  if (!currentTrackingOrderId) return;
+  const provider = document.getElementById('trk-provider').value;
+  const number = document.getElementById('trk-number').value.trim();
+  const date = document.getElementById('trk-date').value;
+  const link = document.getElementById('trk-link').value.trim();
+  if (!number) { toast('Inserisci il codice di tracciatura', 'error'); return; }
+  try {
+    await api('POST', `/api/admin/orders/${currentTrackingOrderId}/tracking`, {
+      tracking_provider: provider,
+      tracking_number: number,
+      date_shipped: date,
+      custom_tracking_link: link,
+    });
+    toast('Tracking aggiunto');
+    document.getElementById('trk-number').value = '';
+    document.getElementById('trk-link').value = '';
+    document.getElementById('trk-provider').value = '';
+    await loadOrderTracking();
+  } catch (e) {
+    toast(e.message, 'error');
+  }
+}
+
+async function deleteTracking(trackingId) {
+  if (!currentTrackingOrderId || !confirm('Eliminare questo tracking?')) return;
+  try {
+    await api('DELETE', `/api/admin/orders/${currentTrackingOrderId}/tracking/${trackingId}`);
+    toast('Tracking eliminato');
+    await loadOrderTracking();
+  } catch (e) {
+    toast(e.message, 'error');
+  }
+}
 </script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View, ScrollView, Pressable, ActivityIndicator, Platform, RefreshControl } from 'react-native';
+import { StyleSheet, Text, View, ScrollView, Pressable, ActivityIndicator, Platform, RefreshControl, Linking, Alert, Clipboard } from 'react-native';
 import { useState, useCallback, useMemo } from 'react';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
@@ -23,6 +23,100 @@ function formatDate(dateStr: string): string {
   return new Date(dateStr).toLocaleDateString('it-IT', { day: '2-digit', month: 'long', year: 'numeric' });
 }
 
+const TRACKING_STEPS = [
+  { key: 'received', label: 'Ricevuto', icon: 'checkmark-circle-outline' },
+  { key: 'processing', label: 'In lavorazione', icon: 'construct-outline' },
+  { key: 'shipped', label: 'Spedito', icon: 'airplane-outline' },
+  { key: 'delivered', label: 'Consegnato', icon: 'home-outline' },
+];
+
+function getActiveStep(status: string, hasTracking: boolean): number {
+  if (status === 'completed') return 4;
+  if (hasTracking) return 3;
+  if (status === 'processing') return 2;
+  return 1;
+}
+
+function TrackingProgress({ status, hasTracking, colors, styles }: { status: string; hasTracking: boolean; colors: any; styles: any }) {
+  const activeStep = getActiveStep(status, hasTracking);
+  return (
+    <View style={styles.progressContainer}>
+      {TRACKING_STEPS.map((step, idx) => {
+        const stepNum = idx + 1;
+        const isActive = stepNum <= activeStep;
+        const isCurrent = stepNum === activeStep;
+        const isLast = idx === TRACKING_STEPS.length - 1;
+        return (
+          <View key={step.key} style={styles.progressStepWrap}>
+            <View style={styles.progressStepCol}>
+              <View style={[
+                styles.progressDot,
+                isActive && { backgroundColor: colors.accent, borderColor: colors.accent },
+                isCurrent && { shadowColor: colors.accent, shadowOpacity: 0.5, shadowRadius: 6, elevation: 4 },
+              ]}>
+                <Ionicons
+                  name={isActive ? step.icon as any : 'ellipse-outline'}
+                  size={isActive ? 14 : 10}
+                  color={isActive ? '#fff' : colors.textTertiary}
+                />
+              </View>
+              {!isLast && (
+                <View style={[styles.progressLine, isActive && stepNum < activeStep && { backgroundColor: colors.accent }]} />
+              )}
+            </View>
+            <Text style={[styles.progressLabel, isActive && { color: colors.text }, isCurrent && { color: colors.accent, fontFamily: 'Inter_600SemiBold' }]}>
+              {step.label}
+            </Text>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+function TrackingCard({ item, colors, styles }: { item: any; colors: any; styles: any }) {
+  const trackingUrl = item.tracking_link || item.custom_tracking_link || '';
+
+  const handleCopy = () => {
+    Clipboard.setString(item.tracking_number);
+    Alert.alert('Copiato', 'Codice di tracciatura copiato negli appunti');
+  };
+
+  const handleOpen = () => {
+    if (trackingUrl) Linking.openURL(trackingUrl);
+  };
+
+  return (
+    <View style={styles.trackingCard}>
+      <View style={styles.trackingCardRow}>
+        <View style={[styles.trackingIconWrap, { backgroundColor: `${colors.accent}18` }]}>
+          <Ionicons name="airplane-outline" size={20} color={colors.accent} />
+        </View>
+        <View style={{ flex: 1 }}>
+          {item.tracking_provider ? (
+            <Text style={styles.trackingProvider}>{item.tracking_provider}</Text>
+          ) : null}
+          <Text style={styles.trackingCode}>{item.tracking_number}</Text>
+          {item.date_shipped ? (
+            <Text style={styles.trackingDate}>
+              Spedito il {new Date(item.date_shipped).toLocaleDateString('it-IT', { day: '2-digit', month: 'long', year: 'numeric' })}
+            </Text>
+          ) : null}
+        </View>
+        <Pressable style={styles.trackingCopyBtn} onPress={handleCopy}>
+          <Ionicons name="copy-outline" size={16} color={colors.textSecondary} />
+        </Pressable>
+      </View>
+      {trackingUrl ? (
+        <Pressable style={styles.trackingLinkBtn} onPress={handleOpen}>
+          <Ionicons name="open-outline" size={15} color="#fff" />
+          <Text style={styles.trackingLinkText}>Traccia spedizione</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
 export default function OrderDetailScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -37,7 +131,14 @@ export default function OrderDetailScreen() {
     enabled: !!id,
   });
 
+  const trackingQuery = useQuery<any[]>({
+    queryKey: [`/api/orders/${id}/tracking`],
+    queryFn: getQueryFn({ on401: 'returnNull' }),
+    enabled: !!id,
+  });
+
   const order = orderQuery.data;
+  const trackingItems: any[] = trackingQuery.data || [];
 
   const [refreshing, setRefreshing] = useState(false);
   const onRefresh = useCallback(async () => {
@@ -97,6 +198,22 @@ export default function OrderDetailScreen() {
           <Text style={[styles.statusLabel, { color: status.color }]}>{status.label}</Text>
           <Text style={styles.dateText}>{formatDate(order.date_created)}</Text>
         </View>
+
+        {order.status !== 'cancelled' && order.status !== 'failed' && (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Spedizione</Text>
+            <TrackingProgress status={order.status} hasTracking={trackingItems.length > 0} colors={colors} styles={styles} />
+            {trackingItems.length > 0 && trackingItems.map((item: any, idx: number) => (
+              <TrackingCard key={idx} item={item} colors={colors} styles={styles} />
+            ))}
+            {trackingItems.length === 0 && (
+              <View style={styles.trackingEmptyCard}>
+                <Ionicons name="time-outline" size={18} color={colors.textTertiary} />
+                <Text style={styles.trackingEmptyText}>In attesa di spedizione</Text>
+              </View>
+            )}
+          </View>
+        )}
 
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Prodotti</Text>
@@ -363,5 +480,127 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     fontFamily: 'Inter_400Regular',
     color: colors.textSecondary,
     lineHeight: 20,
+  },
+  progressContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    backgroundColor: colors.card,
+    borderRadius: 14,
+    padding: 16,
+    paddingBottom: 12,
+    gap: 4,
+  },
+  progressStepWrap: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 6,
+  },
+  progressStepCol: {
+    alignItems: 'center',
+    width: '100%',
+    position: 'relative',
+  },
+  progressDot: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    borderWidth: 2,
+    borderColor: colors.border,
+    backgroundColor: colors.background,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 1,
+  },
+  progressLine: {
+    position: 'absolute',
+    top: 16,
+    left: '50%',
+    right: '-50%',
+    height: 2,
+    backgroundColor: colors.border,
+    zIndex: 0,
+  },
+  progressLabel: {
+    fontSize: 10,
+    fontFamily: 'Inter_400Regular',
+    color: colors.textTertiary,
+    textAlign: 'center',
+    lineHeight: 13,
+  },
+  trackingCard: {
+    backgroundColor: colors.card,
+    borderRadius: 14,
+    padding: 14,
+    gap: 10,
+    borderWidth: 1,
+    borderColor: `${colors.accent}30`,
+  },
+  trackingCardRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  trackingIconWrap: {
+    width: 42,
+    height: 42,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  trackingProvider: {
+    fontSize: 12,
+    fontFamily: 'Inter_600SemiBold',
+    color: colors.accent,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    marginBottom: 2,
+  },
+  trackingCode: {
+    fontSize: 16,
+    fontFamily: 'Inter_700Bold',
+    color: colors.text,
+    letterSpacing: 1,
+  },
+  trackingDate: {
+    fontSize: 12,
+    fontFamily: 'Inter_400Regular',
+    color: colors.textSecondary,
+    marginTop: 2,
+  },
+  trackingCopyBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: colors.background,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  trackingLinkBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: colors.accent,
+    borderRadius: 10,
+    paddingVertical: 10,
+  },
+  trackingLinkText: {
+    fontSize: 14,
+    fontFamily: 'Inter_600SemiBold',
+    color: '#fff',
+  },
+  trackingEmptyCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: colors.card,
+    borderRadius: 12,
+    padding: 14,
+  },
+  trackingEmptyText: {
+    fontSize: 14,
+    fontFamily: 'Inter_400Regular',
+    color: colors.textTertiary,
   },
 });
