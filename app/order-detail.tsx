@@ -31,9 +31,8 @@ const TRACKING_STEPS = [
 ];
 
 function getActiveStep(status: string, hasTracking: boolean): number {
-  if (status === 'completed') return 4;
   if (hasTracking) return 3;
-  if (status === 'processing') return 2;
+  if (status === 'processing' || status === 'completed' || status === 'on-hold') return 2;
   return 1;
 }
 
@@ -74,8 +73,17 @@ function TrackingProgress({ status, hasTracking, colors, styles }: { status: str
   );
 }
 
+function parseShippingDate(dateShipped: any): Date | null {
+  if (!dateShipped) return null;
+  const num = Number(dateShipped);
+  if (!isNaN(num) && num > 100000) return new Date(num * 1000);
+  const d = new Date(dateShipped);
+  return isNaN(d.getTime()) ? null : d;
+}
+
 function TrackingCard({ item, colors, styles }: { item: any; colors: any; styles: any }) {
   const trackingUrl = item.tracking_link || item.custom_tracking_link || '';
+  const shippedDate = parseShippingDate(item.date_shipped);
 
   const handleCopy = () => {
     Clipboard.setString(item.tracking_number);
@@ -97,9 +105,9 @@ function TrackingCard({ item, colors, styles }: { item: any; colors: any; styles
             <Text style={styles.trackingProvider}>{item.tracking_provider}</Text>
           ) : null}
           <Text style={styles.trackingCode}>{item.tracking_number}</Text>
-          {item.date_shipped ? (
+          {shippedDate ? (
             <Text style={styles.trackingDate}>
-              Spedito il {new Date(item.date_shipped).toLocaleDateString('it-IT', { day: '2-digit', month: 'long', year: 'numeric' })}
+              Spedito il {shippedDate.toLocaleDateString('it-IT', { day: '2-digit', month: 'long', year: 'numeric' })}
             </Text>
           ) : null}
         </View>

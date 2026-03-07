@@ -455,7 +455,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const orderId = req.params.id;
       try {
         const { data } = await wcFetch(`/orders/${orderId}/shipment-trackings`);
-        return res.json(Array.isArray(data) ? data : []);
+        if (Array.isArray(data) && data.length > 0) {
+          return res.json(data);
+        }
       } catch {
         // plugin API not available, fall back to meta_data
       }

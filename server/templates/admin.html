@@ -1327,7 +1327,7 @@ async function loadOrderTracking() {
         <div style="flex:1">
           ${item.tracking_provider ? `<div style="font-size:11px;font-weight:600;color:var(--accent);text-transform:uppercase;letter-spacing:.5px;margin-bottom:3px">${esc(item.tracking_provider)}</div>` : ''}
           <div style="font-weight:600;font-size:15px;letter-spacing:1px">${esc(item.tracking_number)}</div>
-          ${item.date_shipped ? `<div style="font-size:12px;color:var(--text2);margin-top:2px">Spedito il ${new Date(item.date_shipped).toLocaleDateString('it-IT',{day:'2-digit',month:'long',year:'numeric'})}</div>` : ''}
+          ${item.date_shipped ? `<div style="font-size:12px;color:var(--text2);margin-top:2px">Spedito il ${(()=>{const n=Number(item.date_shipped);const d=(!isNaN(n)&&n>100000)?new Date(n*1000):new Date(item.date_shipped);return d.toLocaleDateString('it-IT',{day:'2-digit',month:'long',year:'numeric'})})()}</div>` : ''}
           ${item.tracking_link ? `<div style="font-size:12px;margin-top:4px"><a href="${esc(item.tracking_link)}" target="_blank" style="color:var(--accent)">Apri link tracciatura ↗</a></div>` : ''}
         </div>
         <button class="btn-secondary btn-sm" style="color:#FF3B30;border-color:#FF3B3030" onclick="deleteTracking('${esc(String(item.tracking_id))}')">Elimina</button>
