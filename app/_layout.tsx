@@ -15,7 +15,12 @@ import { NotificationProvider } from "@/contexts/NotificationContext";
 import { RecentlyViewedProvider } from "@/contexts/RecentlyViewedContext";
 import { ThemeProvider, useTheme } from "@/contexts/ThemeContext";
 import SplashScreenOverlay from "@/components/SplashScreenOverlay";
-import { StripeProvider } from "@stripe/stripe-react-native";
+import { isStripeAvailable } from "@/lib/stripe-available";
+
+let StripeProvider: React.ComponentType<any> = ({ children }: { children: React.ReactNode }) => <>{children}</>;
+if (isStripeAvailable) {
+  StripeProvider = require("@stripe/stripe-react-native").StripeProvider;
+}
 
 SplashScreen.preventAutoHideAsync();
 

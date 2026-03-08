@@ -6,7 +6,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
 import * as WebBrowser from 'expo-web-browser';
-import { useStripe } from '@stripe/stripe-react-native';
+import { isStripeAvailable } from '@/lib/stripe-available';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useCart } from '@/contexts/CartContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -14,6 +14,11 @@ import { apiRequest, getQueryFn } from '@/lib/query-client';
 import AddressAutocomplete from '@/components/AddressAutocomplete';
 import ProductCard from '@/components/ProductCard';
 import { ThemeColors } from '@/constants/colors';
+
+const safeUseStripe: () => { initPaymentSheet: (p: any) => Promise<any>; presentPaymentSheet: () => Promise<any> } =
+  isStripeAvailable
+    ? require('@stripe/stripe-react-native').useStripe
+    : () => ({ initPaymentSheet: async () => ({}), presentPaymentSheet: async () => ({}) });
 
 interface ShippingMethod {
   id: number;
@@ -77,7 +82,7 @@ export default function CheckoutScreen() {
   const isGuest = params.guest === 'true' || !isLoggedIn;
   const topPadding = Platform.OS === 'web' ? 67 : insets.top;
   const bottomPadding = Platform.OS === 'web' ? 34 : insets.bottom;
-  const { initPaymentSheet, presentPaymentSheet } = useStripe();
+  const { initPaymentSheet, presentPaymentSheet } = safeUseStripe();
 
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
@@ -1026,8 +1031,8 @@ export default function CheckoutScreen() {
             <ActivityIndicator color={colors.accent} style={{ paddingVertical: 20 }} />
           ) : (
             <View style={styles.paymentList}>
-              {/* Stripe - always first */}
-              {(() => {
+              {/* Stripe - solo in build native (non Expo Go) */}
+              {isStripeAvailable && (() => {
                 const isSelected = selectedPayment === 'stripe';
                 return (
                   <Pressable
