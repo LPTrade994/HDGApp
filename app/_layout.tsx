@@ -15,6 +15,7 @@ import { NotificationProvider } from "@/contexts/NotificationContext";
 import { RecentlyViewedProvider } from "@/contexts/RecentlyViewedContext";
 import { ThemeProvider, useTheme } from "@/contexts/ThemeContext";
 import SplashScreenOverlay from "@/components/SplashScreenOverlay";
+import { StripeProvider } from "@stripe/stripe-react-native";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -137,6 +138,7 @@ export default function RootLayout() {
     Inter_700Bold,
   });
   const [showSplash, setShowSplash] = useState(true);
+  const [stripeKey, setStripeKey] = useState<string>("");
 
   useEffect(() => {
     if (fontsLoaded) {
@@ -144,29 +146,42 @@ export default function RootLayout() {
     }
   }, [fontsLoaded]);
 
+  useEffect(() => {
+    fetch("/api/stripe/config")
+      .then(r => r.json())
+      .then(data => { if (data.publishableKey) setStripeKey(data.publishableKey); })
+      .catch(() => {});
+  }, []);
+
   return (
     <ErrorBoundary>
       <QueryClientProvider client={queryClient}>
         <ThemeProvider>
-          <AuthProvider>
-            <NotificationWrapper>
-              <CartProvider>
-                <WishlistProvider>
-                  <RecentlyViewedProvider>
-                    <GestureHandlerRootView style={{ flex: 1 }}>
-                      <KeyboardProvider>
-                        {fontsLoaded && <RootLayoutNav />}
-                        <CartToast />
-                        {showSplash && (
-                          <SplashScreenOverlay onFinish={() => setShowSplash(false)} />
-                        )}
-                      </KeyboardProvider>
-                    </GestureHandlerRootView>
-                  </RecentlyViewedProvider>
-                </WishlistProvider>
-              </CartProvider>
-            </NotificationWrapper>
-          </AuthProvider>
+          <StripeProvider
+            publishableKey={stripeKey}
+            merchantIdentifier="merchant.it.hdgaming"
+            urlScheme="hdgaming"
+          >
+            <AuthProvider>
+              <NotificationWrapper>
+                <CartProvider>
+                  <WishlistProvider>
+                    <RecentlyViewedProvider>
+                      <GestureHandlerRootView style={{ flex: 1 }}>
+                        <KeyboardProvider>
+                          {fontsLoaded && <RootLayoutNav />}
+                          <CartToast />
+                          {showSplash && (
+                            <SplashScreenOverlay onFinish={() => setShowSplash(false)} />
+                          )}
+                        </KeyboardProvider>
+                      </GestureHandlerRootView>
+                    </RecentlyViewedProvider>
+                  </WishlistProvider>
+                </CartProvider>
+              </NotificationWrapper>
+            </AuthProvider>
+          </StripeProvider>
         </ThemeProvider>
       </QueryClientProvider>
     </ErrorBoundary>

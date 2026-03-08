@@ -4,8 +4,13 @@ import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 import { pool } from "./db";
 import { Expo, type ExpoPushMessage } from "expo-server-sdk";
+import Stripe from "stripe";
 
 const expoServer = new Expo();
+
+const stripe = process.env.STRIPE_SECRET_KEY
+  ? new Stripe(process.env.STRIPE_SECRET_KEY, { apiVersion: "2026-02-25.clover" })
+  : null;
 
 const WC_BASE_URL = (process.env.WC_STORE_URL || "https://hdgaming.it") + "/wp-json/wc/v3";
 const WC_KEY = process.env.WC_CONSUMER_KEY || "";
@@ -980,6 +985,157 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
     } catch (error: any) {
       console.error("Places details error:", error.message);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/stripe/config", (req: Request, res: Response) => {
+    const publishableKey = process.env.STRIPE_PUBLISHABLE_KEY;
+    if (!publishableKey) {
+      return res.status(503).json({ error: "Stripe non configurato" });
+    }
+    res.json({ publishableKey });
+  });
+
+  app.post("/api/stripe/payment-intent", async (req: Request, res: Response) => {
+    try {
+      if (!stripe) {
+        return res.status(503).json({ error: "Stripe non configurato" });
+      }
+
+      const {
+        billing, shipping, sameAsShipping, items, selectedShipping,
+        shippingMethod, orderNotes, wantInvoice, invoiceVat, invoiceSdi,
+        invoicePec, coupon, customer_id,
+      } = req.body;
+
+      if (!billing || !items || !items.length) {
+        return res.status(400).json({ error: "Dati ordine mancanti" });
+      }
+
+      const shippingAddress = sameAsShipping
+        ? { ...billing, email: undefined, phone: undefined }
+        : { ...shipping };
+
+      const orderData: any = {
+        payment_method: "stripe",
+        payment_method_title: "Carta di credito / Apple Pay / Google Pay",
+        set_paid: false,
+        customer_id: customer_id || 0,
+        billing: { ...billing, state: billing.state || "", country: billing.country || "IT" },
+        shipping: { ...shippingAddress, state: shippingAddress.state || "", country: shippingAddress.country || "IT" },
+        line_items: items.map((item: any) => ({
+          product_id: item.id,
+          quantity: item.quantity,
+        })),
+        shipping_lines: shippingMethod
+          ? [{ method_id: shippingMethod.method_id, method_title: shippingMethod.title, total: shippingMethod.cost.toFixed(2) }]
+          : [],
+      };
+
+      if (orderNotes?.trim()) {
+        orderData.customer_note = orderNotes.trim();
+      }
+
+      if (coupon) {
+        orderData.coupon_lines = [{ code: coupon }];
+      }
+
+      if (wantInvoice) {
+        orderData.meta_data = [
+          { key: "billing_vat_number", value: invoiceVat?.trim() || "" },
+          { key: "billing_sdi_code", value: (invoiceSdi?.trim() || "").toUpperCase() },
+          { key: "billing_pec", value: (invoicePec?.trim() || "").toLowerCase() },
+          { key: "requires_invoice", value: "yes" },
+        ];
+      }
+
+      const wcOrder = await wcPost("/orders", orderData);
+
+      if (!wcOrder || !wcOrder.id) {
+        return res.status(500).json({ error: "Impossibile creare l'ordine" });
+      }
+
+      const totalCents = Math.round(parseFloat(wcOrder.total) * 100);
+
+      const paymentIntent = await stripe.paymentIntents.create({
+        amount: totalCents,
+        currency: "eur",
+        metadata: {
+          wc_order_id: String(wcOrder.id),
+          customer_email: billing.email || "",
+        },
+        receipt_email: billing.email || undefined,
+      });
+
+      await wcPut(`/orders/${wcOrder.id}`, {
+        meta_data: [
+          ...(wcOrder.meta_data || []),
+          { key: "_stripe_payment_intent_id", value: paymentIntent.id },
+        ],
+      });
+
+      res.json({
+        clientSecret: paymentIntent.client_secret,
+        orderId: wcOrder.id,
+        amount: totalCents,
+        currency: "eur",
+      });
+    } catch (error: any) {
+      console.error("Stripe payment-intent error:", error.message);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/stripe/webhook", async (req: Request, res: Response) => {
+    try {
+      if (!stripe) {
+        return res.status(503).json({ error: "Stripe non configurato" });
+      }
+
+      let event: Stripe.Event;
+      const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+
+      if (webhookSecret) {
+        const sig = req.headers["stripe-signature"] as string;
+        try {
+          const rawBody = (req as any).rawBody as Buffer;
+          event = stripe.webhooks.constructEvent(rawBody, sig, webhookSecret);
+        } catch (err: any) {
+          console.error("Stripe webhook signature error:", err.message);
+          return res.status(400).json({ error: "Webhook signature invalida" });
+        }
+      } else {
+        event = req.body as Stripe.Event;
+      }
+
+      if (event.type === "payment_intent.succeeded") {
+        const pi = event.data.object as Stripe.PaymentIntent;
+        const wcOrderId = pi.metadata?.wc_order_id;
+        if (wcOrderId) {
+          try {
+            await wcPut(`/orders/${wcOrderId}`, { status: "processing", set_paid: true });
+            console.log(`Stripe webhook: order ${wcOrderId} → processing`);
+          } catch (e: any) {
+            console.error("Stripe webhook WC update error:", e.message);
+          }
+        }
+      } else if (event.type === "payment_intent.payment_failed") {
+        const pi = event.data.object as Stripe.PaymentIntent;
+        const wcOrderId = pi.metadata?.wc_order_id;
+        if (wcOrderId) {
+          try {
+            await wcPut(`/orders/${wcOrderId}`, { status: "failed" });
+            console.log(`Stripe webhook: order ${wcOrderId} → failed`);
+          } catch (e: any) {
+            console.error("Stripe webhook WC update error:", e.message);
+          }
+        }
+      }
+
+      res.json({ received: true });
+    } catch (error: any) {
+      console.error("Stripe webhook error:", error.message);
       res.status(500).json({ error: error.message });
     }
   });

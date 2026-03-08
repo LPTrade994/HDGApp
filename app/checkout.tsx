@@ -6,6 +6,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
 import * as WebBrowser from 'expo-web-browser';
+import { useStripe } from '@stripe/stripe-react-native';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useCart } from '@/contexts/CartContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -76,6 +77,7 @@ export default function CheckoutScreen() {
   const isGuest = params.guest === 'true' || !isLoggedIn;
   const topPadding = Platform.OS === 'web' ? 67 : insets.top;
   const bottomPadding = Platform.OS === 'web' ? 34 : insets.bottom;
+  const { initPaymentSheet, presentPaymentSheet } = useStripe();
 
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
@@ -423,6 +425,119 @@ export default function CheckoutScreen() {
     }
   };
 
+  const handleStripePayment = async () => {
+    if (!validate()) return;
+    setLoading(true);
+    try {
+      if (Platform.OS !== 'web') {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      }
+
+      const shippingAddress = sameAsShipping
+        ? { ...billing, email: undefined, phone: undefined }
+        : { ...shipping };
+
+      const res = await apiRequest('POST', '/api/stripe/payment-intent', {
+        billing,
+        shipping: shippingAddress,
+        sameAsShipping,
+        items: items.map(item => ({ id: item.id, quantity: item.quantity })),
+        shippingMethod: selectedMethod || null,
+        orderNotes,
+        wantInvoice,
+        invoiceVat,
+        invoiceSdi,
+        invoicePec,
+        customer_id: isGuest ? 0 : (customer?.id || 0),
+      });
+
+      const data = await res.json();
+
+      if (data.error) {
+        Alert.alert('Errore', data.error);
+        return;
+      }
+
+      const { clientSecret, orderId: newOrderId } = data;
+
+      const { error: initError } = await initPaymentSheet({
+        paymentIntentClientSecret: clientSecret,
+        merchantDisplayName: 'HDGaming',
+        defaultBillingDetails: {
+          name: `${billing.first_name} ${billing.last_name}`.trim(),
+          email: billing.email,
+          phone: billing.phone,
+          address: {
+            line1: billing.address_1,
+            line2: billing.address_2 || '',
+            city: billing.city,
+            state: billing.state,
+            postalCode: billing.postcode,
+            country: billing.country || 'IT',
+          },
+        },
+        appearance: {
+          colors: {
+            primary: '#EE3124',
+            background: '#0A0A0A',
+            componentBackground: '#1A1A1A',
+            componentBorder: '#333333',
+            componentDivider: '#333333',
+            primaryText: '#FFFFFF',
+            secondaryText: '#AAAAAA',
+            componentText: '#FFFFFF',
+            placeholderText: '#666666',
+            icon: '#AAAAAA',
+          },
+        },
+        allowsDelayedPaymentMethods: false,
+      });
+
+      if (initError) {
+        Alert.alert('Errore', initError.message);
+        return;
+      }
+
+      const { error: presentError } = await presentPaymentSheet();
+
+      if (presentError) {
+        if (presentError.code !== 'Canceled') {
+          Alert.alert('Pagamento fallito', presentError.message);
+        }
+        return;
+      }
+
+      if (!isGuest && customer?.id) {
+        const profileUpdate: any = {};
+        if (saveBillingToProfile && billing.address_1) {
+          profileUpdate.billing = { ...billing };
+        }
+        if (saveShippingToProfile) {
+          const shipAddr = sameAsShipping ? billing : shipping;
+          if (shipAddr.address_1) profileUpdate.shipping = { ...shipAddr };
+        }
+        if (Object.keys(profileUpdate).length > 0) {
+          try { await updateCustomer(profileUpdate); } catch {}
+        }
+      }
+
+      clearCart();
+      setOrderedProductIds(items.map(item => item.id));
+      setOrderId(newOrderId);
+      setOrderStatus('processing');
+      setSelectedPayment('stripe');
+      setSuccess(true);
+
+      if (Platform.OS !== 'web') {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      }
+    } catch (e: any) {
+      Alert.alert('Errore', 'Impossibile completare il pagamento. Riprova.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const orderedProductsQuery = useQuery<any[]>({
     queryKey: [`/api/products/batch?ids=${orderedProductIds.join(',')}`],
     enabled: success && orderedProductIds.length > 0,
@@ -448,8 +563,9 @@ export default function CheckoutScreen() {
 
   if (success) {
     const selectedGateway = gateways.find((g: any) => g.id === selectedPayment);
+    const isStripePayment = selectedPayment === 'stripe';
     const needsOnlinePayment = ['revolut_cc', 'revolut_payment_request', 'ppcp-gateway', 'scalapay', 'klarna_payments'].includes(selectedPayment);
-    const isPaid = orderStatus === 'processing' || orderStatus === 'completed';
+    const isPaid = orderStatus === 'processing' || orderStatus === 'completed' || isStripePayment;
     const isPending = needsOnlinePayment && !isPaid;
 
     const handleOpenPayment = async () => {
@@ -514,7 +630,15 @@ export default function CheckoutScreen() {
                 </Pressable>
               </>
             )}
-            {isPaid && needsOnlinePayment && (
+            {isPaid && isStripePayment && (
+              <View style={[styles.paymentNotice, { borderColor: 'rgba(52, 199, 89, 0.3)', backgroundColor: 'rgba(52, 199, 89, 0.08)' }]}>
+                <Ionicons name="checkmark-circle" size={20} color={colors.success} />
+                <Text style={[styles.paymentNoticeText, { color: colors.success }]}>
+                  Pagamento completato con carta. Riceverai una conferma via email.
+                </Text>
+              </View>
+            )}
+            {isPaid && needsOnlinePayment && !isStripePayment && (
               <View style={[styles.paymentNotice, { borderColor: 'rgba(52, 199, 89, 0.3)', backgroundColor: 'rgba(52, 199, 89, 0.08)' }]}>
                 <Ionicons name="checkmark-circle" size={20} color={colors.success} />
                 <Text style={[styles.paymentNoticeText, { color: colors.success }]}>
@@ -902,6 +1026,36 @@ export default function CheckoutScreen() {
             <ActivityIndicator color={colors.accent} style={{ paddingVertical: 20 }} />
           ) : (
             <View style={styles.paymentList}>
+              {/* Stripe - always first */}
+              {(() => {
+                const isSelected = selectedPayment === 'stripe';
+                return (
+                  <Pressable
+                    key="stripe"
+                    style={[styles.paymentOption, isSelected && styles.paymentOptionSelected]}
+                    onPress={() => setSelectedPayment('stripe')}
+                  >
+                    <View style={styles.paymentOptionLeft}>
+                      <View style={[styles.paymentIconWrap, isSelected && styles.paymentIconWrapSelected]}>
+                        <Ionicons
+                          name="card-outline"
+                          size={20}
+                          color={isSelected ? '#fff' : '#EE3124'}
+                        />
+                      </View>
+                      <View style={styles.paymentTextWrap}>
+                        <Text style={[styles.paymentTitle, isSelected && styles.paymentTitleSelected]}>
+                          Carta / Apple Pay / Google Pay
+                        </Text>
+                        <Text style={styles.paymentDesc}>Pagamento sicuro in-app con Stripe</Text>
+                      </View>
+                    </View>
+                    <View style={[styles.radioOuter, isSelected && styles.radioOuterSelected]}>
+                      {isSelected && <View style={styles.radioInner} />}
+                    </View>
+                  </Pressable>
+                );
+              })()}
               {gateways.map((gw: any) => {
                 const pi = getPaymentIcon(gw.id, colors);
                 const isSelected = selectedPayment === gw.id;
@@ -1050,7 +1204,7 @@ export default function CheckoutScreen() {
         </View>
         <Pressable
           style={[styles.orderBtn, (loading || !selectedPayment) && styles.orderBtnDisabled]}
-          onPress={handleOrder}
+          onPress={selectedPayment === 'stripe' ? handleStripePayment : handleOrder}
           disabled={loading || !selectedPayment}
         >
           {loading ? (
@@ -1058,7 +1212,9 @@ export default function CheckoutScreen() {
           ) : (
             <>
               <Ionicons name="lock-closed" size={18} color="#fff" />
-              <Text style={styles.orderBtnText}>Conferma ordine</Text>
+              <Text style={styles.orderBtnText}>
+                {selectedPayment === 'stripe' ? 'Paga ora' : 'Conferma ordine'}
+              </Text>
             </>
           )}
         </Pressable>
