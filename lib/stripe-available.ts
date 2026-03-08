@@ -1,4 +1,13 @@
-import { NativeModules, Platform } from 'react-native';
+import { Platform } from 'react-native';
 
-export const isStripeAvailable: boolean =
-  Platform.OS !== 'web' && !!NativeModules.StripeSdk;
+let available = false;
+if (Platform.OS !== 'web') {
+  try {
+    require('@stripe/stripe-react-native');
+    available = true;
+  } catch (e) {
+    available = false;
+  }
+}
+
+export const isStripeAvailable = available;
