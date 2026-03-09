@@ -5,6 +5,9 @@ const config = getDefaultConfig(__dirname);
 
 config.resolver = {
   ...config.resolver,
+  blockList: [
+    /\.local\/.*/,
+  ],
   resolveRequest: (context, moduleName, platform) => {
     if (platform === "web" && moduleName === "@stripe/stripe-react-native") {
       return {

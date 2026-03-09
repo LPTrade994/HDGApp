@@ -2,16 +2,14 @@ import {
   StyleSheet, Text, View, ScrollView, Pressable, ActivityIndicator,
   Platform, Animated, Dimensions
 } from 'react-native';
-import { useMemo, useCallback, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
-import { useTheme } from '@/contexts/ThemeContext';
 import { getQueryFn, apiRequest } from '@/lib/query-client';
-import { ThemeColors } from '@/constants/colors';
 import { RefreshControl } from 'react-native';
 
 const SCREEN_W = Dimensions.get('window').width;
@@ -24,34 +22,40 @@ const TIER_CONFIG = {
     accent: '#CD7F32',
     chipColor: '#CD7F32',
     nextAt: 500,
+    label: 'Bronzo',
     icon: 'trophy-outline' as const,
+    perks: 'Cashback base su ogni ordine',
   },
   Argento: {
     gradient: ['#2a2a2e', '#0d0d12', '#080810'] as const,
     accent: '#C0C0C0',
     chipColor: '#A8A8B0',
     nextAt: 2000,
+    label: 'Argento',
     icon: 'trophy-outline' as const,
+    perks: 'Priorità nel supporto clienti',
   },
   Oro: {
     gradient: ['#2e2400', '#1a1200', '#0a0800'] as const,
     accent: '#FFD700',
     chipColor: '#FFD700',
     nextAt: 5000,
+    label: 'Oro',
     icon: 'trophy' as const,
+    perks: 'Accesso anticipato a offerte esclusive',
   },
   Platino: {
     gradient: ['#1a1a2e', '#0a0a1a', '#050510'] as const,
     accent: '#E8E8FF',
     chipColor: '#C8C8E8',
     nextAt: null,
+    label: 'Platino',
     icon: 'trophy' as const,
+    perks: 'Vantaggi VIP e offerte dedicate',
   },
 };
 
-function formatCardNumber(num: string): string {
-  return num.replace(/(.{4})/g, '$1 ').trim();
-}
+const TIER_ORDER = ['Bronzo', 'Argento', 'Oro', 'Platino'] as const;
 
 function maskCardNumber(num: string): string {
   const last4 = num.slice(-4);
@@ -156,7 +160,7 @@ function WalletCard({
               <ChipIcon color={cfg.chipColor} />
               <View style={{ marginLeft: 10, opacity: 0.6 }}>
                 <View style={{ flexDirection: 'row', gap: 3 }}>
-                  {[0,1,2].map(i => (
+                  {[0, 1, 2].map(i => (
                     <View key={i} style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: cfg.accent, opacity: i === 2 ? 0.5 : 0.3 }} />
                   ))}
                 </View>
@@ -171,8 +175,8 @@ function WalletCard({
                 <Text style={styles.cardHolderName}>{holderName.toUpperCase()}</Text>
               </View>
               <View style={{ alignItems: 'flex-end' }}>
-                <Text style={styles.cardHolderLabel}>PUNTI</Text>
-                <Text style={[styles.cardPointsValue, { color: cfg.accent }]}>{points.toLocaleString('it-IT')}</Text>
+                <Text style={styles.cardHolderLabel}>CASHBACK</Text>
+                <Text style={[styles.cardPointsValue, { color: cfg.accent }]}>{cashbackPct}%</Text>
               </View>
             </View>
 
@@ -200,12 +204,16 @@ function WalletCard({
             <View style={styles.cardBackContent}>
               <View style={styles.cardBackRow}>
                 <Ionicons name="wallet-outline" size={14} color={cfg.accent} />
-                <Text style={[styles.cardBackLabel, { color: cfg.accent }]}>Cashback disponibile</Text>
+                <Text style={[styles.cardBackLabel, { color: cfg.accent }]}>Cashback totale guadagnato</Text>
               </View>
               <Text style={[styles.cardBackValue, { color: '#fff' }]}>€{totalCashback.toFixed(2)}</Text>
               <View style={[styles.cardBackDivider, { backgroundColor: cfg.accent, opacity: 0.2 }]} />
               <View style={styles.cardBackRow}>
-                <Text style={styles.cardBackSmall}>Percentuale cashback per ordine</Text>
+                <Text style={styles.cardBackSmall}>Punti accumulati</Text>
+                <Text style={[styles.cardBackSmallBold, { color: cfg.accent }]}>{points.toLocaleString('it-IT')} pt</Text>
+              </View>
+              <View style={[styles.cardBackRow, { marginTop: 8 }]}>
+                <Text style={styles.cardBackSmall}>% cashback per ordine</Text>
                 <Text style={[styles.cardBackSmallBold, { color: cfg.accent }]}>{cashbackPct}%</Text>
               </View>
               {pendingPoints > 0 && (
@@ -222,90 +230,126 @@ function WalletCard({
   );
 }
 
-function ActivationScreen({ customer, settings, onSubscribe, isSubscribing }: any) {
-  const { colors } = useTheme();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
-  const cfg = TIER_CONFIG.Bronzo;
+const CALC_AMOUNTS = [100, 300, 500, 1000];
+
+function ActivationScreen({ settings, onSubscribe, isSubscribing }: any) {
+  const [selectedAmount, setSelectedAmount] = useState(500);
+  const cashbackPct = settings?.cashback_percentage || 2;
+  const euroPerPoint = settings?.euro_per_point || 0.01;
+  const pointsPerEuro = settings?.points_per_euro || 10;
+  const cashbackEarned = (selectedAmount * cashbackPct / 100);
+  const pointsEarned = selectedAmount * pointsPerEuro;
+
+  const eligibleMethods: string[] = settings?.eligible_payment_methods || [];
+  const showMethods = eligibleMethods.length > 0 && !eligibleMethods.includes('all');
+
+  const BENEFITS = [
+    { icon: 'flash-outline' as const, title: 'Automatico', desc: 'Accumula cashback senza fare nulla ad ogni acquisto qualificante' },
+    { icon: 'gift-outline' as const, title: 'Riscattabile', desc: 'Converti i punti in codici sconto da usare al checkout quando vuoi' },
+    { icon: 'trending-up-outline' as const, title: 'Livelli VIP', desc: 'Scala da Bronzo a Platino e sblocca vantaggi sempre più esclusivi' },
+    { icon: 'lock-open-outline' as const, title: 'Sempre gratis', desc: 'Zero costi, zero abbonamenti. Aperta a tutti i clienti HDGaming' },
+  ];
 
   return (
-    <ScrollView style={styles.scroll} contentContainerStyle={{ paddingBottom: 48 }} showsVerticalScrollIndicator={false}>
-      <View style={styles.activationHero}>
-        <LinearGradient
-          colors={['#1a0a00', '#0a0500']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={[styles.previewCard, { opacity: 0.7 }]}
-        >
-          <View style={styles.cardFront}>
-            <View style={styles.cardTopRow}>
-              <Text style={styles.cardBrandLabel}>HDGaming</Text>
-              <View style={[styles.tierBadge, { borderColor: '#CD7F32' }]}>
-                <Text style={[styles.tierBadgeText, { color: '#CD7F32' }]}>BRONZO</Text>
-              </View>
+    <ScrollView style={styles.scroll} contentContainerStyle={{ paddingBottom: 56 }} showsVerticalScrollIndicator={false}>
+      <LinearGradient
+        colors={['#1a0000', '#100000', '#050000']}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={styles.hero}
+      >
+        <View style={styles.heroBadge}>
+          <Ionicons name="card-outline" size={14} color="#EE3124" />
+          <Text style={styles.heroBadgeText}>HDGAMING CASHBACK CARD</Text>
+        </View>
+
+        <View style={styles.heroPctWrap}>
+          <Text style={styles.heroPct}>{cashbackPct}%</Text>
+          <Text style={styles.heroPctSub}>di cashback su ogni ordine</Text>
+        </View>
+
+        <View style={styles.calcCard}>
+          <Text style={styles.calcTitle}>CALCOLA IL TUO CASHBACK</Text>
+          <View style={styles.calcAmounts}>
+            {CALC_AMOUNTS.map(amt => (
+              <Pressable
+                key={amt}
+                style={[styles.calcChip, selectedAmount === amt && styles.calcChipActive]}
+                onPress={() => setSelectedAmount(amt)}
+              >
+                <Text style={[styles.calcChipText, selectedAmount === amt && styles.calcChipTextActive]}>
+                  €{amt >= 1000 ? '1.000' : amt}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+          <View style={styles.calcResultRow}>
+            <View style={styles.calcResultBox}>
+              <Text style={styles.calcResultLabel}>Cashback</Text>
+              <Text style={styles.calcResultValue}>€{cashbackEarned.toFixed(2)}</Text>
             </View>
-            <View style={styles.cardChipRow}>
-              <ChipIcon color="#CD7F32" />
-            </View>
-            <Text style={styles.cardNumber}>•••• •••• •••• ••••</Text>
-            <View style={styles.cardBottomRow}>
-              <View>
-                <Text style={styles.cardHolderLabel}>TITOLARE</Text>
-                <Text style={styles.cardHolderName}>IL TUO NOME</Text>
-              </View>
-              <View style={{ alignItems: 'flex-end' }}>
-                <Text style={styles.cardHolderLabel}>PUNTI</Text>
-                <Text style={[styles.cardPointsValue, { color: '#CD7F32' }]}>0</Text>
-              </View>
+            <View style={styles.calcResultDivider} />
+            <View style={styles.calcResultBox}>
+              <Text style={styles.calcResultLabel}>Punti guadagnati</Text>
+              <Text style={styles.calcResultValue}>{pointsEarned.toLocaleString('it-IT')} pt</Text>
             </View>
           </View>
-        </LinearGradient>
+        </View>
+      </LinearGradient>
 
-        <View style={styles.blurOverlay}>
-          <Ionicons name="lock-closed" size={28} color="#CD7F32" />
-          <Text style={styles.blurTitle}>La tua HDGaming Card</Text>
-          <Text style={styles.blurSub}>Attiva la carta per iniziare a guadagnare cashback</Text>
+      <View style={styles.benefitsSection}>
+        <Text style={styles.benefitsSectionTitle}>Perché attivare la carta</Text>
+        <View style={styles.benefitsGrid}>
+          {BENEFITS.map((b, i) => (
+            <View key={i} style={styles.benefitCell}>
+              <View style={styles.benefitCellIcon}>
+                <Ionicons name={b.icon} size={22} color="#EE3124" />
+              </View>
+              <Text style={styles.benefitCellTitle}>{b.title}</Text>
+              <Text style={styles.benefitCellDesc}>{b.desc}</Text>
+            </View>
+          ))}
         </View>
       </View>
 
-      <View style={styles.activationBody}>
-        <Text style={styles.activationTitle}>Cosa otterrai</Text>
+      <View style={styles.tierPreviewSection}>
+        <Text style={styles.tierPreviewTitle}>I livelli fedeltà</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingHorizontal: 20 }}>
+          {TIER_ORDER.map(t => {
+            const cfg = TIER_CONFIG[t];
+            return (
+              <LinearGradient key={t} colors={cfg.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.tierCard}>
+                <Ionicons name={cfg.icon} size={20} color={cfg.accent} />
+                <Text style={[styles.tierCardName, { color: cfg.accent }]}>{t}</Text>
+                <Text style={styles.tierCardPerk}>{cfg.perks}</Text>
+                {cfg.nextAt && <Text style={styles.tierCardThresh}>da {cfg.nextAt.toLocaleString('it-IT')} pt</Text>}
+                {!cfg.nextAt && <Text style={[styles.tierCardThresh, { color: cfg.accent }]}>Livello massimo</Text>}
+              </LinearGradient>
+            );
+          })}
+        </ScrollView>
+      </View>
 
-        {[
-          { icon: 'card-outline' as const, title: 'Carta cashback personale', desc: `Un numero carta unico generato per te. ${settings?.cashback_percentage || 2}% di cashback su ogni ordine qualificante.` },
-          { icon: 'gift-outline' as const, title: 'Punti su ogni acquisto', desc: `${settings?.points_per_euro || 10} punti per ogni euro speso. Da ${settings?.min_points_redeem || 500} punti puoi generare codici sconto.` },
-          { icon: 'trending-up-outline' as const, title: 'Livelli fedeltà', desc: 'Scala da Bronzo a Platino. Più acquisti, più vantaggi esclusivi.' },
-          { icon: 'shield-checkmark-outline' as const, title: 'Sicuro e monitorabile', desc: 'I punti sono confermati solo dopo la consegna. Zero rischi, massima trasparenza.' },
-        ].map((item, i) => (
-          <View key={i} style={styles.benefitRow}>
-            <View style={[styles.benefitIcon, { backgroundColor: '#CD7F3220' }]}>
-              <Ionicons name={item.icon} size={20} color="#CD7F32" />
-            </View>
-            <View style={styles.benefitText}>
-              <Text style={styles.benefitTitle}>{item.title}</Text>
-              <Text style={styles.benefitDesc}>{item.desc}</Text>
-            </View>
+      {showMethods && (
+        <View style={styles.methodsSection}>
+          <Text style={styles.methodsLabel}>Cashback attivo con</Text>
+          <View style={styles.methodsList}>
+            {eligibleMethods.map((m: string) => (
+              <View key={m} style={styles.methodChip}>
+                <Ionicons
+                  name={m === 'stripe' ? 'card-outline' : m === 'apple_pay' ? 'logo-apple' : 'logo-google'}
+                  size={14} color="rgba(255,255,255,0.7)"
+                />
+                <Text style={styles.methodChipText}>
+                  {m === 'stripe' ? 'Carta / Stripe' : m === 'apple_pay' ? 'Apple Pay' : 'Google Pay'}
+                </Text>
+              </View>
+            ))}
           </View>
-        ))}
+        </View>
+      )}
 
-        {settings?.eligible_payment_methods && !settings.eligible_payment_methods.includes('all') && (
-          <View style={styles.eligibleMethods}>
-            <Text style={styles.eligibleTitle}>Metodi abilitati al cashback</Text>
-            <View style={styles.eligibleList}>
-              {settings.eligible_payment_methods.map((m: string) => (
-                <View key={m} style={styles.eligibleChip}>
-                  <Ionicons
-                    name={m === 'stripe' ? 'card-outline' : m === 'apple_pay' ? 'logo-apple' : 'logo-google'}
-                    size={14} color="#fff"
-                  />
-                  <Text style={styles.eligibleChipText}>
-                    {m === 'stripe' ? 'Carta / Stripe' : m === 'apple_pay' ? 'Apple Pay' : 'Google Pay'}
-                  </Text>
-                </View>
-              ))}
-            </View>
-          </View>
-        )}
-
+      <View style={styles.ctaSection}>
         <Pressable
           style={[styles.activateBtn, isSubscribing && { opacity: 0.7 }]}
           onPress={onSubscribe}
@@ -320,15 +364,13 @@ function ActivationScreen({ customer, settings, onSubscribe, isSubscribing }: an
             </>
           )}
         </Pressable>
-        <Text style={styles.activateSub}>Gratuita · Nessun costo · Sempre</Text>
+        <Text style={styles.activateSub}>Gratis · Nessun abbonamento · Attivazione istantanea</Text>
       </View>
     </ScrollView>
   );
 }
 
 export default function LoyaltyCardScreen() {
-  const { colors } = useTheme();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const { customer, isLoggedIn } = useAuth();
   const topPadding = Platform.OS === 'web' ? 67 : insets.top;
@@ -357,6 +399,7 @@ export default function LoyaltyCardScreen() {
   const card = cardQuery.data;
   const tier = (card?.level || 'Bronzo') as keyof typeof TIER_CONFIG;
   const settings = card?.settings || {};
+  const euroPerPoint = settings?.euro_per_point || 0.01;
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -371,12 +414,12 @@ export default function LoyaltyCardScreen() {
       <View style={[styles.container, { paddingTop: topPadding }]}>
         <View style={styles.header}>
           <Pressable onPress={() => router.back()} style={styles.backBtn}>
-            <Ionicons name="chevron-back" size={24} color={colors.text} />
+            <Ionicons name="chevron-back" size={24} color='#fff' />
           </Pressable>
           <Text style={styles.headerTitle}>HDGaming Card</Text>
         </View>
         <View style={styles.centerContent}>
-          <Ionicons name="card-outline" size={64} color={colors.textTertiary} />
+          <Ionicons name="card-outline" size={64} color='rgba(255,255,255,0.3)' />
           <Text style={styles.emptyTitle}>Accedi per vedere la tua carta</Text>
           <Text style={styles.emptySubtitle}>Guadagna cashback con ogni acquisto.</Text>
           <Pressable style={styles.loginBtn} onPress={() => router.push('/(auth)/login' as any)}>
@@ -392,12 +435,12 @@ export default function LoyaltyCardScreen() {
       <View style={[styles.container, { paddingTop: topPadding }]}>
         <View style={styles.header}>
           <Pressable onPress={() => router.back()} style={styles.backBtn}>
-            <Ionicons name="chevron-back" size={24} color={colors.text} />
+            <Ionicons name="chevron-back" size={24} color='#fff' />
           </Pressable>
           <Text style={styles.headerTitle}>HDGaming Card</Text>
         </View>
         <View style={styles.centerContent}>
-          <ActivityIndicator size="large" color={colors.accent} />
+          <ActivityIndicator size="large" color='#EE3124' />
         </View>
       </View>
     );
@@ -408,12 +451,12 @@ export default function LoyaltyCardScreen() {
       <View style={[styles.container, { paddingTop: topPadding }]}>
         <View style={styles.header}>
           <Pressable onPress={() => router.back()} style={styles.backBtn}>
-            <Ionicons name="chevron-back" size={24} color={colors.text} />
+            <Ionicons name="chevron-back" size={24} color='#fff' />
           </Pressable>
           <Text style={styles.headerTitle}>HDGaming Card</Text>
         </View>
         <View style={styles.centerContent}>
-          <Ionicons name="time-outline" size={64} color={colors.textTertiary} />
+          <Ionicons name="time-outline" size={64} color='rgba(255,255,255,0.3)' />
           <Text style={styles.emptyTitle}>Programma temporaneamente inattivo</Text>
           <Text style={styles.emptySubtitle}>Il programma fedeltà sarà disponibile a breve.</Text>
         </View>
@@ -421,23 +464,28 @@ export default function LoyaltyCardScreen() {
     );
   }
 
+  const tierIdx = TIER_ORDER.indexOf(tier);
+  const nextTierKey = tierIdx < TIER_ORDER.length - 1 ? TIER_ORDER[tierIdx + 1] : null;
+  const points = card.points || 0;
+  const totalCashback = card.total_cashback_earned || 0;
+  const cashbackPct = settings.cashback_percentage || 2;
+
   return (
     <View style={[styles.container, { paddingTop: topPadding }]}>
       <View style={styles.header}>
         <Pressable onPress={() => router.back()} style={styles.backBtn}>
-          <Ionicons name="chevron-back" size={24} color={colors.text} />
+          <Ionicons name="chevron-back" size={24} color='#fff' />
         </Pressable>
         <Text style={styles.headerTitle}>HDGaming Card</Text>
         {card?.subscribed && (
           <Pressable onPress={() => router.push('/loyalty-history' as any)} style={styles.historyBtn}>
-            <Ionicons name="time-outline" size={22} color={colors.textSecondary} />
+            <Ionicons name="time-outline" size={22} color='rgba(255,255,255,0.5)' />
           </Pressable>
         )}
       </View>
 
       {!card?.subscribed ? (
         <ActivationScreen
-          customer={customer}
           settings={settings}
           onSubscribe={() => subscribeMutation.mutate()}
           isSubscribing={subscribeMutation.isPending}
@@ -447,7 +495,7 @@ export default function LoyaltyCardScreen() {
           style={styles.scroll}
           contentContainerStyle={{ paddingBottom: 48 }}
           showsVerticalScrollIndicator={false}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accent} />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor='#EE3124' />}
         >
           {!card.card_active && (
             <View style={styles.suspendedBanner}>
@@ -461,57 +509,84 @@ export default function LoyaltyCardScreen() {
               tier={tier}
               cardNumber={card.card_number || '0000000000000000'}
               holderName={holderName}
-              points={card.points || 0}
+              points={points}
               pendingPoints={card.pending_points || 0}
-              totalCashback={card.total_cashback_earned || 0}
-              cashbackPct={settings.cashback_percentage || 2}
+              totalCashback={totalCashback}
+              cashbackPct={cashbackPct}
               isFlipped={isFlipped}
               onFlip={() => setIsFlipped(f => !f)}
             />
           </View>
 
-          {card.next_level_threshold && (
-            <View style={styles.progressSection}>
-              <View style={styles.progressBarBg}>
-                <View style={[styles.progressBarFill, {
-                  width: `${card.progress_to_next || 0}%`,
-                  backgroundColor: TIER_CONFIG[tier].accent
-                }]} />
-              </View>
-              <Text style={styles.progressLabel}>
-                {card.progress_to_next}% verso {Object.keys(TIER_CONFIG)[Object.keys(TIER_CONFIG).indexOf(tier) + 1]} · {card.next_level_threshold.toLocaleString('it-IT')} pt
-              </Text>
+          <LinearGradient
+            colors={['#1a0000', '#0d0000', '#050000']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.cashbackHero}
+          >
+            <View style={styles.cashbackHeroLeft}>
+              <Text style={styles.cashbackHeroLabel}>Cashback totale guadagnato</Text>
+              <Text style={styles.cashbackHeroValue}>€{totalCashback.toFixed(2)}</Text>
+              <Text style={styles.cashbackHeroSub}>{cashbackPct}% su ogni ordine qualificante</Text>
             </View>
-          )}
+            <View style={styles.cashbackHeroRight}>
+              <Ionicons name="wallet-outline" size={52} color="#EE3124" style={{ opacity: 0.18 }} />
+            </View>
+          </LinearGradient>
 
           <View style={styles.statsRow}>
             <View style={styles.statBox}>
-              <Text style={styles.statValue}>{(card.points || 0).toLocaleString('it-IT')}</Text>
+              <Text style={styles.statValue}>{points.toLocaleString('it-IT')}</Text>
               <Text style={styles.statLabel}>Punti disponibili</Text>
             </View>
             <View style={styles.statDivider} />
             <View style={styles.statBox}>
-              <Text style={styles.statValue}>€{(card.total_cashback_earned || 0).toFixed(2)}</Text>
-              <Text style={styles.statLabel}>Cashback totale</Text>
+              <Text style={styles.statValue}>€{(points * euroPerPoint).toFixed(2)}</Text>
+              <Text style={styles.statLabel}>Valore punti</Text>
             </View>
             <View style={styles.statDivider} />
             <View style={styles.statBox}>
-              <Text style={styles.statValue}>{settings.cashback_percentage || 2}%</Text>
-              <Text style={styles.statLabel}>Cashback / ordine</Text>
+              <Text style={[styles.statValue, { color: TIER_CONFIG[tier].accent }]}>{tier}</Text>
+              <Text style={styles.statLabel}>Livello</Text>
             </View>
           </View>
 
-          {(card.points || 0) >= (settings.min_points_redeem || 500) ? (
+          {nextTierKey && card.next_level_threshold && (
+            <View style={styles.tierProgressCard}>
+              <View style={styles.tierProgressHeader}>
+                <View style={styles.tierProgressBadge}>
+                  <Ionicons name={TIER_CONFIG[nextTierKey].icon} size={14} color={TIER_CONFIG[nextTierKey].accent} />
+                  <Text style={[styles.tierProgressBadgeText, { color: TIER_CONFIG[nextTierKey].accent }]}>
+                    Prossimo livello: {nextTierKey}
+                  </Text>
+                </View>
+                <Text style={styles.tierProgressPts}>
+                  {(card.next_level_threshold - points).toLocaleString('it-IT')} pt ancora
+                </Text>
+              </View>
+              <View style={styles.progressBarBg}>
+                <View style={[styles.progressBarFill, {
+                  width: `${Math.min(card.progress_to_next || 0, 100)}%`,
+                  backgroundColor: TIER_CONFIG[nextTierKey].accent,
+                }]} />
+              </View>
+              <Text style={styles.tierProgressPerk}>
+                Sblocchi: {TIER_CONFIG[nextTierKey].perks}
+              </Text>
+            </View>
+          )}
+
+          {points >= (settings.min_points_redeem || 500) ? (
             <Pressable style={styles.redeemBtn} onPress={() => router.push('/redeem-points' as any)}>
               <Ionicons name="gift-outline" size={20} color="#fff" />
-              <Text style={styles.redeemBtnText}>Riscatta Punti</Text>
+              <Text style={styles.redeemBtnText}>Riscatta {points.toLocaleString('it-IT')} punti → €{(points * euroPerPoint).toFixed(2)}</Text>
               <Ionicons name="chevron-forward" size={18} color="#fff" />
             </Pressable>
           ) : (
             <View style={styles.redeemInfoBox}>
-              <Ionicons name="information-circle-outline" size={18} color={colors.textSecondary} />
+              <Ionicons name="information-circle-outline" size={18} color='rgba(255,255,255,0.5)' />
               <Text style={styles.redeemInfoText}>
-                Ti mancano {((settings.min_points_redeem || 500) - (card.points || 0)).toLocaleString('it-IT')} punti per il prossimo riscatto.
+                Ti mancano <Text style={{ fontFamily: 'Inter_600SemiBold', color: '#fff' }}>{((settings.min_points_redeem || 500) - points).toLocaleString('it-IT')} punti</Text> per il prossimo riscatto
               </Text>
             </View>
           )}
@@ -521,38 +596,53 @@ export default function LoyaltyCardScreen() {
               <View style={styles.historyHeader}>
                 <Text style={styles.sectionTitle}>Ultime transazioni</Text>
                 <Pressable onPress={() => router.push('/loyalty-history' as any)}>
-                  <Text style={styles.seeAll}>Vedi tutto</Text>
+                  <Text style={styles.seeAll}>Vedi tutte</Text>
                 </Pressable>
               </View>
-              {card.recent_transactions.map((tx: any) => (
-                <View key={tx.id} style={styles.txRow}>
-                  <View style={[styles.txIcon, {
-                    backgroundColor: tx.points > 0 ? `${colors.success}20` : `${colors.error}20`
-                  }]}>
-                    <Ionicons
-                      name={tx.points > 0 ? 'add-circle-outline' : 'remove-circle-outline'}
-                      size={18}
-                      color={tx.points > 0 ? colors.success : colors.error}
-                    />
+              {card.recent_transactions.map((tx: any) => {
+                const isPositive = tx.points > 0;
+                const isConfirmed = tx.status === 'confirmed';
+                const isCancelled = tx.status === 'cancelled';
+                const eurValue = Math.abs(tx.points) * euroPerPoint;
+                const iconName = tx.type === 'earn' ? 'cart-outline'
+                  : tx.type === 'redeem' ? 'gift-outline'
+                  : tx.type === 'manual' ? 'create-outline'
+                  : 'time-outline';
+                const iconColor = isCancelled ? 'rgba(255,255,255,0.3)' : isPositive ? '#34C759' : '#EE3124';
+                return (
+                  <View key={tx.id} style={styles.txRow}>
+                    <View style={[styles.txIcon, { backgroundColor: isCancelled ? '#ffffff08' : isPositive ? '#34C75918' : '#EE312418' }]}>
+                      <Ionicons name={iconName} size={16} color={iconColor} />
+                    </View>
+                    <View style={styles.txInfo}>
+                      <Text style={[styles.txDesc, isCancelled && { color: 'rgba(255,255,255,0.3)' }]}>
+                        {getTypeLabel(tx.type)}
+                        {tx.order_id ? ` #${tx.order_id}` : ''}
+                      </Text>
+                      <Text style={styles.txMeta}>
+                        {getStatusLabel(tx.status)} · {formatDate(tx.created_at)}
+                      </Text>
+                    </View>
+                    <View style={{ alignItems: 'flex-end' }}>
+                      <Text style={[styles.txPoints, { color: isCancelled ? 'rgba(255,255,255,0.3)' : iconColor }]}>
+                        {isPositive ? '+' : ''}{tx.points} pt
+                      </Text>
+                      {isConfirmed && isPositive && (
+                        <Text style={styles.txEur}>≈ €{eurValue.toFixed(2)}</Text>
+                      )}
+                    </View>
                   </View>
-                  <View style={styles.txInfo}>
-                    <Text style={styles.txDesc}>{tx.description || getTypeLabel(tx.type)}</Text>
-                    <Text style={styles.txMeta}>{formatDate(tx.created_at)} · {getStatusLabel(tx.status)}</Text>
-                  </View>
-                  <Text style={[styles.txPoints, { color: tx.points > 0 ? colors.success : colors.error }]}>
-                    {tx.points > 0 ? '+' : ''}{tx.points} pt
-                  </Text>
-                </View>
-              ))}
+                );
+              })}
             </View>
           )}
 
           {settings?.eligible_payment_methods && !settings.eligible_payment_methods.includes('all') && (
             <View style={styles.methodsCard}>
-              <Text style={styles.methodsTitle}>Pagamenti abilitati al cashback</Text>
+              <Text style={styles.methodsTitle}>Metodi abilitati al cashback</Text>
               <View style={styles.methodsList}>
                 {settings.eligible_payment_methods.map((m: string) => (
-                  <View key={m} style={[styles.methodChip, { borderColor: TIER_CONFIG[tier].accent + '40' }]}>
+                  <View key={m} style={[styles.methodChip, { borderColor: TIER_CONFIG[tier].accent + '50' }]}>
                     <Ionicons
                       name={m === 'stripe' ? 'card-outline' : m === 'apple_pay' ? 'logo-apple' : 'logo-google'}
                       size={14} color={TIER_CONFIG[tier].accent}
@@ -571,17 +661,17 @@ export default function LoyaltyCardScreen() {
   );
 }
 
-const makeStyles = (colors: ThemeColors) => StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.background },
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#000' },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingBottom: 16, gap: 12 },
   backBtn: { padding: 4 },
   historyBtn: { marginLeft: 'auto', padding: 4 },
-  headerTitle: { fontSize: 20, fontFamily: 'Inter_700Bold', color: colors.text, flex: 1 },
+  headerTitle: { fontSize: 20, fontFamily: 'Inter_700Bold', color: '#fff', flex: 1 },
   scroll: { flex: 1 },
   centerContent: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 40, gap: 16 },
-  emptyTitle: { fontSize: 18, fontFamily: 'Inter_600SemiBold', color: colors.text, textAlign: 'center' },
-  emptySubtitle: { fontSize: 14, fontFamily: 'Inter_400Regular', color: colors.textSecondary, textAlign: 'center', lineHeight: 21 },
-  loginBtn: { backgroundColor: colors.accent, paddingHorizontal: 32, paddingVertical: 14, borderRadius: 14, marginTop: 8 },
+  emptyTitle: { fontSize: 18, fontFamily: 'Inter_600SemiBold', color: '#fff', textAlign: 'center' },
+  emptySubtitle: { fontSize: 14, fontFamily: 'Inter_400Regular', color: 'rgba(255,255,255,0.5)', textAlign: 'center', lineHeight: 21 },
+  loginBtn: { backgroundColor: '#EE3124', paddingHorizontal: 32, paddingVertical: 14, borderRadius: 14, marginTop: 8 },
   loginBtnText: { fontSize: 15, fontFamily: 'Inter_600SemiBold', color: '#fff' },
 
   cardContainer: { alignItems: 'center', marginHorizontal: 20, marginTop: 8, marginBottom: 20 },
@@ -618,7 +708,6 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   cardPointsValue: { fontSize: 20, fontFamily: 'Inter_700Bold' },
   cardTapHint: { flexDirection: 'row', alignItems: 'center', gap: 4, position: 'absolute', bottom: 10, right: 14 },
   cardTapHintText: { fontSize: 9, color: 'rgba(255,255,255,0.3)', fontFamily: 'Inter_400Regular' },
-
   magneticStripe: { height: 44, backgroundColor: '#111', marginTop: 28, width: '100%' },
   cardBackContent: { paddingHorizontal: 22, paddingTop: 16, flex: 1 },
   cardBackRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 },
@@ -644,27 +733,57 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   suspendedText: { fontSize: 13, fontFamily: 'Inter_500Medium', color: '#FF9500' },
 
-  progressSection: { marginHorizontal: 20, marginBottom: 16 },
-  progressBarBg: { height: 4, backgroundColor: colors.border, borderRadius: 2, overflow: 'hidden', marginBottom: 6 },
-  progressBarFill: { height: 4, borderRadius: 2 },
-  progressLabel: { fontSize: 11, fontFamily: 'Inter_400Regular', color: colors.textSecondary },
+  cashbackHero: {
+    marginHorizontal: 20,
+    borderRadius: 20,
+    padding: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#EE312420',
+  },
+  cashbackHeroLeft: { flex: 1 },
+  cashbackHeroLabel: { fontSize: 11, fontFamily: 'Inter_500Medium', color: 'rgba(255,255,255,0.45)', letterSpacing: 1, marginBottom: 4 },
+  cashbackHeroValue: { fontSize: 36, fontFamily: 'Inter_700Bold', color: '#fff', marginBottom: 4 },
+  cashbackHeroSub: { fontSize: 12, fontFamily: 'Inter_400Regular', color: 'rgba(255,255,255,0.4)' },
+  cashbackHeroRight: { paddingLeft: 16 },
 
   statsRow: {
     flexDirection: 'row',
     marginHorizontal: 20,
-    backgroundColor: colors.card,
+    backgroundColor: '#111',
     borderRadius: 16,
     marginBottom: 16,
     padding: 16,
+    borderWidth: 1,
+    borderColor: '#222',
   },
   statBox: { flex: 1, alignItems: 'center' },
-  statDivider: { width: 1, backgroundColor: colors.border, marginVertical: 4 },
-  statValue: { fontSize: 15, fontFamily: 'Inter_700Bold', color: colors.text, marginBottom: 2 },
-  statLabel: { fontSize: 10, fontFamily: 'Inter_400Regular', color: colors.textSecondary, textAlign: 'center' },
+  statDivider: { width: 1, backgroundColor: '#333', marginVertical: 4 },
+  statValue: { fontSize: 16, fontFamily: 'Inter_700Bold', color: '#fff', marginBottom: 2 },
+  statLabel: { fontSize: 10, fontFamily: 'Inter_400Regular', color: 'rgba(255,255,255,0.4)', textAlign: 'center' },
+
+  tierProgressCard: {
+    marginHorizontal: 20,
+    backgroundColor: '#111',
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#222',
+  },
+  tierProgressHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
+  tierProgressBadge: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  tierProgressBadgeText: { fontSize: 13, fontFamily: 'Inter_600SemiBold' },
+  tierProgressPts: { fontSize: 12, fontFamily: 'Inter_400Regular', color: 'rgba(255,255,255,0.4)' },
+  progressBarBg: { height: 5, backgroundColor: '#222', borderRadius: 3, overflow: 'hidden', marginBottom: 8 },
+  progressBarFill: { height: 5, borderRadius: 3 },
+  tierProgressPerk: { fontSize: 12, fontFamily: 'Inter_400Regular', color: 'rgba(255,255,255,0.4)' },
 
   redeemBtn: {
     marginHorizontal: 20,
-    backgroundColor: colors.accent,
+    backgroundColor: '#EE3124',
     borderRadius: 16,
     padding: 18,
     flexDirection: 'row',
@@ -673,66 +792,130 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     gap: 8,
     marginBottom: 16,
   },
-  redeemBtnText: { fontSize: 16, fontFamily: 'Inter_700Bold', color: '#fff', flex: 1, textAlign: 'center' },
+  redeemBtnText: { fontSize: 14, fontFamily: 'Inter_700Bold', color: '#fff', flex: 1, textAlign: 'center' },
   redeemInfoBox: {
     marginHorizontal: 20,
-    backgroundColor: colors.card,
+    backgroundColor: '#111',
     borderRadius: 12,
     padding: 14,
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 10,
     marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#222',
   },
-  redeemInfoText: { flex: 1, fontSize: 13, fontFamily: 'Inter_400Regular', color: colors.textSecondary, lineHeight: 19 },
+  redeemInfoText: { flex: 1, fontSize: 13, fontFamily: 'Inter_400Regular', color: 'rgba(255,255,255,0.5)', lineHeight: 19 },
 
-  historyCard: { marginHorizontal: 20, backgroundColor: colors.card, borderRadius: 16, padding: 20, marginBottom: 16 },
+  historyCard: { marginHorizontal: 20, backgroundColor: '#111', borderRadius: 16, padding: 20, marginBottom: 16, borderWidth: 1, borderColor: '#222' },
   historyHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 },
-  sectionTitle: { fontSize: 16, fontFamily: 'Inter_700Bold', color: colors.text },
-  seeAll: { fontSize: 13, fontFamily: 'Inter_600SemiBold', color: colors.accent },
-  txRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderTopWidth: 1, borderTopColor: colors.border },
+  sectionTitle: { fontSize: 16, fontFamily: 'Inter_700Bold', color: '#fff' },
+  seeAll: { fontSize: 13, fontFamily: 'Inter_600SemiBold', color: '#EE3124' },
+  txRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderTopWidth: 1, borderTopColor: '#1a1a1a' },
   txIcon: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   txInfo: { flex: 1 },
-  txDesc: { fontSize: 13, fontFamily: 'Inter_500Medium', color: colors.text, marginBottom: 2 },
-  txMeta: { fontSize: 11, fontFamily: 'Inter_400Regular', color: colors.textTertiary },
+  txDesc: { fontSize: 13, fontFamily: 'Inter_500Medium', color: '#fff', marginBottom: 2 },
+  txMeta: { fontSize: 11, fontFamily: 'Inter_400Regular', color: 'rgba(255,255,255,0.35)' },
   txPoints: { fontSize: 14, fontFamily: 'Inter_700Bold' },
+  txEur: { fontSize: 11, fontFamily: 'Inter_400Regular', color: 'rgba(255,255,255,0.35)', marginTop: 1 },
 
-  methodsCard: { marginHorizontal: 20, backgroundColor: colors.card, borderRadius: 16, padding: 16, marginBottom: 16 },
-  methodsTitle: { fontSize: 13, fontFamily: 'Inter_600SemiBold', color: colors.textSecondary, marginBottom: 10 },
+  methodsCard: { marginHorizontal: 20, backgroundColor: '#111', borderRadius: 16, padding: 16, marginBottom: 16, borderWidth: 1, borderColor: '#222' },
+  methodsTitle: { fontSize: 13, fontFamily: 'Inter_600SemiBold', color: 'rgba(255,255,255,0.4)', marginBottom: 10 },
   methodsList: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  methodChip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 6 },
-  methodChipText: { fontSize: 12, fontFamily: 'Inter_500Medium' },
+  methodChip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 6, borderColor: '#333' },
+  methodChipText: { fontSize: 12, fontFamily: 'Inter_500Medium', color: 'rgba(255,255,255,0.7)' },
 
-  previewCard: { width: CARD_W, height: CARD_H, borderRadius: 20 },
-  activationHero: { alignItems: 'center', marginHorizontal: 20, marginTop: 8, marginBottom: 0, position: 'relative' },
-  blurOverlay: {
-    position: 'absolute',
-    top: 0, left: 0, right: 0, bottom: 0,
-    backgroundColor: 'rgba(0,0,0,0.55)',
+  hero: {
+    paddingHorizontal: 20,
+    paddingTop: 4,
+    paddingBottom: 28,
+  },
+  heroBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 20,
+    alignSelf: 'flex-start',
+    backgroundColor: '#EE312415',
+    paddingHorizontal: 12,
+    paddingVertical: 5,
     borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#EE312430',
+  },
+  heroBadgeText: { fontSize: 10, fontFamily: 'Inter_700Bold', color: '#EE3124', letterSpacing: 1 },
+  heroPctWrap: { alignItems: 'flex-start', marginBottom: 24 },
+  heroPct: { fontSize: 80, fontFamily: 'Inter_700Bold', color: '#fff', lineHeight: 84 },
+  heroPctSub: { fontSize: 16, fontFamily: 'Inter_400Regular', color: 'rgba(255,255,255,0.5)', marginTop: 2 },
+
+  calcCard: {
+    backgroundColor: 'rgba(255,255,255,0.05)',
+    borderRadius: 16,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
+  },
+  calcTitle: { fontSize: 10, fontFamily: 'Inter_700Bold', color: 'rgba(255,255,255,0.35)', letterSpacing: 1.5, marginBottom: 12 },
+  calcAmounts: { flexDirection: 'row', gap: 8, marginBottom: 16 },
+  calcChip: {
+    flex: 1,
+    paddingVertical: 9,
+    borderRadius: 10,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.1)',
+    alignItems: 'center',
+  },
+  calcChipActive: { backgroundColor: '#EE3124', borderColor: '#EE3124' },
+  calcChipText: { fontSize: 13, fontFamily: 'Inter_600SemiBold', color: 'rgba(255,255,255,0.55)' },
+  calcChipTextActive: { color: '#fff' },
+  calcResultRow: { flexDirection: 'row', gap: 12 },
+  calcResultBox: { flex: 1, backgroundColor: 'rgba(255,255,255,0.04)', borderRadius: 12, padding: 12 },
+  calcResultDivider: { width: 1, backgroundColor: 'rgba(255,255,255,0.08)' },
+  calcResultLabel: { fontSize: 10, fontFamily: 'Inter_500Medium', color: 'rgba(255,255,255,0.35)', marginBottom: 4 },
+  calcResultValue: { fontSize: 18, fontFamily: 'Inter_700Bold', color: '#fff' },
+
+  benefitsSection: { paddingTop: 28, paddingHorizontal: 20, paddingBottom: 4 },
+  benefitsSectionTitle: { fontSize: 18, fontFamily: 'Inter_700Bold', color: '#fff', marginBottom: 16 },
+  benefitsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  benefitCell: {
+    width: (SCREEN_W - 52) / 2,
+    backgroundColor: '#111',
+    borderRadius: 16,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: '#1e1e1e',
+  },
+  benefitCellIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: '#EE312415',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    padding: 20,
+    marginBottom: 10,
   },
-  blurTitle: { fontSize: 18, fontFamily: 'Inter_700Bold', color: '#fff', textAlign: 'center' },
-  blurSub: { fontSize: 13, fontFamily: 'Inter_400Regular', color: 'rgba(255,255,255,0.7)', textAlign: 'center' },
+  benefitCellTitle: { fontSize: 14, fontFamily: 'Inter_700Bold', color: '#fff', marginBottom: 5 },
+  benefitCellDesc: { fontSize: 12, fontFamily: 'Inter_400Regular', color: 'rgba(255,255,255,0.4)', lineHeight: 17 },
 
-  activationBody: { padding: 20 },
-  activationTitle: { fontSize: 20, fontFamily: 'Inter_700Bold', color: colors.text, marginBottom: 20 },
+  tierPreviewSection: { paddingTop: 24, paddingBottom: 4 },
+  tierPreviewTitle: { fontSize: 18, fontFamily: 'Inter_700Bold', color: '#fff', marginBottom: 12, paddingHorizontal: 20 },
+  tierCard: {
+    width: 140,
+    borderRadius: 16,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.06)',
+    gap: 4,
+  },
+  tierCardName: { fontSize: 15, fontFamily: 'Inter_700Bold', marginTop: 4 },
+  tierCardPerk: { fontSize: 11, fontFamily: 'Inter_400Regular', color: 'rgba(255,255,255,0.4)', lineHeight: 15, marginTop: 2 },
+  tierCardThresh: { fontSize: 10, fontFamily: 'Inter_600SemiBold', color: 'rgba(255,255,255,0.3)', marginTop: 6 },
 
-  benefitRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 14, marginBottom: 20 },
-  benefitIcon: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  benefitText: { flex: 1 },
-  benefitTitle: { fontSize: 15, fontFamily: 'Inter_600SemiBold', color: colors.text, marginBottom: 3 },
-  benefitDesc: { fontSize: 13, fontFamily: 'Inter_400Regular', color: colors.textSecondary, lineHeight: 19 },
+  methodsSection: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 4 },
+  methodsLabel: { fontSize: 12, fontFamily: 'Inter_600SemiBold', color: 'rgba(255,255,255,0.35)', marginBottom: 10, letterSpacing: 0.5 },
 
-  eligibleMethods: { backgroundColor: colors.card, borderRadius: 12, padding: 14, marginBottom: 20 },
-  eligibleTitle: { fontSize: 12, fontFamily: 'Inter_600SemiBold', color: colors.textSecondary, marginBottom: 10, letterSpacing: 0.5 },
-  eligibleList: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  eligibleChip: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.cardElevated || colors.card, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 6 },
-  eligibleChipText: { fontSize: 12, fontFamily: 'Inter_500Medium', color: colors.text },
-
+  ctaSection: { paddingHorizontal: 20, paddingTop: 24 },
   activateBtn: {
     backgroundColor: '#EE3124',
     borderRadius: 16,
@@ -741,9 +924,8 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
-    marginTop: 8,
     marginBottom: 10,
   },
   activateBtnText: { fontSize: 16, fontFamily: 'Inter_700Bold', color: '#fff' },
-  activateSub: { fontSize: 12, fontFamily: 'Inter_400Regular', color: colors.textTertiary, textAlign: 'center' },
+  activateSub: { fontSize: 12, fontFamily: 'Inter_400Regular', color: 'rgba(255,255,255,0.3)', textAlign: 'center' },
 });
