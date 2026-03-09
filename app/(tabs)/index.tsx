@@ -205,17 +205,15 @@ export default function HomeScreen() {
     return (
       <Pressable
         key={cat.id}
-        style={styles.categoryChip}
+        style={({ pressed }) => [styles.categoryPill, pressed && styles.categoryPillPressed]}
         onPress={() => router.push({ pathname: '/(tabs)/search', params: { categoryId: String(cat.id), categoryName: cat.name } })}
       >
-        <View style={[styles.categoryIconWrap, hasImage && styles.categoryIconWrapImage]}>
-          {hasImage ? (
-            <Image source={{ uri: cat.customImage }} style={styles.categoryImage} contentFit="contain" transition={200} />
-          ) : (
-            <Ionicons name={iconName as any} size={24} color={colors.accent} />
-          )}
-        </View>
-        <Text style={styles.categoryLabel} numberOfLines={1}>{displayName}</Text>
+        {hasImage ? (
+          <Image source={{ uri: cat.customImage }} style={styles.categoryPillImage} contentFit="contain" transition={200} />
+        ) : (
+          <Ionicons name={iconName as any} size={15} color={colors.accent} />
+        )}
+        <Text style={styles.categoryPillText} numberOfLines={1}>{displayName}</Text>
       </Pressable>
     );
   };
@@ -506,35 +504,23 @@ export default function HomeScreen() {
           )}
         </View>
 
-        <View style={styles.section}>
-          <LinearGradient
-            colors={isDark ? ['rgba(255,255,255,0.05)', 'rgba(255,255,255,0.01)'] : ['rgba(0,0,0,0.02)', 'rgba(0,0,0,0.005)']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={[styles.sectionGradientBox, { borderColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)' }]}
-          >
-            <View style={styles.sectionHeader}>
-              <View style={styles.sectionTitleBlock}>
-                <Text style={styles.sectionTitle}>Categorie</Text>
-              </View>
-              <Pressable onPress={() => { setExpandedCategory(null); setShowCategoriesModal(true); }} style={styles.seeAllBtn}>
-                <Text style={styles.seeAll}>Mostra tutto</Text>
-                <Ionicons name="chevron-forward" size={14} color={colors.textSecondary} />
-              </Pressable>
-            </View>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoriesScroll}>
-              {categoriesQuery.isLoading ? (
-                Array.from({ length: 6 }).map((_, i) => (
-                  <View key={i} style={styles.categoryChip}>
-                    <View style={[styles.categoryIconWrap, { backgroundColor: colors.skeleton }]} />
-                    <View style={{ width: 46, height: 10, borderRadius: 5, backgroundColor: colors.skeleton, marginTop: 2 }} />
-                  </View>
-                ))
-              ) : (
-                categories.map(renderCategoryItem)
-              )}
-            </ScrollView>
-          </LinearGradient>
+        <View style={styles.categoriesSection}>
+          <View style={styles.categoriesSectionHeader}>
+            <Text style={styles.sectionTitle}>Categorie</Text>
+            <Pressable onPress={() => { setExpandedCategory(null); setShowCategoriesModal(true); }} style={styles.seeAllBtn}>
+              <Text style={styles.seeAll}>Mostra tutto</Text>
+              <Ionicons name="chevron-forward" size={14} color={colors.textSecondary} />
+            </Pressable>
+          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoriesScroll}>
+            {categoriesQuery.isLoading ? (
+              Array.from({ length: 7 }).map((_, i) => (
+                <View key={i} style={[styles.categoryPillSkeleton, { width: 70 + (i % 3) * 20 }]} />
+              ))
+            ) : (
+              categories.map(renderCategoryItem)
+            )}
+          </ScrollView>
         </View>
 
         {homeSections.map((section) =>
@@ -914,37 +900,48 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     flexDirection: 'row',
     gap: 12,
   },
+  categoriesSection: {
+    marginBottom: 28,
+    paddingHorizontal: 16,
+  },
+  categoriesSectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 14,
+  },
   categoriesScroll: {
-    paddingHorizontal: 4,
-    gap: 16,
-  },
-  categoryChip: {
-    alignItems: 'center',
     gap: 8,
-    width: 70,
+    paddingVertical: 2,
   },
-  categoryIconWrap: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: colors.card,
+  categoryPill: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 20,
+    backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: colors.border,
   },
-  categoryIconWrapImage: {
-    padding: 10,
+  categoryPillPressed: {
+    opacity: 0.7,
+    borderColor: colors.accent,
   },
-  categoryImage: {
-    width: '100%',
-    height: '100%',
+  categoryPillImage: {
+    width: 16,
+    height: 16,
   },
-  categoryLabel: {
-    fontSize: 11,
+  categoryPillText: {
+    fontSize: 13,
     fontFamily: 'Inter_500Medium',
     color: colors.text,
-    textAlign: 'center',
+  },
+  categoryPillSkeleton: {
+    height: 38,
+    borderRadius: 20,
+    backgroundColor: colors.skeleton,
   },
   modalContainer: {
     flex: 1,
