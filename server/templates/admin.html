@@ -185,6 +185,11 @@ tr:last-child td{border-bottom:none}
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12V22H4V12"/><path d="M22 7H2v5h20V7z"/><path d="M12 22V7"/><path d="M12 7H7.5a2.5 2.5 0 010-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 000-5C13 2 12 7 12 7z"/></svg>
       Ticket Assistenza <span id="nav-tickets-badge" style="display:none;background:var(--accent);color:#fff;font-size:10px;font-weight:700;border-radius:10px;padding:1px 6px;margin-left:auto"></span>
     </div>
+    <div class="nav-section">Fedeltà</div>
+    <div class="nav-item" onclick="showPage('loyalty')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+      Carta Fedeltà
+    </div>
     <div class="nav-section">Impostazioni</div>
     <div class="nav-item" onclick="showPage('settings')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
@@ -526,6 +531,103 @@ tr:last-child td{border-bottom:none}
         <button class="btn-primary btn-sm" style="margin-top:12px" onclick="changePassword()">Cambia password</button>
       </div>
     </div>
+
+    <!-- LOYALTY / CARTA FEDELTÀ -->
+    <div class="page" id="page-loyalty">
+      <h1 class="page-title">Carta Fedeltà</h1>
+      <p class="page-subtitle">Gestisci il programma punti e cashback per i tuoi clienti</p>
+
+      <div class="stat-grid" id="loyalty-stats-grid">
+        <div class="stat-card"><div class="value" id="ls-points-issued">—</div><div class="label">Punti totali emessi</div></div>
+        <div class="stat-card"><div class="value" id="ls-points-redeemed">—</div><div class="label">Punti riscattati</div></div>
+        <div class="stat-card"><div class="value" id="ls-cashback">—</div><div class="label">Cashback erogato (€)</div></div>
+        <div class="stat-card"><div class="value" id="ls-customers">—</div><div class="label">Clienti con punti</div></div>
+        <div class="stat-card"><div class="value" id="ls-active-codes">—</div><div class="label">Codici sconto attivi</div></div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+        <div class="card">
+          <div class="card-header"><h3>Impostazioni Programma</h3></div>
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+            <span style="font-weight:600">Programma attivo</span>
+            <label class="toggle"><input type="checkbox" id="loyalty-active" onchange="updateLoyaltyProgram()"><span class="slider"></span></label>
+          </div>
+          <div class="field" style="margin-bottom:12px">
+            <label>Cashback % per ordine</label>
+            <input type="number" id="loyalty-cashback-pct" step="0.1" min="0" max="100" placeholder="2.0">
+            <small style="color:var(--text3);font-size:11px;margin-top:4px;display:block">Percentuale del totale ordine accreditata come cashback</small>
+          </div>
+          <div class="field" style="margin-bottom:12px">
+            <label>Punti per euro speso</label>
+            <input type="number" id="loyalty-ppe" step="1" min="0" placeholder="10">
+            <small style="color:var(--text3);font-size:11px;margin-top:4px;display:block">Quanti punti guadagna il cliente per ogni euro</small>
+          </div>
+          <div class="field" style="margin-bottom:12px">
+            <label>Valore punto (€)</label>
+            <input type="number" id="loyalty-epp" step="0.001" min="0" placeholder="0.01">
+            <small style="color:var(--text3);font-size:11px;margin-top:4px;display:block">Quanto vale 1 punto in euro al momento del riscatto</small>
+          </div>
+          <div class="field" style="margin-bottom:12px">
+            <label>Punti minimi per riscatto</label>
+            <input type="number" id="loyalty-min-redeem" step="1" min="0" placeholder="500">
+          </div>
+          <div class="field" style="margin-bottom:12px">
+            <label>Sconto massimo per ordine (€)</label>
+            <input type="number" id="loyalty-max-cashback" step="0.5" min="0" placeholder="50">
+          </div>
+          <button class="btn-primary" onclick="saveLoyaltySettings()">Salva impostazioni</button>
+        </div>
+
+        <div>
+          <div class="card" style="margin-bottom:16px">
+            <div class="card-header"><h3>Aggiustamento Manuale Punti</h3></div>
+            <p style="color:var(--text2);font-size:13px;margin-bottom:12px">Aggiungi o sottrai punti a un cliente specifico.</p>
+            <div class="field" style="margin-bottom:12px">
+              <label>ID Cliente WooCommerce</label>
+              <input type="number" id="loyalty-adjust-cid" placeholder="Es: 42">
+            </div>
+            <div class="field" style="margin-bottom:12px">
+              <label>Punti (positivo = aggiunta, negativo = sottrazione)</label>
+              <input type="number" id="loyalty-adjust-pts" placeholder="Es: 100 o -50">
+            </div>
+            <div class="field" style="margin-bottom:12px">
+              <label>Nota obbligatoria</label>
+              <input type="text" id="loyalty-adjust-note" placeholder="Es: Correzione manuale per ordine #123">
+            </div>
+            <button class="btn-primary" onclick="saveLoyaltyAdjust()">Applica aggiustamento</button>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>Info Sistema</h3>
+            </div>
+            <div style="font-size:13px;color:var(--text2);line-height:1.7">
+              <p><strong style="color:var(--text)">Flusso sicuro:</strong> I punti vengono assegnati come "in attesa" dopo il pagamento e confermati solo quando l'ordine viene segnato come "completato" da WooCommerce.</p>
+              <p style="margin-top:8px"><strong style="color:var(--text)">Anti-frode:</strong> Ogni ordine può ricevere punti una sola volta. I codici sconto scadono in 24 ore e sono monouso.</p>
+              <p style="margin-top:8px"><strong style="color:var(--text)">Webhook WC:</strong> Configura in WooCommerce → Impostazioni → Avanzate → Webhook:<br>
+              <code style="background:var(--card2);padding:2px 6px;border-radius:4px;font-size:11px">POST /api/wc-webhook/order-completed</code><br>
+              <code style="background:var(--card2);padding:2px 6px;border-radius:4px;font-size:11px">POST /api/wc-webhook/order-cancelled</code></p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:16px">
+        <div class="card-header">
+          <h3>Top clienti per punti</h3>
+          <button class="btn-secondary btn-sm" onclick="loadLoyaltyStats()">Aggiorna</button>
+        </div>
+        <div id="loyalty-top-customers"><p style="color:var(--text3)">Caricamento...</p></div>
+      </div>
+
+      <div class="card" style="margin-top:16px">
+        <div class="card-header">
+          <h3>Tutti i clienti con punti</h3>
+          <button class="btn-secondary btn-sm" onclick="loadLoyaltyCustomers()">Aggiorna</button>
+        </div>
+        <div id="loyalty-customers-list"><p style="color:var(--text3)">Caricamento...</p></div>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -601,6 +703,7 @@ function showPage(page) {
   if (page === 'settings') loadSettings();
   if (page === 'home') loadHomeSections();
   if (page === 'tickets') initTickets();
+  if (page === 'loyalty') loadLoyaltyPage();
 }
 
 function toast(msg, type = 'success') {
@@ -1697,6 +1800,135 @@ async function sendTicketReply() {
     await api('POST', `/api/admin/tickets/${currentTicketId}/messages`, { message, new_status: newStatus });
     toast('Risposta inviata');
     await openTicketModal(currentTicketId);
+  } catch (e) {
+    toast(e.message, 'error');
+  }
+}
+
+// ── LOYALTY ───────────────────────────────────────────────────────────────────
+
+async function loadLoyaltyPage() {
+  await loadLoyaltySettings();
+  await loadLoyaltyStats();
+  await loadLoyaltyCustomers();
+}
+
+async function loadLoyaltySettings() {
+  try {
+    const s = await api('GET', '/api/admin/loyalty/settings');
+    document.getElementById('loyalty-active').checked = s.program_active;
+    document.getElementById('loyalty-cashback-pct').value = parseFloat(s.cashback_percentage);
+    document.getElementById('loyalty-ppe').value = parseFloat(s.points_per_euro);
+    document.getElementById('loyalty-epp').value = parseFloat(s.euro_per_point);
+    document.getElementById('loyalty-min-redeem').value = s.min_points_redeem;
+    document.getElementById('loyalty-max-cashback').value = parseFloat(s.max_cashback_per_order);
+  } catch (e) {
+    toast('Errore caricamento impostazioni fedeltà: ' + e.message, 'error');
+  }
+}
+
+async function loadLoyaltyStats() {
+  try {
+    const s = await api('GET', '/api/admin/loyalty/stats');
+    document.getElementById('ls-points-issued').textContent = s.total_points_issued.toLocaleString('it-IT');
+    document.getElementById('ls-points-redeemed').textContent = s.total_points_redeemed.toLocaleString('it-IT');
+    document.getElementById('ls-cashback').textContent = '€' + s.total_cashback_euro.toFixed(2);
+    document.getElementById('ls-customers').textContent = s.customers_with_points.toLocaleString('it-IT');
+    document.getElementById('ls-active-codes').textContent = s.active_redemption_codes.toLocaleString('it-IT');
+
+    const topEl = document.getElementById('loyalty-top-customers');
+    if (!s.top_customers || s.top_customers.length === 0) {
+      topEl.innerHTML = '<p style="color:var(--text3)">Nessun cliente con punti ancora</p>';
+      return;
+    }
+    topEl.innerHTML = `
+      <table>
+        <thead><tr><th>Customer ID</th><th>Saldo punti</th><th>Punti totali guadagnati</th></tr></thead>
+        <tbody>${s.top_customers.map(c => `
+          <tr>
+            <td style="font-weight:600;color:var(--accent)">#${c.customer_id}</td>
+            <td>${parseInt(c.balance).toLocaleString('it-IT')} pt</td>
+            <td>${parseInt(c.total_earned).toLocaleString('it-IT')} pt</td>
+          </tr>
+        `).join('')}</tbody>
+      </table>
+    `;
+  } catch (e) {
+    toast('Errore caricamento statistiche: ' + e.message, 'error');
+  }
+}
+
+async function loadLoyaltyCustomers() {
+  const el = document.getElementById('loyalty-customers-list');
+  try {
+    const customers = await api('GET', '/api/admin/loyalty/customers?limit=50');
+    if (!customers || customers.length === 0) {
+      el.innerHTML = '<p style="color:var(--text3)">Nessun cliente con punti</p>';
+      return;
+    }
+    el.innerHTML = `
+      <table>
+        <thead><tr><th>Customer ID</th><th>Saldo</th><th>Totale guadagnato</th><th>Cashback</th><th>Ultima attività</th></tr></thead>
+        <tbody>${customers.map(c => {
+          const date = new Date(c.last_activity).toLocaleDateString('it-IT', {day:'2-digit',month:'short',year:'numeric'});
+          return `
+            <tr>
+              <td style="font-weight:600;color:var(--accent)">#${c.customer_id}</td>
+              <td><strong>${c.balance.toLocaleString('it-IT')}</strong> pt</td>
+              <td>${c.total_earned.toLocaleString('it-IT')} pt</td>
+              <td>€${c.total_cashback.toFixed(2)}</td>
+              <td style="color:var(--text2);font-size:13px">${date}</td>
+            </tr>
+          `;
+        }).join('')}</tbody>
+      </table>
+    `;
+  } catch (e) {
+    el.innerHTML = `<p style="color:#FF3B30">${esc(e.message)}</p>`;
+  }
+}
+
+async function saveLoyaltySettings() {
+  const body = {
+    cashback_percentage: document.getElementById('loyalty-cashback-pct').value,
+    points_per_euro: document.getElementById('loyalty-ppe').value,
+    euro_per_point: document.getElementById('loyalty-epp').value,
+    min_points_redeem: document.getElementById('loyalty-min-redeem').value,
+    max_cashback_per_order: document.getElementById('loyalty-max-cashback').value,
+    program_active: document.getElementById('loyalty-active').checked,
+  };
+  try {
+    await api('PUT', '/api/admin/loyalty/settings', body);
+    toast('Impostazioni fedeltà salvate');
+  } catch (e) {
+    toast(e.message, 'error');
+  }
+}
+
+async function updateLoyaltyProgram() {
+  const active = document.getElementById('loyalty-active').checked;
+  try {
+    const current = await api('GET', '/api/admin/loyalty/settings');
+    await api('PUT', '/api/admin/loyalty/settings', { ...current, program_active: active });
+    toast(active ? 'Programma fedeltà attivato' : 'Programma fedeltà disattivato');
+  } catch (e) {
+    toast(e.message, 'error');
+  }
+}
+
+async function saveLoyaltyAdjust() {
+  const customer_id = document.getElementById('loyalty-adjust-cid').value;
+  const points = document.getElementById('loyalty-adjust-pts').value;
+  const note = document.getElementById('loyalty-adjust-note').value;
+  if (!customer_id || !points || !note) { toast('Tutti i campi sono obbligatori', 'error'); return; }
+  try {
+    await api('POST', '/api/admin/loyalty/adjust', { customer_id, points, note });
+    toast('Aggiustamento applicato con successo');
+    document.getElementById('loyalty-adjust-cid').value = '';
+    document.getElementById('loyalty-adjust-pts').value = '';
+    document.getElementById('loyalty-adjust-note').value = '';
+    await loadLoyaltyStats();
+    await loadLoyaltyCustomers();
   } catch (e) {
     toast(e.message, 'error');
   }

@@ -910,5 +910,154 @@ export function registerAdminRoutes(app: Express) {
     }
   });
 
+  // ── LOYALTY / CARTA FEDELTÀ ───────────────────────────────────────────────────
+
+  app.get("/api/admin/loyalty/settings", requireAdmin, async (_req: Request, res: Response) => {
+    try {
+      const result = await pool.query(`SELECT * FROM loyalty_settings ORDER BY id LIMIT 1`);
+      res.json(result.rows[0] || {});
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.put("/api/admin/loyalty/settings", requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const {
+        cashback_percentage, points_per_euro, euro_per_point,
+        min_points_redeem, max_cashback_per_order, program_active
+      } = req.body;
+
+      const cp = parseFloat(cashback_percentage);
+      const ppe = parseFloat(points_per_euro);
+      const epp = parseFloat(euro_per_point);
+      const minR = parseInt(min_points_redeem);
+      const maxC = parseFloat(max_cashback_per_order);
+
+      if (isNaN(cp) || cp < 0 || cp > 100) return res.status(400).json({ error: "cashback_percentage deve essere tra 0 e 100" });
+      if (isNaN(ppe) || ppe <= 0) return res.status(400).json({ error: "points_per_euro deve essere positivo" });
+      if (isNaN(epp) || epp <= 0) return res.status(400).json({ error: "euro_per_point deve essere positivo" });
+      if (isNaN(minR) || minR < 0) return res.status(400).json({ error: "min_points_redeem deve essere >= 0" });
+      if (isNaN(maxC) || maxC <= 0) return res.status(400).json({ error: "max_cashback_per_order deve essere positivo" });
+
+      const result = await pool.query(`
+        UPDATE loyalty_settings SET
+          cashback_percentage = $1, points_per_euro = $2, euro_per_point = $3,
+          min_points_redeem = $4, max_cashback_per_order = $5, program_active = $6,
+          updated_at = NOW()
+        WHERE id = (SELECT id FROM loyalty_settings ORDER BY id LIMIT 1)
+        RETURNING *
+      `, [cp, ppe, epp, minR, maxC, program_active === true || program_active === 'true']);
+
+      res.json(result.rows[0]);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/admin/loyalty/stats", requireAdmin, async (_req: Request, res: Response) => {
+    try {
+      const totalPoints = await pool.query(`
+        SELECT COALESCE(SUM(points), 0) AS total FROM loyalty_points WHERE type = 'earn' AND status != 'cancelled'
+      `);
+      const redeemedPoints = await pool.query(`
+        SELECT COALESCE(SUM(ABS(points)), 0) AS total FROM loyalty_points WHERE type = 'redeem' AND status != 'cancelled'
+      `);
+      const totalCashback = await pool.query(`
+        SELECT COALESCE(SUM(amount_euro), 0) AS total FROM cashback_transactions WHERE status IN ('confirmed','paid')
+      `);
+      const customersWithPoints = await pool.query(`
+        SELECT COUNT(DISTINCT customer_id) AS total FROM loyalty_points WHERE status != 'cancelled'
+      `);
+      const activeRedemptions = await pool.query(`
+        SELECT COUNT(*) AS total FROM loyalty_redemptions WHERE used = false AND expires_at > NOW()
+      `);
+      const topCustomers = await pool.query(`
+        SELECT customer_id,
+          SUM(CASE WHEN status = 'confirmed' AND points > 0 THEN points ELSE 0 END) -
+          SUM(CASE WHEN status = 'confirmed' AND points < 0 THEN ABS(points) ELSE 0 END) AS balance,
+          SUM(CASE WHEN type = 'earn' AND status != 'cancelled' THEN points ELSE 0 END) AS total_earned
+        FROM loyalty_points
+        WHERE status != 'cancelled'
+        GROUP BY customer_id
+        ORDER BY total_earned DESC
+        LIMIT 10
+      `);
+
+      res.json({
+        total_points_issued: parseInt(totalPoints.rows[0].total),
+        total_points_redeemed: parseInt(redeemedPoints.rows[0].total),
+        total_cashback_euro: parseFloat(totalCashback.rows[0].total),
+        customers_with_points: parseInt(customersWithPoints.rows[0].total),
+        active_redemption_codes: parseInt(activeRedemptions.rows[0].total),
+        top_customers: topCustomers.rows,
+      });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/admin/loyalty/customers", requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const limit = Math.min(parseInt(req.query.limit as string) || 50, 200);
+      const offset = parseInt(req.query.offset as string) || 0;
+
+      const result = await pool.query(`
+        SELECT
+          lp.customer_id,
+          SUM(CASE WHEN lp.status = 'confirmed' AND lp.points > 0 THEN lp.points ELSE 0 END) -
+          SUM(CASE WHEN lp.status = 'confirmed' AND lp.points < 0 THEN ABS(lp.points) ELSE 0 END) AS balance,
+          SUM(CASE WHEN lp.type = 'earn' AND lp.status != 'cancelled' THEN lp.points ELSE 0 END) AS total_earned,
+          MAX(lp.created_at) AS last_activity
+        FROM loyalty_points lp
+        WHERE lp.status != 'cancelled'
+        GROUP BY lp.customer_id
+        ORDER BY total_earned DESC
+        LIMIT $1 OFFSET $2
+      `, [limit, offset]);
+
+      const cashbackResult = await pool.query(`
+        SELECT customer_id, COALESCE(SUM(amount_euro), 0) AS total_cashback
+        FROM cashback_transactions WHERE status IN ('confirmed','paid')
+        GROUP BY customer_id
+      `);
+      const cashbackMap: Record<number, number> = {};
+      cashbackResult.rows.forEach((r: any) => { cashbackMap[r.customer_id] = parseFloat(r.total_cashback); });
+
+      const customers = result.rows.map((r: any) => ({
+        ...r,
+        balance: Math.max(0, parseInt(r.balance)),
+        total_earned: parseInt(r.total_earned),
+        total_cashback: cashbackMap[r.customer_id] || 0,
+      }));
+
+      res.json(customers);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/admin/loyalty/adjust", requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const { customer_id, points, note } = req.body;
+      const customerId = parseInt(customer_id);
+      const pointsVal = parseInt(points);
+
+      if (!customerId || isNaN(customerId)) return res.status(400).json({ error: "customer_id richiesto" });
+      if (!pointsVal || isNaN(pointsVal)) return res.status(400).json({ error: "points richiesto (positivo per aggiunta, negativo per sottrazione)" });
+      if (!note || note.trim().length < 3) return res.status(400).json({ error: "Nota obbligatoria (min. 3 caratteri)" });
+
+      const result = await pool.query(`
+        INSERT INTO loyalty_points (customer_id, type, points, description, status)
+        VALUES ($1, 'manual', $2, $3, 'confirmed')
+        RETURNING *
+      `, [customerId, pointsVal, `[Admin] ${note.trim()}`]);
+
+      res.json({ success: true, transaction: result.rows[0] });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   // ─────────────────────────────────────────────────────────────────────────────
 }

@@ -5,6 +5,7 @@ import bcrypt from "bcryptjs";
 import { pool } from "./db";
 import { Expo, type ExpoPushMessage } from "expo-server-sdk";
 import Stripe from "stripe";
+import { registerLoyaltyRoutes, assignLoyaltyPoints, confirmLoyaltyPoints, cancelLoyaltyPoints, markRedemptionUsed } from "./loyalty-routes";
 
 const expoServer = new Expo();
 
@@ -823,6 +824,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/orders", async (req: Request, res: Response) => {
     try {
       const body = { ...req.body };
+      const loyaltyCode = body.loyalty_code as string | undefined;
+      delete body.loyalty_code;
+
+      if (loyaltyCode) {
+        const codeUpper = loyaltyCode.trim().toUpperCase();
+        const redemptionResult = await pool.query(
+          `SELECT * FROM loyalty_redemptions WHERE code = $1 AND used = false AND expires_at > NOW()`,
+          [codeUpper]
+        );
+        if (redemptionResult.rows.length > 0) {
+          const redemption = redemptionResult.rows[0];
+          const discountEuro = parseFloat(redemption.discount_euro);
+          if (!body.meta_data) body.meta_data = [];
+          body.meta_data.push({ key: '_loyalty_code', value: codeUpper });
+          body.fee_lines = [
+            ...(body.fee_lines || []),
+            {
+              name: `Sconto fedeltà (${redemption.points_used} punti)`,
+              total: (-discountEuro).toFixed(2),
+              tax_class: "",
+              tax_status: "none",
+            }
+          ];
+        }
+      }
 
       const ONLINE_GATEWAYS = ['revolut_cc', 'revolut_payment_request', 'ppcp-gateway', 'scalapay', 'klarna_payments'];
       if (ONLINE_GATEWAYS.includes(body.payment_method) && body.customer_id > 0) {
@@ -832,6 +858,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const order = await wcPost("/orders", body);
+
+      if (loyaltyCode && order?.id) {
+        const codeUpper = loyaltyCode.trim().toUpperCase();
+        const customerId = order.customer_id || 0;
+        const orderTotal = parseFloat(order.total || "0");
+        await markRedemptionUsed(codeUpper, order.id);
+        if (customerId > 0 && orderTotal > 0) {
+          await assignLoyaltyPoints(order.id, customerId, orderTotal, "pending");
+        }
+      }
+
       res.json(order);
     } catch (error: any) {
       console.error("Create order error:", error.message);
@@ -1006,7 +1043,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const {
         billing, shipping, sameAsShipping, items, selectedShipping,
         shippingMethod, orderNotes, wantInvoice, invoiceVat, invoiceSdi,
-        invoicePec, coupon, customer_id,
+        invoicePec, coupon, customer_id, loyalty_code,
       } = req.body;
 
       if (!billing || !items || !items.length) {
@@ -1042,12 +1079,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       if (wantInvoice) {
-        orderData.meta_data = [
+        if (!orderData.meta_data) orderData.meta_data = [];
+        orderData.meta_data.push(
           { key: "billing_vat_number", value: invoiceVat?.trim() || "" },
           { key: "billing_sdi_code", value: (invoiceSdi?.trim() || "").toUpperCase() },
           { key: "billing_pec", value: (invoicePec?.trim() || "").toLowerCase() },
-          { key: "requires_invoice", value: "yes" },
-        ];
+          { key: "requires_invoice", value: "yes" }
+        );
+      }
+
+      if (loyalty_code) {
+        const codeUpper = (loyalty_code as string).trim().toUpperCase();
+        const redemptionCheck = await pool.query(
+          `SELECT * FROM loyalty_redemptions WHERE code = $1 AND used = false AND expires_at > NOW()`,
+          [codeUpper]
+        );
+        if (redemptionCheck.rows.length > 0) {
+          const redemption = redemptionCheck.rows[0];
+          const discountEuro = parseFloat(redemption.discount_euro);
+          if (!orderData.meta_data) orderData.meta_data = [];
+          orderData.meta_data.push({ key: '_loyalty_code', value: codeUpper });
+          orderData.fee_lines = [
+            ...(orderData.fee_lines || []),
+            {
+              name: `Sconto fedeltà (${redemption.points_used} punti)`,
+              total: (-discountEuro).toFixed(2),
+              tax_class: "",
+              tax_status: "none",
+            }
+          ];
+        }
       }
 
       const wcOrder = await wcPost("/orders", orderData);
@@ -1114,8 +1175,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const wcOrderId = pi.metadata?.wc_order_id;
         if (wcOrderId) {
           try {
-            await wcPut(`/orders/${wcOrderId}`, { status: "processing", set_paid: true });
+            const updatedOrder = await wcPut(`/orders/${wcOrderId}`, { status: "processing", set_paid: true });
             console.log(`Stripe webhook: order ${wcOrderId} → processing`);
+            const customerId = updatedOrder?.customer_id || 0;
+            const orderTotal = parseFloat(updatedOrder?.total || "0");
+            if (customerId > 0 && orderTotal > 0) {
+              const loyaltyCode = (updatedOrder?.meta_data || []).find((m: any) => m.key === "_loyalty_code")?.value;
+              if (loyaltyCode) {
+                await markRedemptionUsed(loyaltyCode, parseInt(wcOrderId));
+              }
+              await assignLoyaltyPoints(parseInt(wcOrderId), customerId, orderTotal, "pending");
+            }
           } catch (e: any) {
             console.error("Stripe webhook WC update error:", e.message);
           }
@@ -1139,6 +1209,52 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(500).json({ error: error.message });
     }
   });
+
+  // ── WC WEBHOOKS (order status changes) ───────────────────────────────────────
+
+  app.post("/api/wc-webhook/order-completed", async (req: Request, res: Response) => {
+    try {
+      const order = req.body;
+      if (!order || !order.id) return res.json({ received: true });
+      const orderId = parseInt(order.id);
+      const customerId = parseInt(order.customer_id || "0");
+      const orderTotal = parseFloat(order.total || "0");
+
+      if (customerId > 0 && orderTotal > 0) {
+        const existing = await pool.query(
+          `SELECT id FROM loyalty_points WHERE order_id = $1 AND type = 'earn' AND status != 'cancelled'`,
+          [orderId]
+        );
+        if (existing.rows.length > 0) {
+          await confirmLoyaltyPoints(orderId);
+        } else {
+          const loyaltyCode = (order.meta_data || []).find((m: any) => m.key === "_loyalty_code")?.value;
+          if (loyaltyCode) {
+            await markRedemptionUsed(loyaltyCode, orderId);
+          }
+          await assignLoyaltyPoints(orderId, customerId, orderTotal, "confirmed");
+        }
+      }
+      res.json({ received: true });
+    } catch (error: any) {
+      console.error("WC order-completed webhook error:", error.message);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/wc-webhook/order-cancelled", async (req: Request, res: Response) => {
+    try {
+      const order = req.body;
+      if (!order || !order.id) return res.json({ received: true });
+      await cancelLoyaltyPoints(parseInt(order.id));
+      res.json({ received: true });
+    } catch (error: any) {
+      console.error("WC order-cancelled webhook error:", error.message);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  registerLoyaltyRoutes(app);
 
   // ── SUPPORT TICKETS ──────────────────────────────────────────────────────────
 

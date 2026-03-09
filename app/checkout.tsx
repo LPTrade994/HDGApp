@@ -108,6 +108,11 @@ export default function CheckoutScreen() {
   const [focusedField, setFocusedField] = useState<string | null>(null);
   const [saveBillingToProfile, setSaveBillingToProfile] = useState(false);
   const [saveShippingToProfile, setSaveShippingToProfile] = useState(false);
+  const [loyaltyCode, setLoyaltyCode] = useState('');
+  const [loyaltyCodeInput, setLoyaltyCodeInput] = useState('');
+  const [loyaltyDiscount, setLoyaltyDiscount] = useState<{ discount_euro: number; points_used: number } | null>(null);
+  const [loyaltyCodeError, setLoyaltyCodeError] = useState('');
+  const [validatingCode, setValidatingCode] = useState(false);
 
   useEffect(() => {
     if (customer && !isGuest) {
@@ -177,7 +182,8 @@ export default function CheckoutScreen() {
   const selectedMethod = shippingMethods.find(m => String(m.id) === selectedShipping);
   const isPickup = selectedMethod?.method_id === 'local_pickup';
   const finalShipping = selectedMethod?.cost ?? 0;
-  const grandTotal = total + finalShipping;
+  const loyaltyDiscountAmount = loyaltyDiscount?.discount_euro || 0;
+  const grandTotal = Math.max(0, total + finalShipping - loyaltyDiscountAmount);
 
   useEffect(() => {
     if (availableMethods.length > 0 && !selectedShipping) {
@@ -187,6 +193,40 @@ export default function CheckoutScreen() {
       if (defaultMethod) setSelectedShipping(String(defaultMethod.id));
     }
   }, [availableMethods.length, selectedShipping]);
+
+  const validateLoyaltyCode = async () => {
+    const code = loyaltyCodeInput.trim().toUpperCase();
+    if (!code) return;
+    setValidatingCode(true);
+    setLoyaltyCodeError('');
+    try {
+      const res = await apiRequest('POST', '/api/loyalty/validate-code', {
+        code,
+        customer_id: customer?.id,
+      });
+      const data = await res.json();
+      if (data.valid) {
+        setLoyaltyCode(code);
+        setLoyaltyDiscount({ discount_euro: data.discount_euro, points_used: data.points_used });
+        setLoyaltyCodeError('');
+      } else {
+        setLoyaltyCodeError(data.error || 'Codice non valido');
+        setLoyaltyDiscount(null);
+        setLoyaltyCode('');
+      }
+    } catch {
+      setLoyaltyCodeError('Errore durante la verifica del codice');
+    } finally {
+      setValidatingCode(false);
+    }
+  };
+
+  const removeLoyaltyCode = () => {
+    setLoyaltyCode('');
+    setLoyaltyDiscount(null);
+    setLoyaltyCodeInput('');
+    setLoyaltyCodeError('');
+  };
 
   const validate = () => {
     const activePaymentId = selectedPayment;
@@ -285,6 +325,10 @@ export default function CheckoutScreen() {
           { key: 'billing_pec', value: invoicePec.trim().toLowerCase() },
           { key: 'requires_invoice', value: 'yes' },
         ];
+      }
+
+      if (loyaltyCode) {
+        orderData.loyalty_code = loyaltyCode;
       }
 
       const res = await apiRequest('POST', '/api/orders', orderData);
@@ -454,6 +498,7 @@ export default function CheckoutScreen() {
         invoiceSdi,
         invoicePec,
         customer_id: isGuest ? 0 : (customer?.id || 0),
+        loyalty_code: loyaltyCode || undefined,
       });
 
       const data = await res.json();
@@ -1169,6 +1214,56 @@ export default function CheckoutScreen() {
           )}
         </View>
 
+        {isLoggedIn && (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Punti fedeltà</Text>
+            {loyaltyDiscount ? (
+              <View style={styles.loyaltyApplied}>
+                <View style={styles.loyaltyAppliedLeft}>
+                  <Ionicons name="gift" size={20} color={colors.success} />
+                  <View>
+                    <Text style={styles.loyaltyAppliedText}>Codice {loyaltyCode} applicato</Text>
+                    <Text style={styles.loyaltyAppliedSub}>Sconto: -{loyaltyDiscount.discount_euro.toFixed(2)} € ({loyaltyDiscount.points_used} punti)</Text>
+                  </View>
+                </View>
+                <Pressable onPress={removeLoyaltyCode} style={styles.loyaltyRemoveBtn}>
+                  <Ionicons name="close-circle" size={20} color={colors.error} />
+                </Pressable>
+              </View>
+            ) : (
+              <View style={styles.loyaltyInputRow}>
+                <TextInput
+                  style={[styles.loyaltyInput, loyaltyCodeError ? styles.loyaltyInputError : null]}
+                  value={loyaltyCodeInput}
+                  onChangeText={setLoyaltyCodeInput}
+                  placeholder="Codice sconto punti"
+                  placeholderTextColor={colors.textTertiary}
+                  autoCapitalize="characters"
+                  editable={!validatingCode}
+                />
+                <Pressable
+                  style={[styles.loyaltyApplyBtn, validatingCode && { opacity: 0.6 }]}
+                  onPress={validateLoyaltyCode}
+                  disabled={validatingCode || !loyaltyCodeInput.trim()}
+                >
+                  {validatingCode ? (
+                    <ActivityIndicator size="small" color="#fff" />
+                  ) : (
+                    <Text style={styles.loyaltyApplyBtnText}>Applica</Text>
+                  )}
+                </Pressable>
+              </View>
+            )}
+            {loyaltyCodeError ? (
+              <Text style={styles.loyaltyCodeError}>{loyaltyCodeError}</Text>
+            ) : null}
+            <Pressable onPress={() => router.push('/loyalty-card' as any)} style={styles.loyaltyCardLink}>
+              <Ionicons name="star-outline" size={14} color={colors.accent} />
+              <Text style={styles.loyaltyCardLinkText}>Vai alla carta fedeltà per generare un codice</Text>
+            </Pressable>
+          </View>
+        )}
+
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Riepilogo ordine</Text>
           {items.map(item => (
@@ -1194,6 +1289,12 @@ export default function CheckoutScreen() {
               {finalShipping === 0 ? 'Gratuita' : `${finalShipping.toFixed(2)} €`}
             </Text>
           </View>
+          {loyaltyDiscount && (
+            <View style={styles.summaryItem}>
+              <Text style={[styles.summaryLabel, { color: colors.success }]}>Sconto fedeltà</Text>
+              <Text style={[styles.summaryItemPrice, { color: colors.success }]}>-{loyaltyDiscount.discount_euro.toFixed(2)} €</Text>
+            </View>
+          )}
           <View style={styles.divider} />
           <View style={styles.summaryItem}>
             <Text style={styles.totalLabel}>Totale</Text>
@@ -1798,5 +1899,85 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: 13,
     fontFamily: 'Inter_500Medium',
     color: colors.textSecondary,
+  },
+  loyaltyInputRow: {
+    flexDirection: 'row',
+    gap: 8,
+    alignItems: 'center',
+  },
+  loyaltyInput: {
+    flex: 1,
+    backgroundColor: colors.background,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 10,
+    padding: 12,
+    fontSize: 14,
+    fontFamily: 'Inter_500Medium',
+    color: colors.text,
+  },
+  loyaltyInputError: {
+    borderColor: colors.error,
+  },
+  loyaltyApplyBtn: {
+    backgroundColor: colors.accent,
+    borderRadius: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minWidth: 70,
+  },
+  loyaltyApplyBtnText: {
+    fontSize: 14,
+    fontFamily: 'Inter_600SemiBold',
+    color: '#fff',
+  },
+  loyaltyCodeError: {
+    fontSize: 12,
+    fontFamily: 'Inter_400Regular',
+    color: colors.error,
+    marginTop: 4,
+  },
+  loyaltyApplied: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: `${colors.success}15`,
+    borderRadius: 10,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: `${colors.success}30`,
+  },
+  loyaltyAppliedLeft: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    flex: 1,
+  },
+  loyaltyAppliedText: {
+    fontSize: 13,
+    fontFamily: 'Inter_600SemiBold',
+    color: colors.text,
+  },
+  loyaltyAppliedSub: {
+    fontSize: 12,
+    fontFamily: 'Inter_400Regular',
+    color: colors.success,
+    marginTop: 2,
+  },
+  loyaltyRemoveBtn: {
+    padding: 4,
+  },
+  loyaltyCardLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 10,
+  },
+  loyaltyCardLinkText: {
+    fontSize: 12,
+    fontFamily: 'Inter_400Regular',
+    color: colors.accent,
   },
 });

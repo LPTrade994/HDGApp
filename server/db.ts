@@ -167,6 +167,65 @@ export async function initDatabase() {
     await client.query(`DELETE FROM admin_sessions WHERE expires_at < NOW()`);
 
     await client.query(`
+      CREATE TABLE IF NOT EXISTS loyalty_settings (
+        id SERIAL PRIMARY KEY,
+        cashback_percentage DECIMAL(5,2) NOT NULL DEFAULT 2.00,
+        points_per_euro DECIMAL(8,2) NOT NULL DEFAULT 10.00,
+        euro_per_point DECIMAL(8,4) NOT NULL DEFAULT 0.01,
+        min_points_redeem INT NOT NULL DEFAULT 500,
+        max_cashback_per_order DECIMAL(10,2) NOT NULL DEFAULT 50.00,
+        program_active BOOLEAN NOT NULL DEFAULT true,
+        updated_at TIMESTAMP DEFAULT NOW()
+      );
+
+      CREATE TABLE IF NOT EXISTS loyalty_points (
+        id SERIAL PRIMARY KEY,
+        customer_id INT NOT NULL,
+        order_id INT,
+        type TEXT NOT NULL CHECK (type IN ('earn','redeem','expire','manual')),
+        points INT NOT NULL,
+        description TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','confirmed','cancelled')),
+        created_at TIMESTAMP DEFAULT NOW()
+      );
+
+      CREATE TABLE IF NOT EXISTS cashback_transactions (
+        id SERIAL PRIMARY KEY,
+        customer_id INT NOT NULL,
+        order_id INT,
+        amount_euro DECIMAL(10,2) NOT NULL,
+        status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','confirmed','paid','cancelled')),
+        created_at TIMESTAMP DEFAULT NOW()
+      );
+
+      CREATE TABLE IF NOT EXISTS loyalty_redemptions (
+        id SERIAL PRIMARY KEY,
+        customer_id INT NOT NULL,
+        points_used INT NOT NULL,
+        discount_euro DECIMAL(10,2) NOT NULL,
+        code TEXT UNIQUE NOT NULL,
+        used BOOLEAN NOT NULL DEFAULT false,
+        order_id INT,
+        expires_at TIMESTAMP NOT NULL,
+        created_at TIMESTAMP DEFAULT NOW()
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_loyalty_points_customer ON loyalty_points(customer_id);
+      CREATE INDEX IF NOT EXISTS idx_loyalty_points_order ON loyalty_points(order_id);
+      CREATE INDEX IF NOT EXISTS idx_cashback_customer ON cashback_transactions(customer_id);
+      CREATE INDEX IF NOT EXISTS idx_cashback_order ON cashback_transactions(order_id);
+      CREATE INDEX IF NOT EXISTS idx_redemptions_customer ON loyalty_redemptions(customer_id);
+      CREATE INDEX IF NOT EXISTS idx_redemptions_code ON loyalty_redemptions(code);
+    `);
+
+    const loyaltySettingsCheck = await client.query('SELECT COUNT(*) FROM loyalty_settings');
+    if (parseInt(loyaltySettingsCheck.rows[0].count) === 0) {
+      await client.query(
+        `INSERT INTO loyalty_settings (cashback_percentage, points_per_euro, euro_per_point, min_points_redeem, max_cashback_per_order, program_active) VALUES (2.00, 10.00, 0.01, 500, 50.00, true)`
+      );
+    }
+
+    await client.query(`
       CREATE TABLE IF NOT EXISTS wishlist_items (
         id SERIAL PRIMARY KEY,
         customer_id INT NOT NULL,
