@@ -583,6 +583,10 @@ function showApp() {
 }
 
 function showPage(page) {
+  if (page !== 'tickets' && ticketsAutoRefreshInterval) {
+    clearInterval(ticketsAutoRefreshInterval);
+    ticketsAutoRefreshInterval = null;
+  }
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
   document.getElementById('page-' + page).classList.add('active');
@@ -1462,8 +1466,12 @@ const TICKET_CATEGORY_LABELS = {
   other: 'Altro',
 };
 
+let ticketsAutoRefreshInterval = null;
+
 async function initTickets() {
   await Promise.all([loadTicketStats(), loadTickets()]);
+  if (ticketsAutoRefreshInterval) clearInterval(ticketsAutoRefreshInterval);
+  ticketsAutoRefreshInterval = setInterval(loadTicketStats, 60000);
 }
 
 async function loadTicketStats() {
@@ -1573,8 +1581,11 @@ async function openTicketModal(ticketId) {
     const badge = document.getElementById('tmodal-status-badge');
     badge.className = `badge ${sc.cls}`;
     badge.textContent = sc.label;
+    const orderRef = ticket.order_number
+      ? `<span style="display:inline-flex;align-items:center;gap:4px;background:rgba(238,49,36,0.1);color:var(--accent);padding:2px 8px;border-radius:6px;font-weight:600;font-size:12px;margin-left:6px">🛒 Ordine #${esc(ticket.order_number)}</span>`
+      : '';
     document.getElementById('tmodal-meta').innerHTML = `
-      <strong>${esc(ticket.customer_name)}</strong> · ${esc(ticket.customer_email)} · ${esc(cat)} · Aperto il ${date}
+      <strong>${esc(ticket.customer_name)}</strong> · ${esc(ticket.customer_email)} · ${esc(cat)} · Aperto il ${date}${orderRef}
     `;
     const statusSelect = document.getElementById('tmodal-status-select');
     statusSelect.value = ticket.status;

@@ -1,7 +1,7 @@
-import { useState, useMemo, useRef, useEffect } from 'react';
+import { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import {
   StyleSheet, Text, View, ScrollView, Pressable, Platform,
-  TextInput, ActivityIndicator, KeyboardAvoidingView, Alert,
+  TextInput, ActivityIndicator, KeyboardAvoidingView, Alert, RefreshControl,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -44,9 +44,10 @@ export default function TicketDetailScreen() {
 
   const [replyText, setReplyText] = useState('');
   const [sending, setSending] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
   const queryKey = ['/api/tickets', id];
-  const { data: ticket, isLoading } = useQuery<any>({
+  const { data: ticket, isLoading, refetch } = useQuery<any>({
     queryKey,
     queryFn: async () => {
       const params = new URLSearchParams();
@@ -62,8 +63,14 @@ export default function TicketDetailScreen() {
       }
       return res.json();
     },
-    refetchInterval: 30000,
+    refetchInterval: 5000,
   });
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await refetch();
+    setRefreshing(false);
+  }, [refetch]);
 
   useEffect(() => {
     if (ticket?.messages?.length) {
@@ -161,6 +168,9 @@ export default function TicketDetailScreen() {
         style={styles.messagesScroll}
         contentContainerStyle={{ paddingVertical: 16, paddingHorizontal: 16, gap: 12 }}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accent} />
+        }
       >
         {ticket.order_id && (
           <Pressable
@@ -194,7 +204,7 @@ export default function TicketDetailScreen() {
                 <Text style={[styles.messageText, isAdmin ? styles.messageTextAdmin : styles.messageTextUser]}>
                   {msg.message}
                 </Text>
-                <Text style={[styles.messageTime, isAdmin ? { color: 'rgba(255,255,255,0.5)' } : { color: colors.textTertiary }]}>
+                <Text style={[styles.messageTime, isAdmin ? { color: colors.textTertiary } : { color: 'rgba(255,255,255,0.6)' }]}>
                   {formatTime(msg.created_at)}
                 </Text>
               </View>

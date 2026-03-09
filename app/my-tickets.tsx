@@ -132,6 +132,11 @@ export default function MyTicketsScreen() {
                       <View style={[styles.statusDot, { backgroundColor: statusCfg.color }]} />
                       <Text style={[styles.statusBadge, { color: statusCfg.color }]}>{statusCfg.label}</Text>
                       <Text style={styles.ticketId}>#{ticket.id}</Text>
+                      {ticket.last_sender_type === 'admin' && ticket.status !== 'closed' && (
+                        <View style={styles.newReplyBadge}>
+                          <Text style={styles.newReplyText}>Nuova risposta</Text>
+                        </View>
+                      )}
                     </View>
                     <Text style={styles.ticketSubject} numberOfLines={2}>{ticket.subject}</Text>
                     <View style={styles.ticketFooter}>
@@ -236,6 +241,18 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: 12,
     fontFamily: 'Inter_400Regular',
     color: colors.textTertiary,
+  },
+  newReplyBadge: {
+    backgroundColor: colors.accent,
+    borderRadius: 8,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    marginLeft: 4,
+  },
+  newReplyText: {
+    fontSize: 10,
+    fontFamily: 'Inter_700Bold',
+    color: '#fff',
   },
   emptyState: {
     flex: 1,
