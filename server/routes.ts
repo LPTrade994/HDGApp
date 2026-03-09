@@ -1176,17 +1176,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!customer_id && !email) {
         return res.status(400).json({ error: "customer_id o email richiesto" });
       }
-      const subquery = `
-        SELECT tm.sender_type AS last_sender_type, tm.created_at AS last_message_at
-        FROM ticket_messages tm
-        WHERE tm.ticket_id = st.id
-        ORDER BY tm.created_at DESC
-        LIMIT 1
-      `;
       let result;
       if (customer_id) {
         result = await pool.query(
-          `SELECT st.*, (${subquery}) AS last_msg
+          `SELECT st.*,
+             (SELECT tm.sender_type FROM ticket_messages tm WHERE tm.ticket_id = st.id ORDER BY tm.created_at DESC LIMIT 1) AS last_sender_type,
+             (SELECT tm.created_at FROM ticket_messages tm WHERE tm.ticket_id = st.id ORDER BY tm.created_at DESC LIMIT 1) AS last_message_at
            FROM support_tickets st
            WHERE st.customer_id = $1
            ORDER BY st.updated_at DESC`,
@@ -1194,20 +1189,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
         );
       } else {
         result = await pool.query(
-          `SELECT st.*, (${subquery}) AS last_msg
+          `SELECT st.*,
+             (SELECT tm.sender_type FROM ticket_messages tm WHERE tm.ticket_id = st.id ORDER BY tm.created_at DESC LIMIT 1) AS last_sender_type,
+             (SELECT tm.created_at FROM ticket_messages tm WHERE tm.ticket_id = st.id ORDER BY tm.created_at DESC LIMIT 1) AS last_message_at
            FROM support_tickets st
            WHERE st.customer_email = $1
            ORDER BY st.updated_at DESC`,
           [(email as string).toLowerCase().trim()]
         );
       }
-      const rows = result.rows.map((r: any) => ({
-        ...r,
-        last_sender_type: r.last_msg?.last_sender_type ?? null,
-        last_message_at: r.last_msg?.last_message_at ?? null,
-        last_msg: undefined,
-      }));
-      res.json(rows);
+      res.json(result.rows);
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }

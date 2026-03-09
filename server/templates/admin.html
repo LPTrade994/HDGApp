@@ -1471,7 +1471,40 @@ let ticketsAutoRefreshInterval = null;
 async function initTickets() {
   await Promise.all([loadTicketStats(), loadTickets()]);
   if (ticketsAutoRefreshInterval) clearInterval(ticketsAutoRefreshInterval);
-  ticketsAutoRefreshInterval = setInterval(loadTicketStats, 60000);
+  ticketsAutoRefreshInterval = setInterval(async () => {
+    if (!SESSION) {
+      clearInterval(ticketsAutoRefreshInterval);
+      ticketsAutoRefreshInterval = null;
+      return;
+    }
+    try {
+      const res = await fetch(API + '/api/admin/tickets/stats', {
+        headers: { 'X-Admin-Session': SESSION }
+      });
+      if (!res.ok) {
+        if (res.status === 401) {
+          clearInterval(ticketsAutoRefreshInterval);
+          ticketsAutoRefreshInterval = null;
+        }
+        return;
+      }
+      const stats = await res.json();
+      const grid = document.getElementById('tickets-stats-grid');
+      if (!grid) return;
+      grid.innerHTML = `
+        <div class="stat-card"><div class="value" style="color:#EE3124">${stats.open_count}</div><div class="label">Aperti</div></div>
+        <div class="stat-card"><div class="value" style="color:#FF9500">${stats.in_progress_count}</div><div class="label">In lavorazione</div></div>
+        <div class="stat-card"><div class="value" style="color:#34C759">${stats.closed_count}</div><div class="label">Chiusi</div></div>
+        <div class="stat-card"><div class="value">${stats.this_week}</div><div class="label">Questa settimana</div></div>
+      `;
+      const badge = document.getElementById('nav-tickets-badge');
+      const openCount = parseInt(stats.open_count) || 0;
+      if (openCount > 0) { badge.style.display = 'inline'; badge.textContent = openCount; }
+      else { badge.style.display = 'none'; }
+    } catch (e) {
+      console.error('auto-refresh stats error', e);
+    }
+  }, 60000);
 }
 
 async function loadTicketStats() {
