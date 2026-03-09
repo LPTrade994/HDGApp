@@ -818,12 +818,32 @@ async function loadCategories() {
     renderCategories();
     const wcData = await fetch(API + '/api/categories').then(r => r.json());
     wcCategories = wcData.filter(c => c.parent === 0);
-    document.getElementById('wc-categories-list').innerHTML = wcCategories.map(c =>
-      `<div style="display:inline-block;padding:6px 12px;margin:4px;background:var(--card2);border-radius:8px;font-size:13px">
-        <strong>${esc(c.name)}</strong> <span style="color:var(--text3)">(ID: ${c.id}, ${c.count} prodotti)</span>
-      </div>`
-    ).join('');
+    document.getElementById('wc-categories-list').innerHTML = wcCategories.length === 0
+      ? '<p style="color:var(--text3)">Nessuna categoria trovata</p>'
+      : `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px;padding:4px 0">${wcCategories.map(c => {
+          const alreadyAdded = categoriesData.some(fc => fc.wc_category_id === c.id);
+          return `<div style="display:flex;align-items:center;gap:12px;padding:12px 14px;background:var(--card2);border-radius:10px;border:1px solid var(--border)">
+            <div style="flex:1;min-width:0">
+              <div style="font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.name)}</div>
+              <div style="font-size:12px;color:var(--text3);margin-top:2px">ID: ${c.id} &bull; ${c.count} prodotti</div>
+            </div>
+            ${alreadyAdded
+              ? `<span style="font-size:12px;color:var(--green,#34C759);font-weight:600;white-space:nowrap">&#10003; Aggiunta</span>`
+              : `<button class="btn-primary btn-sm" onclick="quickAddCategory(${c.id},'${esc(c.name).replace(/'/g,"\\'")}')">+ Aggiungi</button>`
+            }
+          </div>`;
+        }).join('')}</div>`;
   } catch (e) { console.error(e); }
+}
+
+function quickAddCategory(wcId, wcName) {
+  openCategoryModal(null);
+  requestAnimationFrame(() => {
+    const wcInput = document.getElementById('m-c-wcid');
+    const nameInput = document.getElementById('m-c-name');
+    if (wcInput) wcInput.value = wcId;
+    if (nameInput) nameInput.value = wcName;
+  });
 }
 function renderCategories() {
   document.getElementById('categories-table').innerHTML = categoriesData.length === 0

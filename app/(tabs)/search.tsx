@@ -9,7 +9,7 @@ import { useTheme } from '@/contexts/ThemeContext';
 import ProductCard from '@/components/ProductCard';
 import SkeletonLoader, { ProductCardSkeleton } from '@/components/SkeletonLoader';
 import { getQueryFn } from '@/lib/query-client';
-import { decodeHtml } from '@/lib/utils';
+import { decodeHtml, getCategoryIcon } from '@/lib/utils';
 
 type SortOption = 'popularity' | 'date_desc' | 'price_asc' | 'price_desc' | 'rating';
 type AvailabilityOption = 'available' | 'all' | 'instock' | 'onbackorder' | 'on_sale';
@@ -315,30 +315,39 @@ export default function SearchScreen() {
           >
             {categoriesQuery.isLoading ? (
               <>
-                {[50, 75, 90, 80, 85, 70].map((w, i) => (
-                  <SkeletonLoader key={i} width={w} height={34} borderRadius={17} />
+                {[80, 100, 120, 90, 110, 85].map((w, i) => (
+                  <SkeletonLoader key={i} width={w} height={38} borderRadius={19} />
                 ))}
               </>
             ) : (
-              [{id: '', name: 'Tutti'}, ...categories].map((item) => (
-                <Pressable
-                  key={String(item.id)}
-                  style={[
-                    styles.filterChip,
-                    selectedCategory === String(item.id) && styles.filterChipActive,
-                  ]}
-                  onPress={() => {
-                    setSelectedCategory(selectedCategory === String(item.id) ? '' : String(item.id));
-                  }}
-                >
-                  <Text style={[
-                    styles.filterChipText,
-                    selectedCategory === String(item.id) && styles.filterChipTextActive,
-                  ]}>
-                    {decodeHtml(item.name)}
-                  </Text>
-                </Pressable>
-              ))
+              [{id: '', name: 'Tutti', slug: '__tutti'}, ...categories].map((item: any) => {
+                const isActive = selectedCategory === String(item.id);
+                const iconName = item.slug === '__tutti' ? 'apps-outline' : getCategoryIcon(item.slug || '');
+                return (
+                  <Pressable
+                    key={String(item.id)}
+                    style={[
+                      styles.filterChip,
+                      isActive && styles.filterChipActive,
+                    ]}
+                    onPress={() => {
+                      setSelectedCategory(isActive ? '' : String(item.id));
+                    }}
+                  >
+                    <Ionicons
+                      name={iconName as any}
+                      size={14}
+                      color={isActive ? colors.accent : colors.textSecondary}
+                    />
+                    <Text style={[
+                      styles.filterChipText,
+                      isActive && styles.filterChipTextActive,
+                    ]}>
+                      {decodeHtml(item.name)}
+                    </Text>
+                  </Pressable>
+                );
+              })
             )}
           </ScrollView>
         }
@@ -572,7 +581,7 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     fontFamily: 'Inter_700Bold',
   },
   filtersContainer: {
-    height: 44,
+    height: 48,
     flexShrink: 0,
     marginBottom: 12,
   },
@@ -582,14 +591,15 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
   },
   filterChip: {
-    paddingHorizontal: 16,
-    height: 34,
-    borderRadius: 17,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    height: 38,
+    borderRadius: 19,
     backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   filterChipActive: {
     backgroundColor: colors.accentLight,
