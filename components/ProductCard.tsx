@@ -144,6 +144,18 @@ export default function ProductCard({ product, size = 'medium' }: ProductCardPro
             <Text style={styles.inStockLabel}>Disponibile</Text>
           </View>
         )}
+        {isPreorder && (
+          <View style={styles.stockRow}>
+            <View style={[styles.stockDot, styles.stockDotPreorder]} />
+            <Text style={styles.preorderLabel}>Pre-ordine</Text>
+          </View>
+        )}
+        {isInArrivo && (
+          <View style={styles.stockRow}>
+            <View style={[styles.stockDot, styles.stockDotInArrivo]} />
+            <Text style={styles.inArrivoLabel}>In arrivo</Text>
+          </View>
+        )}
         {!isAvailable && (
           <View style={styles.stockRow}>
             <View style={[styles.stockDot, styles.stockDotRed]} />
@@ -260,6 +272,12 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   stockDotRed: {
     backgroundColor: colors.error,
   },
+  stockDotPreorder: {
+    backgroundColor: colors.warning,
+  },
+  stockDotInArrivo: {
+    backgroundColor: '#4A9EFF',
+  },
   inStockLabel: {
     color: colors.success,
     fontSize: 11,
@@ -267,6 +285,16 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   outOfStockLabel: {
     color: colors.error,
+    fontSize: 11,
+    fontFamily: 'Inter_500Medium',
+  },
+  preorderLabel: {
+    color: colors.warning,
+    fontSize: 11,
+    fontFamily: 'Inter_500Medium',
+  },
+  inArrivoLabel: {
+    color: '#4A9EFF',
     fontSize: 11,
     fontFamily: 'Inter_500Medium',
   },

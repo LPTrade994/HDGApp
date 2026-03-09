@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef, ReactNode } from 'react';
-import { Animated, StyleSheet, Text, View, Platform, LayoutAnimation } from 'react-native';
+import { Animated, StyleSheet, Text, View, Platform, LayoutAnimation, Pressable } from 'react-native';
+import { router } from 'expo-router';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -33,18 +34,35 @@ interface CartContextValue {
   clearCart: () => void;
   isInCart: (productId: number) => boolean;
   toastInfo: ToastInfo | null;
+  dismissToast: () => void;
 }
 
 const CartContext = createContext<CartContextValue | null>(null);
 
 export function CartToast() {
-  const { toastInfo } = useCart();
+  const { toastInfo, dismissToast } = useCart();
   const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const topOffset = Platform.OS === 'web' ? 67 : insets.top;
   const translateY = useRef(new Animated.Value(-120)).current;
   const opacity = useRef(new Animated.Value(0)).current;
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const animateOut = () => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+    Animated.parallel([
+      Animated.timing(translateY, {
+        toValue: -120,
+        duration: 200,
+        useNativeDriver: true,
+      }),
+      Animated.timing(opacity, {
+        toValue: 0,
+        duration: 200,
+        useNativeDriver: true,
+      }),
+    ]).start(() => dismissToast());
+  };
 
   useEffect(() => {
     if (toastInfo) {
@@ -65,18 +83,7 @@ export function CartToast() {
       }).start();
 
       timerRef.current = setTimeout(() => {
-        Animated.parallel([
-          Animated.timing(translateY, {
-            toValue: -120,
-            duration: 300,
-            useNativeDriver: true,
-          }),
-          Animated.timing(opacity, {
-            toValue: 0,
-            duration: 300,
-            useNativeDriver: true,
-          }),
-        ]).start();
+        animateOut();
       }, 2000);
     }
     return () => {
@@ -88,33 +95,39 @@ export function CartToast() {
 
   const ts = makeToastStyles(colors, isDark);
 
+  const handlePress = () => {
+    animateOut();
+    router.push('/(tabs)/cart');
+  };
+
   return (
     <Animated.View
       style={[
         ts.container,
         { top: topOffset + 8, transform: [{ translateY }], opacity },
       ]}
-      pointerEvents="none"
     >
-      <View style={ts.card}>
-        {toastInfo.image ? (
-          <Image
-            source={{ uri: toastInfo.image }}
-            style={ts.thumb}
-            contentFit="contain"
-            transition={150}
-          />
-        ) : (
-          <View style={ts.thumbPlaceholder}>
-            <Ionicons name="image-outline" size={18} color={colors.textTertiary} />
+      <Pressable onPress={handlePress}>
+        <View style={ts.card}>
+          {toastInfo.image ? (
+            <Image
+              source={{ uri: toastInfo.image }}
+              style={ts.thumb}
+              contentFit="contain"
+              transition={150}
+            />
+          ) : (
+            <View style={ts.thumbPlaceholder}>
+              <Ionicons name="image-outline" size={18} color={colors.textTertiary} />
+            </View>
+          )}
+          <View style={ts.textWrap}>
+            <Text style={ts.title} numberOfLines={1}>{toastInfo.name}</Text>
+            <Text style={ts.subtitle}>Aggiunto al carrello</Text>
           </View>
-        )}
-        <View style={ts.textWrap}>
-          <Text style={ts.title} numberOfLines={1}>{toastInfo.name}</Text>
-          <Text style={ts.subtitle}>Aggiunto al carrello</Text>
+          <Ionicons name="chevron-forward" size={18} color={colors.textTertiary} />
         </View>
-        <Ionicons name="checkmark-circle" size={22} color={colors.success} />
-      </View>
+      </Pressable>
     </Animated.View>
   );
 }
@@ -248,6 +261,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
     return items.some(i => i.id === productId);
   }, [items]);
 
+  const dismissToast = useCallback(() => {
+    setToastInfo(null);
+  }, []);
+
   const itemCount = useMemo(() => items.reduce((sum, i) => sum + i.quantity, 0), [items]);
   const total = useMemo(() => items.reduce((sum, i) => sum + parseFloat(i.price || '0') * i.quantity, 0), [items]);
 
@@ -261,7 +278,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
     clearCart,
     isInCart,
     toastInfo,
-  }), [items, itemCount, total, addItem, removeItem, updateQuantity, clearCart, isInCart, toastInfo]);
+    dismissToast,
+  }), [items, itemCount, total, addItem, removeItem, updateQuantity, clearCart, isInCart, toastInfo, dismissToast]);
 
   return (
     <CartContext.Provider value={value}>
