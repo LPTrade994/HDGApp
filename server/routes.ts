@@ -1164,6 +1164,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
         [ticket.id, customer_name || "Utente", message.trim()]
       );
 
+      if (customer_id) {
+        try {
+          const tokensResult = await pool.query(
+            `SELECT token FROM push_tokens WHERE customer_id = $1`,
+            [customer_id]
+          );
+          const validTokens = tokensResult.rows
+            .map((r: any) => r.token)
+            .filter((t: string) => expoServer.isExpoPushToken(t));
+          if (validTokens.length > 0) {
+            const messages = validTokens.map((token: string) => ({
+              to: token,
+              sound: 'default' as const,
+              title: 'Ticket ricevuto',
+              body: `Il tuo ticket "${subject.trim()}" è stato ricevuto. Ti risponderemo al più presto!`,
+              data: { type: 'ticket_created', ticketId: String(ticket.id) },
+            }));
+            const chunks = expoServer.chunkPushNotifications(messages);
+            for (const chunk of chunks) {
+              await expoServer.sendPushNotificationsAsync(chunk).catch(() => {});
+            }
+          }
+        } catch {}
+      }
+
       res.json({ success: true, ticket });
     } catch (error: any) {
       res.status(500).json({ error: error.message });

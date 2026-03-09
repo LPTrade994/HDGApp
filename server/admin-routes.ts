@@ -806,10 +806,46 @@ export function registerAdminRoutes(app: Express) {
       if (!validStatuses.includes(status)) {
         return res.status(400).json({ error: 'Stato non valido' });
       }
+      const ticketResult = await pool.query(`SELECT * FROM support_tickets WHERE id = $1`, [id]);
+      if (ticketResult.rows.length === 0) {
+        return res.status(404).json({ error: 'Ticket non trovato' });
+      }
+      const ticket = ticketResult.rows[0];
+
       await pool.query(
         `UPDATE support_tickets SET status = $1, updated_at = NOW() WHERE id = $2`,
         [status, id]
       );
+
+      if (ticket.customer_id && (status === 'closed' || status === 'open')) {
+        try {
+          const tokensResult = await pool.query(
+            `SELECT token FROM push_tokens WHERE customer_id = $1`,
+            [ticket.customer_id]
+          );
+          const validTokens = tokensResult.rows
+            .map((r: any) => r.token)
+            .filter((t: string) => expo.isExpoPushToken(t));
+          if (validTokens.length > 0) {
+            const notifTitle = status === 'closed' ? 'Ticket risolto ✓' : 'Ticket riaperto';
+            const notifBody = status === 'closed'
+              ? `Il tuo ticket "${ticket.subject}" è stato chiuso dal nostro team`
+              : `Il tuo ticket "${ticket.subject}" è stato riaperto`;
+            const messages = validTokens.map((token: string) => ({
+              to: token,
+              sound: 'default' as const,
+              title: notifTitle,
+              body: notifBody,
+              data: { type: 'ticket_status', ticketId: String(id) },
+            }));
+            const chunks = expo.chunkPushNotifications(messages);
+            for (const chunk of chunks) {
+              await expo.sendPushNotificationsAsync(chunk).catch(() => {});
+            }
+          }
+        } catch {}
+      }
+
       res.json({ success: true });
     } catch (error: any) {
       res.status(500).json({ error: error.message });

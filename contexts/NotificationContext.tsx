@@ -89,10 +89,12 @@ export function NotificationProvider({ children, customerId }: { children: React
 
   function handleNotificationResponse(response: Notifications.NotificationResponse) {
     const data = response.notification.request.content.data;
-    if (!data?.screen) return;
-    const screen = data.screen as string;
+    if (!data) return;
+    const screen = data.screen as string | undefined;
     setTimeout(() => {
-      if (screen === 'order-detail' && data.orderId) {
+      if (data.ticketId) {
+        router.push(`/ticket/${data.ticketId}` as any);
+      } else if (screen === 'order-detail' && data.orderId) {
         router.push({ pathname: '/order-detail', params: { id: String(data.orderId) } });
       } else if (screen === 'product' && data.productId) {
         router.push({ pathname: '/product/[id]', params: { id: String(data.productId) } });
