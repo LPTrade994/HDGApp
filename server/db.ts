@@ -156,6 +156,17 @@ export async function initDatabase() {
     `);
 
     await client.query(`
+      CREATE TABLE IF NOT EXISTS admin_sessions (
+        id TEXT PRIMARY KEY,
+        username TEXT NOT NULL,
+        expires_at TIMESTAMPTZ NOT NULL,
+        created_at TIMESTAMPTZ DEFAULT NOW()
+      );
+    `);
+
+    await client.query(`DELETE FROM admin_sessions WHERE expires_at < NOW()`);
+
+    await client.query(`
       CREATE TABLE IF NOT EXISTS wishlist_items (
         id SERIAL PRIMARY KEY,
         customer_id INT NOT NULL,

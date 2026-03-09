@@ -45,8 +45,6 @@ async function wcAdminDelete(endpoint: string) {
 
 const expo = new Expo();
 
-const sessions: Map<string, { username: string; expires: number }> = new Map();
-
 function generateSessionId(): string {
   const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
   let result = '';
@@ -56,22 +54,30 @@ function generateSessionId(): string {
   return result;
 }
 
-function requireAdmin(req: Request, res: Response, next: NextFunction) {
-  const sessionId = req.headers['x-admin-session'] as string || 
+async function requireAdmin(req: Request, res: Response, next: NextFunction) {
+  const sessionId = req.headers['x-admin-session'] as string ||
     (req.query as any).session as string;
-  
+
   if (!sessionId) {
     return res.status(401).json({ error: 'Non autenticato' });
   }
-  
-  const session = sessions.get(sessionId);
-  if (!session || session.expires < Date.now()) {
-    sessions.delete(sessionId);
-    return res.status(401).json({ error: 'Sessione scaduta' });
+
+  try {
+    const result = await pool.query(
+      `SELECT username FROM admin_sessions WHERE id = $1 AND expires_at > NOW()`,
+      [sessionId]
+    );
+    if (result.rows.length === 0) {
+      return res.status(401).json({ error: 'Sessione scaduta' });
+    }
+    await pool.query(
+      `UPDATE admin_sessions SET expires_at = NOW() + interval '24 hours' WHERE id = $1`,
+      [sessionId]
+    );
+    next();
+  } catch (e) {
+    return res.status(500).json({ error: 'Errore verifica sessione' });
   }
-  
-  session.expires = Date.now() + 24 * 60 * 60 * 1000;
-  next();
 }
 
 export function registerAdminRoutes(app: Express) {
@@ -93,11 +99,11 @@ export function registerAdminRoutes(app: Express) {
       }
       
       const sessionId = generateSessionId();
-      sessions.set(sessionId, {
-        username,
-        expires: Date.now() + 24 * 60 * 60 * 1000,
-      });
-      
+      await pool.query(
+        `INSERT INTO admin_sessions (id, username, expires_at) VALUES ($1, $2, NOW() + interval '24 hours')`,
+        [sessionId, username]
+      );
+
       res.json({ session: sessionId, username });
     } catch (error: any) {
       res.status(500).json({ error: error.message });
@@ -108,15 +114,19 @@ export function registerAdminRoutes(app: Express) {
     try {
       const { current_password, new_password } = req.body;
       const sessionId = req.headers['x-admin-session'] as string;
-      const session = sessions.get(sessionId);
-      if (!session) return res.status(401).json({ error: 'Non autenticato' });
+      const sessionResult = await pool.query(
+        `SELECT username FROM admin_sessions WHERE id = $1 AND expires_at > NOW()`,
+        [sessionId]
+      );
+      if (sessionResult.rows.length === 0) return res.status(401).json({ error: 'Non autenticato' });
+      const username = sessionResult.rows[0].username;
 
-      const result = await pool.query('SELECT * FROM admin_users WHERE username = $1', [session.username]);
+      const result = await pool.query('SELECT * FROM admin_users WHERE username = $1', [username]);
       const valid = await bcrypt.compare(current_password, result.rows[0].password_hash);
       if (!valid) return res.status(400).json({ error: 'Password attuale non corretta' });
 
       const hash = await bcrypt.hash(new_password, 10);
-      await pool.query('UPDATE admin_users SET password_hash = $1 WHERE username = $2', [hash, session.username]);
+      await pool.query('UPDATE admin_users SET password_hash = $1 WHERE username = $2', [hash, username]);
       res.json({ success: true });
     } catch (error: any) {
       res.status(500).json({ error: error.message });

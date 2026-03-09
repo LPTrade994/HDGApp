@@ -55,6 +55,8 @@ export default function MyTicketsScreen() {
       return res.json();
     },
     enabled: !!queryParams,
+    refetchOnMount: 'always',
+    refetchInterval: 30000,
   });
 
   const onRefresh = useCallback(async () => {
