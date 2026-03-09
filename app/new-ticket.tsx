@@ -9,6 +9,7 @@ import { router } from 'expo-router';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { ThemeColors } from '@/constants/colors';
+import { apiRequest } from '@/lib/query-client';
 
 const CATEGORIES = [
   { value: 'order_issue', label: 'Problema con un ordine', icon: 'receipt-outline' },
@@ -55,11 +56,7 @@ export default function NewTicketScreen() {
         body.customer_id = customer.id;
       }
 
-      const res = await fetch('/api/tickets', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
+      const res = await apiRequest('POST', '/api/tickets', body);
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Errore invio ticket');
 
@@ -165,6 +162,9 @@ export default function NewTicketScreen() {
           placeholderTextColor={colors.textTertiary}
           maxLength={120}
         />
+        <Text style={[styles.charCounter, subject.length > 100 && styles.charCounterWarn]}>
+          {subject.length}/120
+        </Text>
 
         <Text style={styles.fieldLabel}>Messaggio *</Text>
         <TextInput
@@ -176,7 +176,11 @@ export default function NewTicketScreen() {
           multiline
           numberOfLines={6}
           textAlignVertical="top"
+          maxLength={2000}
         />
+        <Text style={[styles.charCounter, message.length > 1800 && styles.charCounterWarn]}>
+          {message.length}/2000
+        </Text>
 
         <Pressable
           style={[styles.submitBtn, loading && { opacity: 0.6 }]}
@@ -249,6 +253,17 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   textarea: {
     minHeight: 120,
     paddingTop: 14,
+  },
+  charCounter: {
+    fontSize: 11,
+    fontFamily: 'Inter_400Regular',
+    color: colors.textTertiary,
+    textAlign: 'right',
+    marginTop: 4,
+  },
+  charCounterWarn: {
+    color: '#FF9500',
+    fontFamily: 'Inter_600SemiBold',
   },
   pickerBtn: {
     backgroundColor: colors.card,

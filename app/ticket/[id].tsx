@@ -10,6 +10,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { ThemeColors } from '@/constants/colors';
+import { getApiUrl, apiRequest } from '@/lib/query-client';
+import { fetch } from 'expo/fetch';
 
 const CATEGORY_LABELS: Record<string, string> = {
   order_issue: 'Problema ordine',
@@ -51,7 +53,9 @@ export default function TicketDetailScreen() {
       if (isLoggedIn && customer) {
         params.set('customer_id', String(customer.id));
       }
-      const res = await fetch(`/api/tickets/${id}?${params}`);
+      const baseUrl = getApiUrl();
+      const url = new URL(`/api/tickets/${id}?${params}`, baseUrl);
+      const res = await fetch(url.toString(), { credentials: 'include' });
       if (!res.ok) {
         const data = await res.json();
         throw new Error(data.error || 'Errore caricamento');
@@ -80,11 +84,7 @@ export default function TicketDetailScreen() {
       if (isLoggedIn && customer) body.customer_id = customer.id;
       else if (ticket?.customer_email) body.email = ticket.customer_email;
 
-      const res = await fetch(`/api/tickets/${id}/messages`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
+      const res = await apiRequest('POST', `/api/tickets/${id}/messages`, body);
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Errore invio');
 

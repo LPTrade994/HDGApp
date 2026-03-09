@@ -10,6 +10,8 @@ import { router } from 'expo-router';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { ThemeColors } from '@/constants/colors';
+import { getApiUrl } from '@/lib/query-client';
+import { fetch } from 'expo/fetch';
 
 const CATEGORY_LABELS: Record<string, string> = {
   order_issue: 'Problema ordine',
@@ -46,7 +48,9 @@ export default function MyTicketsScreen() {
     queryKey: ['/api/tickets', queryParams],
     queryFn: async () => {
       if (!queryParams) return [];
-      const res = await fetch(`/api/tickets${queryParams}`);
+      const baseUrl = getApiUrl();
+      const url = new URL(`/api/tickets${queryParams}`, baseUrl);
+      const res = await fetch(url.toString(), { credentials: 'include' });
       if (!res.ok) throw new Error('Errore nel caricamento');
       return res.json();
     },
