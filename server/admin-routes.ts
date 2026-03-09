@@ -925,7 +925,8 @@ export function registerAdminRoutes(app: Express) {
     try {
       const {
         cashback_percentage, points_per_euro, euro_per_point,
-        min_points_redeem, max_cashback_per_order, program_active
+        min_points_redeem, max_cashback_per_order, program_active,
+        eligible_payment_methods, require_subscription
       } = req.body;
 
       const cp = parseFloat(cashback_percentage);
@@ -940,14 +941,23 @@ export function registerAdminRoutes(app: Express) {
       if (isNaN(minR) || minR < 0) return res.status(400).json({ error: "min_points_redeem deve essere >= 0" });
       if (isNaN(maxC) || maxC <= 0) return res.status(400).json({ error: "max_cashback_per_order deve essere positivo" });
 
+      let eligibleMethods = eligible_payment_methods;
+      if (!Array.isArray(eligibleMethods) || eligibleMethods.length === 0) {
+        eligibleMethods = ["stripe"];
+      }
+
       const result = await pool.query(`
         UPDATE loyalty_settings SET
           cashback_percentage = $1, points_per_euro = $2, euro_per_point = $3,
           min_points_redeem = $4, max_cashback_per_order = $5, program_active = $6,
+          eligible_payment_methods = $7, require_subscription = $8,
           updated_at = NOW()
         WHERE id = (SELECT id FROM loyalty_settings ORDER BY id LIMIT 1)
         RETURNING *
-      `, [cp, ppe, epp, minR, maxC, program_active === true || program_active === 'true']);
+      `, [cp, ppe, epp, minR, maxC,
+          program_active === true || program_active === 'true',
+          JSON.stringify(eligibleMethods),
+          require_subscription === true || require_subscription === 'true']);
 
       res.json(result.rows[0]);
     } catch (error: any) {
@@ -1039,21 +1049,125 @@ export function registerAdminRoutes(app: Express) {
 
   app.post("/api/admin/loyalty/adjust", requireAdmin, async (req: Request, res: Response) => {
     try {
-      const { customer_id, points, note } = req.body;
+      const { customer_id, points, note, order_id } = req.body;
       const customerId = parseInt(customer_id);
       const pointsVal = parseInt(points);
+      const orderId = order_id ? parseInt(order_id) : null;
 
       if (!customerId || isNaN(customerId)) return res.status(400).json({ error: "customer_id richiesto" });
       if (!pointsVal || isNaN(pointsVal)) return res.status(400).json({ error: "points richiesto (positivo per aggiunta, negativo per sottrazione)" });
       if (!note || note.trim().length < 3) return res.status(400).json({ error: "Nota obbligatoria (min. 3 caratteri)" });
 
       const result = await pool.query(`
-        INSERT INTO loyalty_points (customer_id, type, points, description, status)
-        VALUES ($1, 'manual', $2, $3, 'confirmed')
+        INSERT INTO loyalty_points (customer_id, order_id, type, points, description, status)
+        VALUES ($1, $2, 'manual', $3, $4, 'confirmed')
         RETURNING *
-      `, [customerId, pointsVal, `[Admin] ${note.trim()}`]);
+      `, [customerId, orderId, pointsVal, `[Admin] ${note.trim()}`]);
 
       res.json({ success: true, transaction: result.rows[0] });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/admin/loyalty/transactions", requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const limit = Math.min(parseInt(req.query.limit as string) || 50, 200);
+      const offset = parseInt(req.query.offset as string) || 0;
+      const statusFilter = req.query.status as string;
+      const customerFilter = req.query.customer_id ? parseInt(req.query.customer_id as string) : null;
+
+      let where = "WHERE 1=1";
+      const params: any[] = [];
+      if (statusFilter) { params.push(statusFilter); where += ` AND status = $${params.length}`; }
+      if (customerFilter) { params.push(customerFilter); where += ` AND customer_id = $${params.length}`; }
+      params.push(limit); params.push(offset);
+
+      const result = await pool.query(
+        `SELECT id, customer_id, order_id, type, points, description, status, created_at
+         FROM loyalty_points ${where}
+         ORDER BY created_at DESC
+         LIMIT $${params.length - 1} OFFSET $${params.length}`,
+        params
+      );
+
+      const total = await pool.query(
+        `SELECT COUNT(*) AS cnt FROM loyalty_points ${where}`,
+        params.slice(0, params.length - 2)
+      );
+
+      res.json({ transactions: result.rows, total: parseInt(total.rows[0].cnt) });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/admin/loyalty/transactions/:id/confirm", requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const { id } = req.params;
+      const result = await pool.query(
+        `UPDATE loyalty_points SET status = 'confirmed' WHERE id = $1 AND status = 'pending' RETURNING *`,
+        [id]
+      );
+      if (result.rows.length === 0) return res.status(404).json({ error: "Transazione non trovata o già confermata" });
+      res.json({ success: true, transaction: result.rows[0] });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/admin/loyalty/transactions/:id/cancel", requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const { id } = req.params;
+      const result = await pool.query(
+        `UPDATE loyalty_points SET status = 'cancelled' WHERE id = $1 AND status != 'cancelled' RETURNING *`,
+        [id]
+      );
+      if (result.rows.length === 0) return res.status(404).json({ error: "Transazione non trovata o già annullata" });
+      res.json({ success: true, transaction: result.rows[0] });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/admin/loyalty/cards", requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const limit = Math.min(parseInt(req.query.limit as string) || 50, 200);
+      const offset = parseInt(req.query.offset as string) || 0;
+
+      const result = await pool.query(`
+        SELECT lc.id, lc.customer_id, lc.card_number, lc.subscribed_at, lc.active,
+               COALESCE(
+                 (SELECT SUM(CASE WHEN status = 'confirmed' AND points > 0 THEN points ELSE 0 END) -
+                         SUM(CASE WHEN status = 'confirmed' AND points < 0 THEN ABS(points) ELSE 0 END)
+                  FROM loyalty_points WHERE customer_id = lc.customer_id AND status != 'cancelled'), 0
+               ) AS balance
+        FROM loyalty_cards lc
+        ORDER BY lc.subscribed_at DESC
+        LIMIT $1 OFFSET $2
+      `, [limit, offset]);
+
+      const masked = result.rows.map((r: any) => ({
+        ...r,
+        card_number_masked: `•••• •••• •••• ${r.card_number.slice(-4)}`,
+        balance: Math.max(0, parseInt(r.balance || 0)),
+      }));
+
+      res.json(masked);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/admin/loyalty/cards/:customerId/toggle", requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const customerId = parseInt(req.params.customerId);
+      const result = await pool.query(
+        `UPDATE loyalty_cards SET active = NOT active WHERE customer_id = $1 RETURNING *`,
+        [customerId]
+      );
+      if (result.rows.length === 0) return res.status(404).json({ error: "Carta non trovata" });
+      res.json({ success: true, card: result.rows[0] });
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }

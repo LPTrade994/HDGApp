@@ -216,6 +216,20 @@ export async function initDatabase() {
       CREATE INDEX IF NOT EXISTS idx_cashback_order ON cashback_transactions(order_id);
       CREATE INDEX IF NOT EXISTS idx_redemptions_customer ON loyalty_redemptions(customer_id);
       CREATE INDEX IF NOT EXISTS idx_redemptions_code ON loyalty_redemptions(code);
+
+      CREATE TABLE IF NOT EXISTS loyalty_cards (
+        id SERIAL PRIMARY KEY,
+        customer_id INT UNIQUE NOT NULL,
+        card_number TEXT UNIQUE NOT NULL,
+        subscribed_at TIMESTAMP DEFAULT NOW(),
+        active BOOLEAN NOT NULL DEFAULT true
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_loyalty_cards_customer ON loyalty_cards(customer_id);
+      CREATE INDEX IF NOT EXISTS idx_loyalty_cards_number ON loyalty_cards(card_number);
+
+      ALTER TABLE loyalty_settings ADD COLUMN IF NOT EXISTS eligible_payment_methods JSONB NOT NULL DEFAULT '["stripe"]';
+      ALTER TABLE loyalty_settings ADD COLUMN IF NOT EXISTS require_subscription BOOLEAN NOT NULL DEFAULT true;
     `);
 
     const loyaltySettingsCheck = await client.query('SELECT COUNT(*) FROM loyalty_settings');

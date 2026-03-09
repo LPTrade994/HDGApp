@@ -6,6 +6,36 @@ function generateRedemptionCode(): string {
   return crypto.randomBytes(4).toString("hex").toUpperCase();
 }
 
+function generateCardNumber(): string {
+  const digits = Array.from({ length: 16 }, () => Math.floor(Math.random() * 10));
+  return digits.join("");
+}
+
+export async function isCustomerSubscribed(customerId: number): Promise<boolean> {
+  const result = await pool.query(
+    `SELECT id FROM loyalty_cards WHERE customer_id = $1 AND active = true LIMIT 1`,
+    [customerId]
+  );
+  return result.rows.length > 0;
+}
+
+const PAYMENT_METHOD_ALIASES: Record<string, string[]> = {
+  stripe: ["stripe", "stripe_cc", "stripe_card", "card"],
+  apple_pay: ["apple_pay", "applepay", "stripe_apple_pay"],
+  google_pay: ["google_pay", "googlepay", "stripe_google_pay"],
+};
+
+function isPaymentMethodEligible(paymentMethod: string, eligible: string[]): boolean {
+  if (!paymentMethod) return false;
+  const pm = paymentMethod.toLowerCase();
+  if (eligible.includes("all")) return true;
+  for (const method of eligible) {
+    const aliases = PAYMENT_METHOD_ALIASES[method] || [method];
+    if (aliases.some(a => pm.includes(a))) return true;
+  }
+  return false;
+}
+
 const redeemRateLimit = new Map<number, { count: number; resetAt: number }>();
 
 function checkRedeemRateLimit(customerId: number): boolean {
@@ -27,6 +57,43 @@ async function getLoyaltySettings(client: any) {
 }
 
 export function registerLoyaltyRoutes(app: Express) {
+
+  app.post("/api/loyalty/subscribe", async (req: Request, res: Response) => {
+    try {
+      const customerId = parseInt(req.body.customer_id);
+      if (!customerId || isNaN(customerId)) {
+        return res.status(400).json({ error: "customer_id richiesto" });
+      }
+
+      const existing = await pool.query(
+        `SELECT * FROM loyalty_cards WHERE customer_id = $1 LIMIT 1`,
+        [customerId]
+      );
+
+      if (existing.rows.length > 0) {
+        return res.json({ already_subscribed: true, card: existing.rows[0] });
+      }
+
+      let cardNumber: string;
+      let attempts = 0;
+      do {
+        cardNumber = generateCardNumber();
+        const conflict = await pool.query(`SELECT id FROM loyalty_cards WHERE card_number = $1`, [cardNumber]);
+        if (conflict.rows.length === 0) break;
+        attempts++;
+      } while (attempts < 10);
+
+      const result = await pool.query(
+        `INSERT INTO loyalty_cards (customer_id, card_number) VALUES ($1, $2) RETURNING *`,
+        [customerId, cardNumber!]
+      );
+
+      res.json({ subscribed: true, card: result.rows[0] });
+    } catch (error: any) {
+      console.error("loyalty subscribe error:", error.message);
+      res.status(500).json({ error: error.message });
+    }
+  });
 
   app.get("/api/loyalty/balance", async (req: Request, res: Response) => {
     try {
@@ -156,6 +223,34 @@ export function registerLoyaltyRoutes(app: Express) {
       try {
         const settings = await getLoyaltySettings(client);
 
+        const cardRow = await client.query(
+          `SELECT * FROM loyalty_cards WHERE customer_id = $1 LIMIT 1`,
+          [customerId]
+        );
+        const loyaltyCard = cardRow.rows[0] || null;
+        const subscribed = !!loyaltyCard;
+        const cardActive = loyaltyCard?.active === true;
+
+        if (!settings.program_active) {
+          return res.json({ program_active: false, subscribed, card_active: cardActive });
+        }
+
+        if (!subscribed) {
+          return res.json({
+            program_active: true,
+            subscribed: false,
+            settings: {
+              points_per_euro: parseFloat(settings.points_per_euro),
+              euro_per_point: parseFloat(settings.euro_per_point),
+              min_points_redeem: settings.min_points_redeem,
+              cashback_percentage: parseFloat(settings.cashback_percentage),
+              max_cashback_per_order: parseFloat(settings.max_cashback_per_order),
+              eligible_payment_methods: settings.eligible_payment_methods || ["stripe"],
+              require_subscription: settings.require_subscription !== false,
+            }
+          });
+        }
+
         const pointsResult = await client.query(`
           SELECT
             COALESCE(SUM(CASE WHEN status = 'confirmed' AND points > 0 THEN points ELSE 0 END), 0) AS confirmed_earned,
@@ -198,6 +293,10 @@ export function registerLoyaltyRoutes(app: Express) {
 
         res.json({
           program_active: settings.program_active,
+          subscribed: true,
+          card_active: cardActive,
+          card_number: loyaltyCard.card_number,
+          subscribed_at: loyaltyCard.subscribed_at,
           points: confirmedBalance,
           pending_points: parseInt(pr.pending_earned),
           total_cashback_earned: totalCashback,
@@ -213,6 +312,8 @@ export function registerLoyaltyRoutes(app: Express) {
             min_points_redeem: settings.min_points_redeem,
             cashback_percentage: parseFloat(settings.cashback_percentage),
             max_cashback_per_order: parseFloat(settings.max_cashback_per_order),
+            eligible_payment_methods: settings.eligible_payment_methods || ["stripe"],
+            require_subscription: settings.require_subscription !== false,
           }
         });
       } finally {
@@ -362,7 +463,9 @@ export async function assignLoyaltyPoints(
   orderId: number,
   customerId: number,
   orderTotal: number,
-  status: 'pending' | 'confirmed' = 'pending'
+  status: 'pending' | 'confirmed' = 'pending',
+  paymentMethod: string = 'stripe',
+  adminOverride: boolean = false
 ) {
   const client = await pool.connect();
   try {
@@ -386,6 +489,24 @@ export async function assignLoyaltyPoints(
       return;
     }
     const settings = settingsResult.rows[0];
+
+    if (!adminOverride) {
+      if (settings.require_subscription !== false) {
+        const subscribed = await isCustomerSubscribed(customerId);
+        if (!subscribed) {
+          await client.query("ROLLBACK");
+          console.log(`Loyalty: customer ${customerId} not subscribed, skipping points for order ${orderId}`);
+          return;
+        }
+      }
+
+      const eligibleMethods: string[] = settings.eligible_payment_methods || ["stripe"];
+      if (!isPaymentMethodEligible(paymentMethod, eligibleMethods)) {
+        await client.query("ROLLBACK");
+        console.log(`Loyalty: payment method '${paymentMethod}' not eligible for order ${orderId}`);
+        return;
+      }
+    }
 
     const points = Math.floor(orderTotal * parseFloat(settings.points_per_euro));
     const cashbackAmount = parseFloat((orderTotal * parseFloat(settings.cashback_percentage) / 100).toFixed(2));

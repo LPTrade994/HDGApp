@@ -865,7 +865,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const orderTotal = parseFloat(order.total || "0");
         await markRedemptionUsed(codeUpper, order.id);
         if (customerId > 0 && orderTotal > 0) {
-          await assignLoyaltyPoints(order.id, customerId, orderTotal, "pending");
+          await assignLoyaltyPoints(order.id, customerId, orderTotal, "pending", body.payment_method || "");
         }
       }
 
@@ -1184,7 +1184,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               if (loyaltyCode) {
                 await markRedemptionUsed(loyaltyCode, parseInt(wcOrderId));
               }
-              await assignLoyaltyPoints(parseInt(wcOrderId), customerId, orderTotal, "pending");
+              await assignLoyaltyPoints(parseInt(wcOrderId), customerId, orderTotal, "pending", "stripe");
             }
           } catch (e: any) {
             console.error("Stripe webhook WC update error:", e.message);
@@ -1232,7 +1232,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           if (loyaltyCode) {
             await markRedemptionUsed(loyaltyCode, orderId);
           }
-          await assignLoyaltyPoints(orderId, customerId, orderTotal, "confirmed");
+          const orderPaymentMethod = order.payment_method || "";
+          await assignLoyaltyPoints(orderId, customerId, orderTotal, "confirmed", orderPaymentMethod);
         }
       }
       res.json({ received: true });
