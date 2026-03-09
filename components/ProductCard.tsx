@@ -16,7 +16,7 @@ interface ProductCardProps {
 }
 
 export default function ProductCard({ product, size = 'medium' }: ProductCardProps) {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { addItem } = useCart();
   const { isInWishlist, toggleItem } = useWishlist();
@@ -107,7 +107,7 @@ export default function ProductCard({ product, size = 'medium' }: ProductCardPro
             <Ionicons
               name={wishlisted ? 'heart' : 'heart-outline'}
               size={18}
-              color={wishlisted ? colors.accent : isDark ? 'rgba(255,255,255,0.8)' : 'rgba(0,0,0,0.6)'}
+              color={wishlisted ? colors.accent : 'rgba(255,255,255,0.85)'}
             />
           </Animated.View>
         </Pressable>
