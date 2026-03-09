@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef } from 'react';
+import { useState, useMemo } from 'react';
 import {
   StyleSheet, Text, View, ScrollView, Pressable, Platform,
   TextInput, Alert, ActivityIndicator, KeyboardAvoidingView,
@@ -6,10 +6,11 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
+import { useQuery } from '@tanstack/react-query';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { ThemeColors } from '@/constants/colors';
-import { apiRequest } from '@/lib/query-client';
+import { apiRequest, getQueryFn } from '@/lib/query-client';
 
 const CATEGORIES = [
   { value: 'order_issue', label: 'Problema con un ordine', icon: 'receipt-outline' },
@@ -18,6 +19,23 @@ const CATEGORIES = [
   { value: 'returns', label: 'Reso o rimborso', icon: 'return-up-back-outline' },
   { value: 'other', label: 'Altro', icon: 'chatbubble-ellipses-outline' },
 ];
+
+const ORDER_CATEGORIES = ['order_issue', 'shipping', 'returns'];
+
+const ORDER_STATUS_MAP: Record<string, { label: string; color: string }> = {
+  pending: { label: 'In attesa', color: '#FF9500' },
+  processing: { label: 'In elaborazione', color: '#3B82F6' },
+  'on-hold': { label: 'In sospeso', color: '#FF9500' },
+  completed: { label: 'Completato', color: '#34C759' },
+  cancelled: { label: 'Annullato', color: '#EE3124' },
+  refunded: { label: 'Rimborsato', color: '#8E8E93' },
+  failed: { label: 'Fallito', color: '#EE3124' },
+};
+
+function formatDate(dateStr: string): string {
+  const d = new Date(dateStr);
+  return d.toLocaleDateString('it-IT', { day: '2-digit', month: 'short', year: 'numeric' });
+}
 
 export default function NewTicketScreen() {
   const { colors } = useTheme();
@@ -35,8 +53,44 @@ export default function NewTicketScreen() {
   );
   const [loading, setLoading] = useState(false);
   const [showCategories, setShowCategories] = useState(false);
+  const [selectedOrder, setSelectedOrder] = useState<any>(null);
+  const [showOrders, setShowOrders] = useState(false);
+
+  const needsOrder = ORDER_CATEGORIES.includes(category);
+
+  const ordersQuery = useQuery<any>({
+    queryKey: [`/api/orders?customer=${customer?.id}&per_page=15`],
+    queryFn: getQueryFn({ on401: 'returnNull' }),
+    enabled: isLoggedIn && !!customer?.id && needsOrder,
+  });
+
+  const orders: any[] = ordersQuery.data?.orders || [];
 
   const selectedCategory = CATEGORIES.find(c => c.value === category) || CATEGORIES[4];
+
+  function handleCategorySelect(value: string) {
+    setCategory(value);
+    setShowCategories(false);
+    if (!ORDER_CATEGORIES.includes(value)) {
+      setSelectedOrder(null);
+    }
+  }
+
+  function handleOrderSelect(order: any) {
+    setSelectedOrder(order);
+    setShowOrders(false);
+    const prefix = `Ordine #${order.id} - `;
+    if (!subject.startsWith(prefix)) {
+      setSubject(prefix);
+    }
+  }
+
+  function handleClearOrder() {
+    setSelectedOrder(null);
+    if (subject.startsWith(`Ordine #`)) {
+      setSubject('');
+    }
+  }
 
   async function handleSubmit() {
     if (!email.trim()) { Alert.alert('Errore', 'Inserisci la tua email'); return; }
@@ -54,6 +108,10 @@ export default function NewTicketScreen() {
       };
       if (isLoggedIn && customer) {
         body.customer_id = customer.id;
+      }
+      if (selectedOrder) {
+        body.order_id = selectedOrder.id;
+        body.order_number = String(selectedOrder.id);
       }
 
       const res = await apiRequest('POST', '/api/tickets', body);
@@ -141,7 +199,7 @@ export default function NewTicketScreen() {
               <Pressable
                 key={c.value}
                 style={[styles.categoryOption, category === c.value && styles.categoryOptionSelected]}
-                onPress={() => { setCategory(c.value); setShowCategories(false); }}
+                onPress={() => handleCategorySelect(c.value)}
               >
                 <Ionicons name={c.icon as any} size={18} color={category === c.value ? colors.accent : colors.textSecondary} />
                 <Text style={[styles.categoryOptionText, category === c.value && { color: colors.accent }]}>
@@ -151,6 +209,99 @@ export default function NewTicketScreen() {
               </Pressable>
             ))}
           </View>
+        )}
+
+        {needsOrder && isLoggedIn && (
+          <>
+            <Text style={styles.fieldLabel}>
+              Ordine collegato
+              <Text style={styles.fieldLabelOptional}> (consigliato)</Text>
+            </Text>
+
+            {selectedOrder ? (
+              <View style={styles.selectedOrderCard}>
+                <View style={styles.selectedOrderInfo}>
+                  <View style={styles.selectedOrderTop}>
+                    <Text style={styles.selectedOrderId}>Ordine #{selectedOrder.id}</Text>
+                    <View style={[styles.orderStatusBadge, { backgroundColor: (ORDER_STATUS_MAP[selectedOrder.status]?.color || colors.textSecondary) + '22' }]}>
+                      <Text style={[styles.orderStatusText, { color: ORDER_STATUS_MAP[selectedOrder.status]?.color || colors.textSecondary }]}>
+                        {ORDER_STATUS_MAP[selectedOrder.status]?.label || selectedOrder.status}
+                      </Text>
+                    </View>
+                  </View>
+                  <Text style={styles.selectedOrderDate}>{formatDate(selectedOrder.date_created)}</Text>
+                  {selectedOrder.line_items?.length > 0 && (
+                    <Text style={styles.selectedOrderItems} numberOfLines={1}>
+                      {selectedOrder.line_items.slice(0, 2).map((i: any) => i.name).join(', ')}
+                      {selectedOrder.line_items.length > 2 ? ` +${selectedOrder.line_items.length - 2}` : ''}
+                    </Text>
+                  )}
+                  <Text style={styles.selectedOrderTotal}>Totale: {parseFloat(selectedOrder.total).toFixed(2)} €</Text>
+                </View>
+                <Pressable style={styles.clearOrderBtn} onPress={handleClearOrder} hitSlop={8}>
+                  <Ionicons name="close-circle" size={22} color={colors.textTertiary} />
+                </Pressable>
+              </View>
+            ) : (
+              <>
+                <Pressable
+                  style={styles.pickerBtn}
+                  onPress={() => setShowOrders(!showOrders)}
+                >
+                  <Ionicons name="bag-handle-outline" size={18} color={colors.textSecondary} />
+                  <Text style={[styles.pickerBtnText, { color: colors.textTertiary }]}>Seleziona un ordine...</Text>
+                  <Ionicons name={showOrders ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textTertiary} />
+                </Pressable>
+                {showOrders && (
+                  <View style={styles.ordersList}>
+                    {ordersQuery.isLoading ? (
+                      <View style={styles.ordersLoading}>
+                        <ActivityIndicator size="small" color={colors.accent} />
+                        <Text style={styles.ordersLoadingText}>Caricamento ordini...</Text>
+                      </View>
+                    ) : orders.length === 0 ? (
+                      <View style={styles.ordersEmpty}>
+                        <Text style={styles.ordersEmptyText}>Nessun ordine trovato</Text>
+                      </View>
+                    ) : (
+                      orders.map((order: any) => {
+                        const statusCfg = ORDER_STATUS_MAP[order.status];
+                        return (
+                          <Pressable
+                            key={order.id}
+                            style={styles.orderRow}
+                            onPress={() => handleOrderSelect(order)}
+                          >
+                            <View style={styles.orderRowLeft}>
+                              <View style={styles.orderRowTop}>
+                                <Text style={styles.orderRowId}>#{order.id}</Text>
+                                {statusCfg && (
+                                  <View style={[styles.orderStatusBadge, { backgroundColor: statusCfg.color + '22' }]}>
+                                    <Text style={[styles.orderStatusText, { color: statusCfg.color }]}>{statusCfg.label}</Text>
+                                  </View>
+                                )}
+                              </View>
+                              <Text style={styles.orderRowDate}>{formatDate(order.date_created)}</Text>
+                              {order.line_items?.length > 0 && (
+                                <Text style={styles.orderRowItems} numberOfLines={1}>
+                                  {order.line_items.slice(0, 2).map((i: any) => i.name).join(', ')}
+                                  {order.line_items.length > 2 ? ` +${order.line_items.length - 2}` : ''}
+                                </Text>
+                              )}
+                            </View>
+                            <View style={styles.orderRowRight}>
+                              <Text style={styles.orderRowTotal}>{parseFloat(order.total).toFixed(2)} €</Text>
+                              <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
+                            </View>
+                          </Pressable>
+                        );
+                      })
+                    )}
+                  </View>
+                )}
+              </>
+            )}
+          </>
         )}
 
         <Text style={styles.fieldLabel}>Soggetto *</Text>
@@ -239,6 +390,11 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     marginBottom: 8,
     marginTop: 16,
   },
+  fieldLabelOptional: {
+    fontSize: 12,
+    fontFamily: 'Inter_400Regular',
+    color: colors.textTertiary,
+  },
   input: {
     backgroundColor: colors.card,
     borderRadius: 12,
@@ -306,6 +462,130 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     flex: 1,
     fontSize: 14,
     fontFamily: 'Inter_400Regular',
+    color: colors.text,
+  },
+  selectedOrderCard: {
+    backgroundColor: colors.card,
+    borderRadius: 12,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: colors.accent + '55',
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+  },
+  selectedOrderInfo: {
+    flex: 1,
+    gap: 3,
+  },
+  selectedOrderTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flexWrap: 'wrap',
+  },
+  selectedOrderId: {
+    fontSize: 15,
+    fontFamily: 'Inter_700Bold',
+    color: colors.text,
+  },
+  selectedOrderDate: {
+    fontSize: 12,
+    fontFamily: 'Inter_400Regular',
+    color: colors.textTertiary,
+  },
+  selectedOrderItems: {
+    fontSize: 13,
+    fontFamily: 'Inter_400Regular',
+    color: colors.textSecondary,
+  },
+  selectedOrderTotal: {
+    fontSize: 13,
+    fontFamily: 'Inter_600SemiBold',
+    color: colors.text,
+    marginTop: 2,
+  },
+  clearOrderBtn: {
+    paddingTop: 2,
+  },
+  ordersList: {
+    backgroundColor: colors.card,
+    borderRadius: 12,
+    marginTop: 4,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  ordersLoading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 16,
+    justifyContent: 'center',
+  },
+  ordersLoadingText: {
+    fontSize: 13,
+    fontFamily: 'Inter_400Regular',
+    color: colors.textSecondary,
+  },
+  ordersEmpty: {
+    padding: 20,
+    alignItems: 'center',
+  },
+  ordersEmptyText: {
+    fontSize: 13,
+    fontFamily: 'Inter_400Regular',
+    color: colors.textTertiary,
+  },
+  orderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+    gap: 10,
+  },
+  orderRowLeft: {
+    flex: 1,
+    gap: 2,
+  },
+  orderRowTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  orderRowId: {
+    fontSize: 14,
+    fontFamily: 'Inter_700Bold',
+    color: colors.text,
+  },
+  orderStatusBadge: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  orderStatusText: {
+    fontSize: 11,
+    fontFamily: 'Inter_600SemiBold',
+  },
+  orderRowDate: {
+    fontSize: 12,
+    fontFamily: 'Inter_400Regular',
+    color: colors.textTertiary,
+  },
+  orderRowItems: {
+    fontSize: 12,
+    fontFamily: 'Inter_400Regular',
+    color: colors.textSecondary,
+  },
+  orderRowRight: {
+    alignItems: 'flex-end',
+    gap: 4,
+  },
+  orderRowTotal: {
+    fontSize: 14,
+    fontFamily: 'Inter_600SemiBold',
     color: colors.text,
   },
   submitBtn: {

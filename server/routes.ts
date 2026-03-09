@@ -1144,7 +1144,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/tickets", async (req: Request, res: Response) => {
     try {
-      const { customer_id, customer_email, customer_name, subject, category, message } = req.body;
+      const { customer_id, customer_email, customer_name, subject, category, message, order_id, order_number } = req.body;
       if (!customer_email || !subject || !message) {
         return res.status(400).json({ error: "Email, soggetto e messaggio sono obbligatori" });
       }
@@ -1152,9 +1152,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const cat = validCategories.includes(category) ? category : "other";
 
       const ticketResult = await pool.query(
-        `INSERT INTO support_tickets (customer_id, customer_email, customer_name, subject, category)
-         VALUES ($1, $2, $3, $4, $5) RETURNING *`,
-        [customer_id || null, customer_email.toLowerCase().trim(), customer_name || "Utente", subject.trim(), cat]
+        `INSERT INTO support_tickets (customer_id, customer_email, customer_name, subject, category, order_id, order_number)
+         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
+        [customer_id || null, customer_email.toLowerCase().trim(), customer_name || "Utente", subject.trim(), cat, order_id || null, order_number || null]
       );
       const ticket = ticketResult.rows[0];
 

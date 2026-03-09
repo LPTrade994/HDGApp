@@ -162,6 +162,22 @@ export default function TicketDetailScreen() {
         contentContainerStyle={{ paddingVertical: 16, paddingHorizontal: 16, gap: 12 }}
         showsVerticalScrollIndicator={false}
       >
+        {ticket.order_id && (
+          <Pressable
+            style={styles.orderRefCard}
+            onPress={() => router.push({ pathname: '/order-detail', params: { id: String(ticket.order_id) } } as any)}
+          >
+            <View style={styles.orderRefIcon}>
+              <Ionicons name="bag-handle-outline" size={16} color={colors.accent} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.orderRefLabel}>Ordine collegato</Text>
+              <Text style={styles.orderRefId}>#{ticket.order_number || ticket.order_id}</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
+          </Pressable>
+        )}
+
         {(ticket.messages || []).map((msg: any) => {
           const isAdmin = msg.sender_type === 'admin';
           return (
@@ -321,6 +337,35 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     fontFamily: 'Inter_400Regular',
     marginTop: 2,
     alignSelf: 'flex-end',
+  },
+  orderRefCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: colors.card,
+    borderRadius: 12,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    marginBottom: 4,
+  },
+  orderRefIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    backgroundColor: colors.accentLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  orderRefLabel: {
+    fontSize: 11,
+    fontFamily: 'Inter_400Regular',
+    color: colors.textTertiary,
+  },
+  orderRefId: {
+    fontSize: 14,
+    fontFamily: 'Inter_700Bold',
+    color: colors.text,
   },
   closedBanner: {
     flexDirection: 'row',

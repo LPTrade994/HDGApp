@@ -189,6 +189,9 @@ export async function initDatabase() {
         message TEXT NOT NULL,
         created_at TIMESTAMP DEFAULT NOW()
       );
+
+      ALTER TABLE support_tickets ADD COLUMN IF NOT EXISTS order_id INT;
+      ALTER TABLE support_tickets ADD COLUMN IF NOT EXISTS order_number TEXT;
     `);
 
     const featuredCheck = await client.query('SELECT COUNT(*) FROM featured_categories');
