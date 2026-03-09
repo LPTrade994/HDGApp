@@ -167,6 +167,28 @@ export async function initDatabase() {
         created_at TIMESTAMP DEFAULT NOW(),
         UNIQUE(customer_id, product_id)
       );
+
+      CREATE TABLE IF NOT EXISTS support_tickets (
+        id SERIAL PRIMARY KEY,
+        customer_id INT,
+        customer_email TEXT NOT NULL,
+        customer_name TEXT NOT NULL DEFAULT '',
+        subject TEXT NOT NULL,
+        category TEXT NOT NULL DEFAULT 'other',
+        status TEXT NOT NULL DEFAULT 'open',
+        priority TEXT NOT NULL DEFAULT 'normal',
+        created_at TIMESTAMP DEFAULT NOW(),
+        updated_at TIMESTAMP DEFAULT NOW()
+      );
+
+      CREATE TABLE IF NOT EXISTS ticket_messages (
+        id SERIAL PRIMARY KEY,
+        ticket_id INT NOT NULL REFERENCES support_tickets(id) ON DELETE CASCADE,
+        sender_type TEXT NOT NULL DEFAULT 'user',
+        sender_name TEXT NOT NULL DEFAULT '',
+        message TEXT NOT NULL,
+        created_at TIMESTAMP DEFAULT NOW()
+      );
     `);
 
     const featuredCheck = await client.query('SELECT COUNT(*) FROM featured_categories');

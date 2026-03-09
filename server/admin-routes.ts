@@ -728,4 +728,141 @@ export function registerAdminRoutes(app: Express) {
       res.status(500).json({ error: error.message });
     }
   });
+
+  // ── SUPPORT TICKETS (ADMIN) ───────────────────────────────────────────────────
+
+  app.get('/api/admin/tickets/stats', requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const result = await pool.query(`
+        SELECT
+          COUNT(*) FILTER (WHERE status = 'open') AS open_count,
+          COUNT(*) FILTER (WHERE status = 'in_progress') AS in_progress_count,
+          COUNT(*) FILTER (WHERE status = 'closed') AS closed_count,
+          COUNT(*) AS total_count,
+          COUNT(*) FILTER (WHERE created_at >= NOW() - INTERVAL '7 days') AS this_week
+        FROM support_tickets
+      `);
+      res.json(result.rows[0]);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get('/api/admin/tickets', requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const { status } = req.query;
+      let query = `
+        SELECT t.*,
+          (SELECT COUNT(*) FROM ticket_messages WHERE ticket_id = t.id) AS message_count,
+          (SELECT created_at FROM ticket_messages WHERE ticket_id = t.id ORDER BY created_at DESC LIMIT 1) AS last_message_at,
+          (SELECT sender_type FROM ticket_messages WHERE ticket_id = t.id ORDER BY created_at DESC LIMIT 1) AS last_sender_type
+        FROM support_tickets t
+      `;
+      const params: any[] = [];
+      if (status && status !== 'all') {
+        query += ` WHERE t.status = $1`;
+        params.push(status);
+      }
+      query += ` ORDER BY t.updated_at DESC`;
+      const result = await pool.query(query, params);
+      res.json(result.rows);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get('/api/admin/tickets/:id', requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const { id } = req.params;
+      const ticketResult = await pool.query(`SELECT * FROM support_tickets WHERE id = $1`, [id]);
+      if (ticketResult.rows.length === 0) {
+        return res.status(404).json({ error: 'Ticket non trovato' });
+      }
+      const messagesResult = await pool.query(
+        `SELECT * FROM ticket_messages WHERE ticket_id = $1 ORDER BY created_at ASC`,
+        [id]
+      );
+      res.json({ ...ticketResult.rows[0], messages: messagesResult.rows });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.put('/api/admin/tickets/:id/status', requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const { id } = req.params;
+      const { status } = req.body;
+      const validStatuses = ['open', 'in_progress', 'closed'];
+      if (!validStatuses.includes(status)) {
+        return res.status(400).json({ error: 'Stato non valido' });
+      }
+      await pool.query(
+        `UPDATE support_tickets SET status = $1, updated_at = NOW() WHERE id = $2`,
+        [status, id]
+      );
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post('/api/admin/tickets/:id/messages', requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const { id } = req.params;
+      const { message, new_status } = req.body;
+      if (!message) {
+        return res.status(400).json({ error: 'Messaggio obbligatorio' });
+      }
+
+      const ticketResult = await pool.query(`SELECT * FROM support_tickets WHERE id = $1`, [id]);
+      if (ticketResult.rows.length === 0) {
+        return res.status(404).json({ error: 'Ticket non trovato' });
+      }
+      const ticket = ticketResult.rows[0];
+
+      const msgResult = await pool.query(
+        `INSERT INTO ticket_messages (ticket_id, sender_type, sender_name, message)
+         VALUES ($1, 'admin', 'HDGaming Support', $2) RETURNING *`,
+        [id, message.trim()]
+      );
+
+      const nextStatus = new_status || 'in_progress';
+      await pool.query(
+        `UPDATE support_tickets SET status = $1, updated_at = NOW() WHERE id = $2`,
+        [nextStatus, id]
+      );
+
+      // Send push notification to user if they have a push token
+      if (ticket.customer_id) {
+        try {
+          const tokensResult = await pool.query(
+            `SELECT token FROM push_tokens WHERE customer_id = $1`,
+            [ticket.customer_id]
+          );
+          const validTokens = tokensResult.rows
+            .map((r: any) => r.token)
+            .filter((t: string) => expo.isExpoPushToken(t));
+          if (validTokens.length > 0) {
+            const messages = validTokens.map((token: string) => ({
+              to: token,
+              sound: 'default' as const,
+              title: 'Risposta al tuo ticket',
+              body: `Il tuo ticket "${ticket.subject}" ha una nuova risposta`,
+              data: { type: 'ticket_reply', ticketId: id, screen: `/ticket/${id}` },
+            }));
+            const chunks = expo.chunkPushNotifications(messages);
+            for (const chunk of chunks) {
+              await expo.sendPushNotificationsAsync(chunk).catch(() => {});
+            }
+          }
+        } catch {}
+      }
+
+      res.json({ success: true, message: msgResult.rows[0] });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // ─────────────────────────────────────────────────────────────────────────────
 }

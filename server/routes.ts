@@ -1140,6 +1140,132 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ── SUPPORT TICKETS ──────────────────────────────────────────────────────────
+
+  app.post("/api/tickets", async (req: Request, res: Response) => {
+    try {
+      const { customer_id, customer_email, customer_name, subject, category, message } = req.body;
+      if (!customer_email || !subject || !message) {
+        return res.status(400).json({ error: "Email, soggetto e messaggio sono obbligatori" });
+      }
+      const validCategories = ["order_issue", "product_question", "shipping", "returns", "other"];
+      const cat = validCategories.includes(category) ? category : "other";
+
+      const ticketResult = await pool.query(
+        `INSERT INTO support_tickets (customer_id, customer_email, customer_name, subject, category)
+         VALUES ($1, $2, $3, $4, $5) RETURNING *`,
+        [customer_id || null, customer_email.toLowerCase().trim(), customer_name || "Utente", subject.trim(), cat]
+      );
+      const ticket = ticketResult.rows[0];
+
+      await pool.query(
+        `INSERT INTO ticket_messages (ticket_id, sender_type, sender_name, message)
+         VALUES ($1, 'user', $2, $3)`,
+        [ticket.id, customer_name || "Utente", message.trim()]
+      );
+
+      res.json({ success: true, ticket });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/tickets", async (req: Request, res: Response) => {
+    try {
+      const { customer_id, email } = req.query;
+      if (!customer_id && !email) {
+        return res.status(400).json({ error: "customer_id o email richiesto" });
+      }
+      let result;
+      if (customer_id) {
+        result = await pool.query(
+          `SELECT * FROM support_tickets WHERE customer_id = $1 ORDER BY updated_at DESC`,
+          [parseInt(customer_id as string)]
+        );
+      } else {
+        result = await pool.query(
+          `SELECT * FROM support_tickets WHERE customer_email = $1 ORDER BY updated_at DESC`,
+          [(email as string).toLowerCase().trim()]
+        );
+      }
+      res.json(result.rows);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/tickets/:id", async (req: Request, res: Response) => {
+    try {
+      const { id } = req.params;
+      const { customer_id, email } = req.query;
+
+      const ticketResult = await pool.query(`SELECT * FROM support_tickets WHERE id = $1`, [id]);
+      if (ticketResult.rows.length === 0) {
+        return res.status(404).json({ error: "Ticket non trovato" });
+      }
+      const ticket = ticketResult.rows[0];
+
+      if (customer_id && ticket.customer_id !== parseInt(customer_id as string)) {
+        return res.status(403).json({ error: "Non autorizzato" });
+      }
+      if (email && ticket.customer_email !== (email as string).toLowerCase().trim()) {
+        return res.status(403).json({ error: "Non autorizzato" });
+      }
+
+      const messagesResult = await pool.query(
+        `SELECT * FROM ticket_messages WHERE ticket_id = $1 ORDER BY created_at ASC`,
+        [id]
+      );
+      res.json({ ...ticket, messages: messagesResult.rows });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/tickets/:id/messages", async (req: Request, res: Response) => {
+    try {
+      const { id } = req.params;
+      const { customer_id, email, sender_name, message } = req.body;
+      if (!message) {
+        return res.status(400).json({ error: "Messaggio obbligatorio" });
+      }
+
+      const ticketResult = await pool.query(`SELECT * FROM support_tickets WHERE id = $1`, [id]);
+      if (ticketResult.rows.length === 0) {
+        return res.status(404).json({ error: "Ticket non trovato" });
+      }
+      const ticket = ticketResult.rows[0];
+
+      if (ticket.status === "closed") {
+        return res.status(400).json({ error: "Il ticket è chiuso" });
+      }
+
+      if (customer_id && ticket.customer_id !== parseInt(customer_id as string)) {
+        return res.status(403).json({ error: "Non autorizzato" });
+      }
+      if (email && ticket.customer_email !== (email as string).toLowerCase().trim()) {
+        return res.status(403).json({ error: "Non autorizzato" });
+      }
+
+      const msgResult = await pool.query(
+        `INSERT INTO ticket_messages (ticket_id, sender_type, sender_name, message)
+         VALUES ($1, 'user', $2, $3) RETURNING *`,
+        [id, sender_name || ticket.customer_name, message.trim()]
+      );
+
+      await pool.query(
+        `UPDATE support_tickets SET updated_at = NOW(), status = CASE WHEN status = 'closed' THEN 'open' ELSE status END WHERE id = $1`,
+        [id]
+      );
+
+      res.json({ success: true, message: msgResult.rows[0] });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // ─────────────────────────────────────────────────────────────────────────────
+
   const httpServer = createServer(app);
 
   startBackInStockChecker();

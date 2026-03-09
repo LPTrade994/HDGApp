@@ -181,6 +181,10 @@ tr:last-child td{border-bottom:none}
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13" rx="2"/><path d="M16 8h4l3 3v5h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
       Tracking Ordini
     </div>
+    <div class="nav-item" onclick="showPage('tickets')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12V22H4V12"/><path d="M22 7H2v5h20V7z"/><path d="M12 22V7"/><path d="M12 7H7.5a2.5 2.5 0 010-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 000-5C13 2 12 7 12 7z"/></svg>
+      Ticket Assistenza <span id="nav-tickets-badge" style="display:none;background:var(--accent);color:#fff;font-size:10px;font-weight:700;border-radius:10px;padding:1px 6px;margin-left:auto"></span>
+    </div>
     <div class="nav-section">Impostazioni</div>
     <div class="nav-item" onclick="showPage('settings')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
@@ -414,6 +418,71 @@ tr:last-child td{border-bottom:none}
       </div>
     </div>
 
+    <!-- TICKET ASSISTENZA -->
+    <div class="page" id="page-tickets">
+      <h1 class="page-title">Ticket Assistenza</h1>
+      <p class="page-subtitle">Gestisci le richieste di supporto dei clienti</p>
+
+      <div class="stat-grid" id="tickets-stats-grid"></div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3>Ticket</h3>
+          <div style="display:flex;gap:8px;align-items:center">
+            <select id="tickets-filter" onchange="loadTickets()" style="width:auto;padding:6px 12px;font-size:13px">
+              <option value="all">Tutti</option>
+              <option value="open">Aperti</option>
+              <option value="in_progress">In lavorazione</option>
+              <option value="closed">Chiusi</option>
+            </select>
+            <button class="btn-secondary btn-sm btn-icon" onclick="loadTickets()">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 11-2.12-9.36L23 10"/></svg>
+              Aggiorna
+            </button>
+          </div>
+        </div>
+        <div id="tickets-list"><p style="color:var(--text3)">Caricamento...</p></div>
+      </div>
+    </div>
+
+    <!-- TICKET DETAIL MODAL -->
+    <div class="modal-overlay" id="ticket-modal" style="display:none" onclick="if(event.target===this)closeTicketModal()">
+      <div class="modal" style="max-width:680px;padding:0;overflow:hidden">
+        <div style="padding:20px 24px;border-bottom:1px solid var(--border);display:flex;align-items:flex-start;gap:12px">
+          <div style="flex:1">
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+              <h2 style="margin:0;font-size:17px" id="tmodal-subject"></h2>
+              <span id="tmodal-status-badge" class="badge"></span>
+            </div>
+            <div style="font-size:13px;color:var(--text2);margin-top:4px" id="tmodal-meta"></div>
+          </div>
+          <div style="display:flex;gap:8px;flex-shrink:0">
+            <select id="tmodal-status-select" onchange="changeTicketStatus()" style="width:auto;padding:6px 10px;font-size:13px">
+              <option value="open">Aperto</option>
+              <option value="in_progress">In lavorazione</option>
+              <option value="closed">Chiuso</option>
+            </select>
+            <button class="btn-secondary btn-sm" onclick="closeTicketModal()">✕</button>
+          </div>
+        </div>
+        <div id="tmodal-messages" style="max-height:400px;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px"></div>
+        <div id="tmodal-reply-area" style="padding:16px;border-top:1px solid var(--border)">
+          <textarea id="tmodal-reply-text" placeholder="Scrivi la tua risposta..." style="min-height:80px;margin-bottom:10px"></textarea>
+          <div style="display:flex;gap:8px;justify-content:flex-end">
+            <select id="tmodal-reply-status" style="width:auto;padding:6px 10px;font-size:13px">
+              <option value="in_progress">Segna: In lavorazione</option>
+              <option value="open">Segna: Aperto</option>
+              <option value="closed">Segna: Chiuso</option>
+            </select>
+            <button class="btn-primary btn-sm btn-icon" onclick="sendTicketReply()">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+              Invia risposta
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <div class="page" id="page-settings">
       <h1 class="page-title">Impostazioni</h1>
       <p class="page-subtitle">Configura le impostazioni generali dell'app</p>
@@ -510,6 +579,7 @@ function showApp() {
   document.getElementById('login-screen').style.display = 'none';
   document.getElementById('app').style.display = 'flex';
   loadDashboard();
+  loadTicketStats();
 }
 
 function showPage(page) {
@@ -526,6 +596,7 @@ function showPage(page) {
   if (page === 'notifications') loadNotifications();
   if (page === 'settings') loadSettings();
   if (page === 'home') loadHomeSections();
+  if (page === 'tickets') initTickets();
 }
 
 function toast(msg, type = 'success') {
@@ -1372,6 +1443,202 @@ async function deleteTracking(trackingId) {
     toast(e.message, 'error');
   }
 }
+
+// ── TICKET ASSISTENZA ──────────────────────────────────────────────────────────
+
+let currentTicketId = null;
+
+const TICKET_STATUS_CFG = {
+  open: { label: 'Aperto', cls: 'badge-red' },
+  in_progress: { label: 'In lavorazione', cls: 'badge-yellow' },
+  closed: { label: 'Chiuso', cls: 'badge-green' },
+};
+
+const TICKET_CATEGORY_LABELS = {
+  order_issue: 'Problema ordine',
+  product_question: 'Domanda prodotto',
+  shipping: 'Spedizione',
+  returns: 'Reso',
+  other: 'Altro',
+};
+
+async function initTickets() {
+  await Promise.all([loadTicketStats(), loadTickets()]);
+}
+
+async function loadTicketStats() {
+  try {
+    const stats = await api('GET', '/api/admin/tickets/stats');
+    const grid = document.getElementById('tickets-stats-grid');
+    grid.innerHTML = `
+      <div class="stat-card">
+        <div class="value" style="color:#EE3124">${stats.open_count}</div>
+        <div class="label">Aperti</div>
+      </div>
+      <div class="stat-card">
+        <div class="value" style="color:#FF9500">${stats.in_progress_count}</div>
+        <div class="label">In lavorazione</div>
+      </div>
+      <div class="stat-card">
+        <div class="value" style="color:#34C759">${stats.closed_count}</div>
+        <div class="label">Chiusi</div>
+      </div>
+      <div class="stat-card">
+        <div class="value">${stats.this_week}</div>
+        <div class="label">Questa settimana</div>
+      </div>
+    `;
+    const badge = document.getElementById('nav-tickets-badge');
+    const openCount = parseInt(stats.open_count) || 0;
+    if (openCount > 0) {
+      badge.style.display = 'inline';
+      badge.textContent = openCount;
+    } else {
+      badge.style.display = 'none';
+    }
+  } catch (e) {
+    console.error('loadTicketStats', e);
+  }
+}
+
+async function loadTickets() {
+  const listEl = document.getElementById('tickets-list');
+  listEl.innerHTML = '<p style="color:var(--text3)">Caricamento...</p>';
+  try {
+    const filter = document.getElementById('tickets-filter').value;
+    const tickets = await api('GET', `/api/admin/tickets?status=${filter}`);
+    if (!tickets || tickets.length === 0) {
+      listEl.innerHTML = '<p style="color:var(--text3);padding:8px 0">Nessun ticket trovato</p>';
+      return;
+    }
+    listEl.innerHTML = `
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Cliente</th>
+            <th>Soggetto</th>
+            <th>Categoria</th>
+            <th>Stato</th>
+            <th>Data</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          ${tickets.map(t => {
+            const sc = TICKET_STATUS_CFG[t.status] || TICKET_STATUS_CFG.open;
+            const cat = TICKET_CATEGORY_LABELS[t.category] || t.category;
+            const date = new Date(t.created_at).toLocaleDateString('it-IT', {day:'2-digit',month:'short',year:'numeric'});
+            const hasUnread = t.last_sender_type === 'user';
+            return `
+              <tr style="${hasUnread && t.status !== 'closed' ? 'background:rgba(238,49,36,0.05)' : ''}">
+                <td style="font-weight:600;color:var(--accent)">#${t.id}</td>
+                <td>
+                  <div style="font-weight:600;font-size:14px">${esc(t.customer_name)}</div>
+                  <div style="font-size:12px;color:var(--text2)">${esc(t.customer_email)}</div>
+                </td>
+                <td style="max-width:220px">
+                  <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px" title="${esc(t.subject)}">${esc(t.subject)}</div>
+                  ${hasUnread && t.status !== 'closed' ? '<div style="font-size:11px;color:var(--accent);font-weight:600;margin-top:2px">● Risposta in attesa</div>' : ''}
+                </td>
+                <td><span style="font-size:12px;color:var(--text2)">${esc(cat)}</span></td>
+                <td><span class="badge ${sc.cls}">${sc.label}</span></td>
+                <td style="font-size:13px;color:var(--text2)">${date}</td>
+                <td><button class="btn-secondary btn-sm" onclick="openTicketModal(${t.id})">Apri</button></td>
+              </tr>
+            `;
+          }).join('')}
+        </tbody>
+      </table>
+    `;
+  } catch (e) {
+    listEl.innerHTML = `<p style="color:#FF3B30">${esc(e.message)}</p>`;
+  }
+}
+
+async function openTicketModal(ticketId) {
+  currentTicketId = ticketId;
+  document.getElementById('ticket-modal').style.display = 'flex';
+  document.getElementById('tmodal-messages').innerHTML = '<p style="color:var(--text3);text-align:center">Caricamento...</p>';
+  document.getElementById('tmodal-subject').textContent = '';
+  document.getElementById('tmodal-meta').textContent = '';
+  document.getElementById('tmodal-reply-text').value = '';
+  try {
+    const ticket = await api('GET', `/api/admin/tickets/${ticketId}`);
+    const sc = TICKET_STATUS_CFG[ticket.status] || TICKET_STATUS_CFG.open;
+    const cat = TICKET_CATEGORY_LABELS[ticket.category] || ticket.category;
+    const date = new Date(ticket.created_at).toLocaleDateString('it-IT', {day:'2-digit',month:'long',year:'numeric'});
+
+    document.getElementById('tmodal-subject').textContent = ticket.subject;
+    const badge = document.getElementById('tmodal-status-badge');
+    badge.className = `badge ${sc.cls}`;
+    badge.textContent = sc.label;
+    document.getElementById('tmodal-meta').innerHTML = `
+      <strong>${esc(ticket.customer_name)}</strong> · ${esc(ticket.customer_email)} · ${esc(cat)} · Aperto il ${date}
+    `;
+    const statusSelect = document.getElementById('tmodal-status-select');
+    statusSelect.value = ticket.status;
+    document.getElementById('tmodal-reply-area').style.display = ticket.status === 'closed' ? 'none' : 'block';
+
+    const messagesEl = document.getElementById('tmodal-messages');
+    if (!ticket.messages || ticket.messages.length === 0) {
+      messagesEl.innerHTML = '<p style="color:var(--text3);text-align:center">Nessun messaggio</p>';
+      return;
+    }
+    messagesEl.innerHTML = ticket.messages.map(msg => {
+      const isAdmin = msg.sender_type === 'admin';
+      const time = new Date(msg.created_at).toLocaleDateString('it-IT', {day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
+      return `
+        <div style="display:flex;flex-direction:column;align-items:${isAdmin ? 'flex-start' : 'flex-end'};gap:3px">
+          <div style="font-size:11px;color:var(--text3);padding:0 6px">${isAdmin ? 'HDGaming Support' : esc(msg.sender_name)} · ${time}</div>
+          <div style="max-width:85%;background:${isAdmin ? 'var(--card2)' : 'var(--accent)'};color:${isAdmin ? 'var(--text)' : '#fff'};border-radius:${isAdmin ? '4px 14px 14px 14px' : '14px 14px 4px 14px'};padding:10px 14px;font-size:14px;line-height:1.5;word-break:break-word">${esc(msg.message).replace(/\n/g,'<br>')}</div>
+        </div>
+      `;
+    }).join('');
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  } catch (e) {
+    document.getElementById('tmodal-messages').innerHTML = `<p style="color:#FF3B30">${esc(e.message)}</p>`;
+  }
+}
+
+function closeTicketModal() {
+  document.getElementById('ticket-modal').style.display = 'none';
+  currentTicketId = null;
+  loadTickets();
+  loadTicketStats();
+}
+
+async function changeTicketStatus() {
+  if (!currentTicketId) return;
+  const newStatus = document.getElementById('tmodal-status-select').value;
+  try {
+    await api('PUT', `/api/admin/tickets/${currentTicketId}/status`, { status: newStatus });
+    const sc = TICKET_STATUS_CFG[newStatus] || TICKET_STATUS_CFG.open;
+    const badge = document.getElementById('tmodal-status-badge');
+    badge.className = `badge ${sc.cls}`;
+    badge.textContent = sc.label;
+    document.getElementById('tmodal-reply-area').style.display = newStatus === 'closed' ? 'none' : 'block';
+    toast('Stato aggiornato');
+  } catch (e) {
+    toast(e.message, 'error');
+  }
+}
+
+async function sendTicketReply() {
+  if (!currentTicketId) return;
+  const message = document.getElementById('tmodal-reply-text').value.trim();
+  const newStatus = document.getElementById('tmodal-reply-status').value;
+  if (!message) { toast('Scrivi un messaggio prima di inviare', 'error'); return; }
+  try {
+    await api('POST', `/api/admin/tickets/${currentTicketId}/messages`, { message, new_status: newStatus });
+    toast('Risposta inviata');
+    await openTicketModal(currentTicketId);
+  } catch (e) {
+    toast(e.message, 'error');
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 </script>
 </body>
 </html>

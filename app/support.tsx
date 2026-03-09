@@ -103,6 +103,31 @@ export default function SupportScreen() {
 
       <ScrollView style={styles.scroll} contentContainerStyle={{ paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
         <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Assistenza diretta</Text>
+          <Text style={styles.sectionSubtitle}>Apri un ticket e ti risponderemo al più presto</Text>
+          <Pressable style={({ pressed }) => [styles.contactCard, pressed && { opacity: 0.75 }]} onPress={() => router.push('/new-ticket' as any)}>
+            <View style={[styles.contactIcon, { backgroundColor: colors.accentLight }]}>
+              <Ionicons name="headset-outline" size={22} color={colors.accent} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.contactTitle}>Apri un ticket</Text>
+              <Text style={styles.contactSubtitle}>Contattaci direttamente per assistenza</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={colors.textTertiary} />
+          </Pressable>
+          <Pressable style={({ pressed }) => [styles.contactCard, pressed && { opacity: 0.75 }]} onPress={() => router.push('/my-tickets' as any)}>
+            <View style={[styles.contactIcon, { backgroundColor: colors.accentLight }]}>
+              <Ionicons name="ticket-outline" size={22} color={colors.accent} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.contactTitle}>I miei ticket</Text>
+              <Text style={styles.contactSubtitle}>Traccia le tue richieste di assistenza</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={colors.textTertiary} />
+          </Pressable>
+        </View>
+
+        <View style={styles.section}>
           <Text style={styles.sectionTitle}>Contattaci</Text>
           <Text style={styles.sectionSubtitle}>Siamo qui per aiutarti</Text>
           {contactItems.map((item, i) => (
