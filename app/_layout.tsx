@@ -194,6 +194,20 @@ export default function RootLayout() {
   }, [fontsLoaded]);
 
   useEffect(() => {
+    const prefetchRoutes = [
+      "/api/app-config",
+      "/api/categories",
+      "/api/products?per_page=10&orderby=date&order=desc",
+      "/api/products?per_page=10&on_sale=true",
+      "/api/products?per_page=10&orderby=popularity&order=desc",
+      "/api/products?per_page=20&stock_status=onbackorder&orderby=date&order=desc",
+    ];
+    prefetchRoutes.forEach((route) => {
+      queryClient.prefetchQuery({ queryKey: [route] });
+    });
+  }, []);
+
+  useEffect(() => {
     fetch("/api/stripe/config")
       .then(r => r.json())
       .then(data => { if (data.publishableKey) setStripeKey(data.publishableKey); })

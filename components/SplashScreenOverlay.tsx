@@ -85,11 +85,11 @@ export default function SplashScreenOverlay({ onFinish }: SplashScreenOverlayPro
 
     loadBarWidth.value = withDelay(
       300,
-      withTiming(width * 0.72, { duration: 2700, easing: Easing.out(Easing.quad) })
+      withTiming(width * 0.72, { duration: 4500, easing: Easing.out(Easing.quad) })
     );
 
     overlayOpacity.value = withDelay(
-      2900,
+      4700,
       withTiming(0, { duration: 500, easing: Easing.in(Easing.quad) }, (finished) => {
         if (finished) {
           runOnJS(onFinish)();
