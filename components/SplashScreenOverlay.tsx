@@ -1,10 +1,9 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { View, Text, Image, StyleSheet, Dimensions } from "react-native";
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withTiming,
-  withSequence,
   withDelay,
   withSpring,
   runOnJS,
@@ -16,8 +15,10 @@ const { width, height } = Dimensions.get("window");
 
 const CORNER_SIZE = 22;
 const CORNER_THICKNESS = 2;
+const MIN_DISPLAY_MS = 1500;
 
 interface SplashScreenOverlayProps {
+  progress: number;
   onFinish: () => void;
 }
 
@@ -51,7 +52,7 @@ function CornerDecor({ position }: { position: "tl" | "tr" | "bl" | "br" }) {
   );
 }
 
-export default function SplashScreenOverlay({ onFinish }: SplashScreenOverlayProps) {
+export default function SplashScreenOverlay({ progress, onFinish }: SplashScreenOverlayProps) {
   const logoOpacity = useSharedValue(0);
   const logoScale = useSharedValue(0.80);
   const overlayOpacity = useSharedValue(1);
@@ -61,6 +62,23 @@ export default function SplashScreenOverlay({ onFinish }: SplashScreenOverlayPro
   const taglineTranslateY = useSharedValue(10);
   const cornersOpacity = useSharedValue(0);
   const loadBarWidth = useSharedValue(0);
+
+  const minTimeReached = useRef(false);
+  const loadComplete = useRef(false);
+  const finishing = useRef(false);
+
+  const triggerFinish = () => {
+    if (finishing.current) return;
+    if (!minTimeReached.current || !loadComplete.current) return;
+    finishing.current = true;
+    overlayOpacity.value = withTiming(
+      0,
+      { duration: 500, easing: Easing.in(Easing.quad) },
+      (finished) => {
+        if (finished) runOnJS(onFinish)();
+      }
+    );
+  };
 
   useEffect(() => {
     logoOpacity.value = withTiming(1, {
@@ -83,20 +101,26 @@ export default function SplashScreenOverlay({ onFinish }: SplashScreenOverlayPro
 
     cornersOpacity.value = withDelay(500, withTiming(1, { duration: 500 }));
 
-    loadBarWidth.value = withDelay(
-      300,
-      withTiming(width * 0.72, { duration: 4500, easing: Easing.out(Easing.quad) })
-    );
+    const timer = setTimeout(() => {
+      minTimeReached.current = true;
+      triggerFinish();
+    }, MIN_DISPLAY_MS);
 
-    overlayOpacity.value = withDelay(
-      4700,
-      withTiming(0, { duration: 500, easing: Easing.in(Easing.quad) }, (finished) => {
-        if (finished) {
-          runOnJS(onFinish)();
-        }
-      })
-    );
+    return () => clearTimeout(timer);
   }, []);
+
+  useEffect(() => {
+    const targetWidth = width * 0.72 * Math.min(progress, 1);
+    loadBarWidth.value = withTiming(targetWidth, {
+      duration: 300,
+      easing: Easing.out(Easing.quad),
+    });
+
+    if (progress >= 1) {
+      loadComplete.current = true;
+      triggerFinish();
+    }
+  }, [progress]);
 
   const logoAnimatedStyle = useAnimatedStyle(() => ({
     opacity: logoOpacity.value,

@@ -186,6 +186,7 @@ export default function RootLayout() {
   });
   const [showSplash, setShowSplash] = useState(true);
   const [stripeKey, setStripeKey] = useState<string>("");
+  const [loadProgress, setLoadProgress] = useState(0);
 
   useEffect(() => {
     if (fontsLoaded) {
@@ -202,8 +203,15 @@ export default function RootLayout() {
       "/api/products?per_page=10&orderby=popularity&order=desc",
       "/api/products?per_page=20&stock_status=onbackorder&orderby=date&order=desc",
     ];
+    const total = prefetchRoutes.length;
+    let resolved = 0;
     prefetchRoutes.forEach((route) => {
-      queryClient.prefetchQuery({ queryKey: [route] });
+      queryClient
+        .prefetchQuery({ queryKey: [route] })
+        .finally(() => {
+          resolved += 1;
+          setLoadProgress(resolved / total);
+        });
     });
   }, []);
 
@@ -233,7 +241,10 @@ export default function RootLayout() {
                           {fontsLoaded && <RootLayoutNav />}
                           <CartToast />
                           {showSplash && (
-                            <SplashScreenOverlay onFinish={() => setShowSplash(false)} />
+                            <SplashScreenOverlay
+                              progress={loadProgress}
+                              onFinish={() => setShowSplash(false)}
+                            />
                           )}
                         </KeyboardProvider>
                       </GestureHandlerRootView>
