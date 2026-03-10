@@ -608,10 +608,15 @@ tr:last-child td{border-bottom:none}
           <div class="card" style="margin-bottom:16px">
             <div class="card-header"><h3>Assegnazione / Rettifica Punti</h3></div>
             <p style="color:var(--text2);font-size:13px;margin-bottom:12px">Aggiungi, sottrai o assegna punti manualmente a qualsiasi cliente (admin override).</p>
-            <div class="field" style="margin-bottom:12px">
-              <label>ID Cliente WooCommerce</label>
-              <input type="number" id="loyalty-adjust-cid" placeholder="Es: 42">
+            <div class="field" style="margin-bottom:8px">
+              <label>Email cliente</label>
+              <div style="display:flex;gap:8px">
+                <input type="email" id="loyalty-adjust-email" placeholder="Es: mario@esempio.com" style="flex:1" oninput="resetCustomerLookup()">
+                <button class="btn-secondary" onclick="lookupCustomerByEmail()" style="white-space:nowrap">Cerca cliente</button>
+              </div>
             </div>
+            <div id="loyalty-adjust-customer-result" style="margin-bottom:12px;display:none"></div>
+            <input type="hidden" id="loyalty-adjust-cid">
             <div class="field" style="margin-bottom:12px">
               <label>ID Ordine (opzionale)</label>
               <input type="number" id="loyalty-adjust-oid" placeholder="Es: 1234">
@@ -2105,19 +2110,57 @@ async function saveLoyaltySettings() {
   }
 }
 
+function resetCustomerLookup() {
+  document.getElementById('loyalty-adjust-cid').value = '';
+  const result = document.getElementById('loyalty-adjust-customer-result');
+  result.style.display = 'none';
+  result.innerHTML = '';
+}
+
+async function lookupCustomerByEmail() {
+  const email = document.getElementById('loyalty-adjust-email').value.trim();
+  if (!email) { toast('Inserisci un indirizzo email', 'error'); return; }
+  const result = document.getElementById('loyalty-adjust-customer-result');
+  result.style.display = 'block';
+  result.innerHTML = '<span style="color:var(--text2);font-size:13px">Ricerca in corso…</span>';
+  try {
+    const data = await api('GET', `/api/admin/customers/lookup?email=${encodeURIComponent(email)}`);
+    document.getElementById('loyalty-adjust-cid').value = data.customer_id;
+    const name = [data.first_name, data.last_name].filter(Boolean).join(' ') || '(nome non disponibile)';
+    const sourceLabel = data.source === 'local' ? 'App' : 'WooCommerce';
+    result.innerHTML = `<div style="display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--success,#34C759)18;border:1px solid var(--success,#34C759)40;border-radius:8px">
+      <span style="font-size:18px">✓</span>
+      <div>
+        <div style="font-weight:600;font-size:14px">${esc(name)}</div>
+        <div style="font-size:12px;color:var(--text2)">${esc(data.email)} · ID #${data.customer_id} · ${sourceLabel}</div>
+      </div>
+    </div>`;
+  } catch (e) {
+    document.getElementById('loyalty-adjust-cid').value = '';
+    result.innerHTML = `<div style="display:flex;align-items:center;gap:8px;padding:10px 12px;background:#EE312418;border:1px solid #EE312440;border-radius:8px">
+      <span style="font-size:16px">✗</span>
+      <span style="font-size:13px;color:#EE3124">${esc(e.message || 'Cliente non trovato')}</span>
+    </div>`;
+  }
+}
+
 async function saveLoyaltyAdjust() {
   const customer_id = document.getElementById('loyalty-adjust-cid').value;
   const order_id = document.getElementById('loyalty-adjust-oid').value || undefined;
   const points = document.getElementById('loyalty-adjust-pts').value;
   const note = document.getElementById('loyalty-adjust-note').value;
-  if (!customer_id || !points || !note) { toast('Customer ID, punti e nota sono obbligatori', 'error'); return; }
+  if (!customer_id) { toast('Cerca prima il cliente tramite email', 'error'); return; }
+  if (!points || !note) { toast('Punti e nota sono obbligatori', 'error'); return; }
   try {
     await api('POST', '/api/admin/loyalty/adjust', { customer_id, order_id, points, note });
     toast('Assegnazione applicata con successo');
+    document.getElementById('loyalty-adjust-email').value = '';
     document.getElementById('loyalty-adjust-cid').value = '';
     document.getElementById('loyalty-adjust-oid').value = '';
     document.getElementById('loyalty-adjust-pts').value = '';
     document.getElementById('loyalty-adjust-note').value = '';
+    document.getElementById('loyalty-adjust-customer-result').style.display = 'none';
+    document.getElementById('loyalty-adjust-customer-result').innerHTML = '';
     await loadLoyaltyStats();
     await loadLoyaltyTransactions();
   } catch (e) {

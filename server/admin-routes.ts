@@ -1047,14 +1047,85 @@ export function registerAdminRoutes(app: Express) {
     }
   });
 
+  app.get("/api/admin/customers/lookup", requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const email = (req.query.email as string || '').trim().toLowerCase();
+      if (!email) return res.status(400).json({ error: "email richiesta" });
+
+      const local = await pool.query(
+        `SELECT customer_id, email FROM customer_passwords WHERE LOWER(email) = $1 LIMIT 1`,
+        [email]
+      );
+
+      if (local.rows.length > 0) {
+        const customerId = local.rows[0].customer_id;
+        try {
+          const { data: wc } = await wcAdminFetch(`/customers/${customerId}`);
+          return res.json({
+            customer_id: customerId,
+            email: wc.email || local.rows[0].email,
+            first_name: wc.first_name || '',
+            last_name: wc.last_name || '',
+            source: 'local',
+          });
+        } catch {
+          return res.json({
+            customer_id: customerId,
+            email: local.rows[0].email,
+            first_name: '',
+            last_name: '',
+            source: 'local',
+          });
+        }
+      }
+
+      try {
+        const { data: results } = await wcAdminFetch(`/customers?email=${encodeURIComponent(email)}&per_page=1`);
+        if (Array.isArray(results) && results.length > 0) {
+          const wc = results[0];
+          return res.json({
+            customer_id: wc.id,
+            email: wc.email,
+            first_name: wc.first_name || '',
+            last_name: wc.last_name || '',
+            source: 'woocommerce',
+          });
+        }
+      } catch {}
+
+      return res.status(404).json({ error: "Cliente non trovato con questa email" });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   app.post("/api/admin/loyalty/adjust", requireAdmin, async (req: Request, res: Response) => {
     try {
-      const { customer_id, points, note, order_id } = req.body;
-      const customerId = parseInt(customer_id);
+      const { customer_id, email, points, note, order_id } = req.body;
+      let customerId = customer_id ? parseInt(customer_id) : null;
       const pointsVal = parseInt(points);
       const orderId = order_id ? parseInt(order_id) : null;
 
-      if (!customerId || isNaN(customerId)) return res.status(400).json({ error: "customer_id richiesto" });
+      if (!customerId && email) {
+        const emailTrimmed = (email as string).trim().toLowerCase();
+        const local = await pool.query(
+          `SELECT customer_id FROM customer_passwords WHERE LOWER(email) = $1 LIMIT 1`,
+          [emailTrimmed]
+        );
+        if (local.rows.length > 0) {
+          customerId = local.rows[0].customer_id;
+        } else {
+          try {
+            const { data: results } = await wcAdminFetch(`/customers?email=${encodeURIComponent(emailTrimmed)}&per_page=1`);
+            if (Array.isArray(results) && results.length > 0) {
+              customerId = results[0].id;
+            }
+          } catch {}
+        }
+        if (!customerId) return res.status(404).json({ error: "Cliente non trovato con questa email" });
+      }
+
+      if (!customerId || isNaN(customerId)) return res.status(400).json({ error: "customer_id o email richiesti" });
       if (!pointsVal || isNaN(pointsVal)) return res.status(400).json({ error: "points richiesto (positivo per aggiunta, negativo per sottrazione)" });
       if (!note || note.trim().length < 3) return res.status(400).json({ error: "Nota obbligatoria (min. 3 caratteri)" });
 
