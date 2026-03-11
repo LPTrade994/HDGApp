@@ -64,14 +64,10 @@ const TIER_CONFIG = {
 const TIER_ORDER = ['Bronzo', 'Argento', 'Oro', 'Platino'] as const;
 
 function formatCardNumber(num: string): string {
-  if (num && num.startsWith('HD') && num.length === 8) {
+  if (num && num.startsWith('HD') && num.length >= 4) {
     return `HD-${num.slice(2)}`;
   }
-  if (num && num.length === 16) {
-    const last4 = num.slice(-4);
-    return `•••• •••• •••• ${last4}`;
-  }
-  return num || 'HD-000000';
+  return num || 'HD-0000';
 }
 
 function formatDate(dateStr: string): string {
@@ -165,11 +161,10 @@ function WalletCard({
               </View>
             </View>
 
-            <View style={cardStyles.cardChipRow}>
-              <ChipIcon color={cfg.chipColor} />
+            <View style={cardStyles.cardCodeSection}>
+              <Text style={cardStyles.cardCodeLabel}>CODICE MEMBRO</Text>
+              <Text style={cardStyles.cardNumber}>{formatCardNumber(cardNumber)}</Text>
             </View>
-
-            <Text style={cardStyles.cardNumber}>{formatCardNumber(cardNumber)}</Text>
 
             <View style={cardStyles.cardBottomRow}>
               <View>
@@ -246,7 +241,9 @@ const cardStyles = StyleSheet.create({
   tierBadge: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 8, paddingVertical: 3, flexDirection: 'row', alignItems: 'center', gap: 4 },
   tierBadgeText: { fontSize: 9, fontFamily: 'Inter_700Bold', letterSpacing: 1 },
   cardChipRow: { flexDirection: 'row', alignItems: 'center', marginTop: 4 },
-  cardNumber: { fontSize: 20, fontFamily: 'Inter_700Bold', color: 'rgba(255,255,255,0.9)', letterSpacing: 3, marginTop: 4 },
+  cardCodeSection: { marginTop: 12, marginBottom: 4 },
+  cardCodeLabel: { fontSize: 8, fontFamily: 'Inter_500Medium', color: 'rgba(255,255,255,0.45)', letterSpacing: 1.5, marginBottom: 4 },
+  cardNumber: { fontSize: 26, fontFamily: 'Inter_700Bold', color: 'rgba(255,255,255,0.95)', letterSpacing: 4 },
   cardBottomRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
   cardHolderLabel: { fontSize: 8, fontFamily: 'Inter_500Medium', color: 'rgba(255,255,255,0.45)', letterSpacing: 1.5, marginBottom: 2 },
   cardHolderName: { fontSize: 12, fontFamily: 'Inter_600SemiBold', color: 'rgba(255,255,255,0.9)', letterSpacing: 0.5 },
@@ -559,7 +556,7 @@ export default function LoyaltyCardScreen() {
           <View style={styles.cardContainer}>
             <WalletCard
               tier={tier}
-              cardNumber={card.card_number || 'HD000000'}
+              cardNumber={card.card_number || 'HD0000'}
               holderName={holderName}
               points={points}
               pendingPoints={card.pending_points || 0}

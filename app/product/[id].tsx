@@ -294,6 +294,24 @@ export default function ProductDetailScreen() {
             </View>
           </View>
 
+          {price > 0 && (
+            <Pressable
+              style={styles.loyaltyPointsBanner}
+              onPress={() => router.push('/loyalty-card')}
+            >
+              <Ionicons name="medal-outline" size={18} color={colors.accent} />
+              <Text style={styles.loyaltyPointsText}>
+                {isLoggedIn
+                  ? `Acquista e guadagna +${Math.floor(price * 10 * quantity)} pt`
+                  : `Attiva la Carta e guadagna +${Math.floor(price * 10 * quantity)} pt`}
+              </Text>
+              <Text style={styles.loyaltyPointsValue}>
+                vale €{(Math.floor(price * 10 * quantity) * 0.01).toFixed(2)}
+              </Text>
+              <Ionicons name="chevron-forward" size={14} color={colors.textTertiary} />
+            </Pressable>
+          )}
+
           {followerCount > 0 && (
             <View style={styles.followerRow}>
               <Ionicons name="people-outline" size={16} color={colors.textSecondary} />
@@ -618,6 +636,29 @@ const makeStyles = (colors: ThemeColors, isDark: boolean) => StyleSheet.create({
   stockText: {
     fontSize: 13,
     fontFamily: 'Inter_500Medium',
+  },
+  loyaltyPointsBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: isDark ? 'rgba(238,49,36,0.08)' : 'rgba(238,49,36,0.06)',
+    borderWidth: 1,
+    borderColor: isDark ? 'rgba(238,49,36,0.2)' : 'rgba(238,49,36,0.15)',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginTop: 4,
+  },
+  loyaltyPointsText: {
+    flex: 1,
+    fontSize: 13,
+    fontFamily: 'Inter_600SemiBold',
+    color: colors.accent,
+  },
+  loyaltyPointsValue: {
+    fontSize: 11,
+    fontFamily: 'Inter_500Medium',
+    color: colors.textSecondary,
   },
   brandText: {
     fontSize: 13,

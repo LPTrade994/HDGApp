@@ -7,8 +7,9 @@ function generateRedemptionCode(): string {
 }
 
 function generateCardNumber(): string {
-  const digits = Array.from({ length: 6 }, () => Math.floor(Math.random() * 10));
-  return "HD" + digits.join("");
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const code = Array.from({ length: 4 }, () => chars[Math.floor(Math.random() * chars.length)]);
+  return "HD" + code.join("");
 }
 
 export async function isCustomerSubscribed(customerId: number): Promise<boolean> {

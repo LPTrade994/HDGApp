@@ -629,7 +629,7 @@ tr:last-child td{border-bottom:none}
           <div class="card">
             <div class="card-header"><h3>Info Sistema</h3></div>
             <div style="font-size:13px;color:var(--text2);line-height:1.7">
-              <p><strong style="color:var(--text)">Carta interna:</strong> Ogni cliente che si iscrive riceve un codice carta fedeltà unico (formato HD-XXXXXX). I punti sono accreditati solo sulla carta attiva.</p>
+              <p><strong style="color:var(--text)">Carta interna:</strong> Ogni cliente che si iscrive riceve un codice membro unico (formato HD-XXXX, 4 caratteri alfanumerici). I punti sono accreditati solo sulla carta attiva.</p>
               <p style="margin-top:8px"><strong style="color:var(--text)">Webhook WC:</strong><br>
               <code style="background:var(--card2);padding:2px 6px;border-radius:4px;font-size:11px">POST /api/wc-webhook/order-completed</code><br>
               <code style="background:var(--card2);padding:2px 6px;border-radius:4px;font-size:11px">POST /api/wc-webhook/order-cancelled</code></p>
@@ -641,7 +641,11 @@ tr:last-child td{border-bottom:none}
       <div class="card" style="margin-top:16px">
         <div class="card-header">
           <h3>Carte emesse</h3>
-          <button class="btn-secondary btn-sm" onclick="loadLoyaltyCards()">Aggiorna</button>
+          <div style="display:flex;gap:8px;align-items:center">
+            <input type="text" id="card-search-input" placeholder="Codice carta o Customer ID" style="width:200px;padding:4px 8px;border-radius:6px;background:var(--card2);border:1px solid var(--border);color:var(--text);font-size:13px">
+            <button class="btn-secondary btn-sm" onclick="loadLoyaltyCards()">Cerca</button>
+            <button class="btn-secondary btn-sm" onclick="document.getElementById('card-search-input').value='';loadLoyaltyCards()" style="font-size:11px">Reset</button>
+          </div>
         </div>
         <div id="loyalty-cards-list"><p style="color:var(--text3)">Caricamento...</p></div>
       </div>
@@ -1930,16 +1934,18 @@ async function loadLoyaltyStats() {
 async function loadLoyaltyCards() {
   const el = document.getElementById('loyalty-cards-list');
   try {
-    const cards = await api('GET', '/api/admin/loyalty/cards?limit=100');
+    const searchVal = (document.getElementById('card-search-input')?.value || '').trim();
+    const searchParam = searchVal ? `&search=${encodeURIComponent(searchVal)}` : '';
+    const cards = await api('GET', `/api/admin/loyalty/cards?limit=100${searchParam}`);
     const countEl = document.getElementById('ls-cards-issued');
-    if (countEl) countEl.textContent = (cards || []).length.toLocaleString('it-IT');
+    if (countEl && !searchVal) countEl.textContent = (cards || []).length.toLocaleString('it-IT');
     if (!cards || cards.length === 0) {
-      el.innerHTML = '<p style="color:var(--text3)">Nessuna carta emessa</p>';
+      el.innerHTML = '<p style="color:var(--text3)">Nessuna carta trovata</p>';
       return;
     }
     el.innerHTML = `
       <table>
-        <thead><tr><th>Customer ID</th><th>Numero carta</th><th>Iscritto il</th><th>Stato</th><th>Saldo</th><th>Azioni</th></tr></thead>
+        <thead><tr><th>Customer ID</th><th>Codice membro</th><th>Iscritto il</th><th>Stato</th><th>Saldo</th><th>Azioni</th></tr></thead>
         <tbody>${cards.map(c => {
           const date = new Date(c.subscribed_at).toLocaleDateString('it-IT', {day:'2-digit',month:'short',year:'numeric'});
           const statusColor = c.active ? '#34C759' : '#FF3B30';
@@ -1947,7 +1953,7 @@ async function loadLoyaltyCards() {
           return `
             <tr>
               <td style="font-weight:600;color:var(--accent)">#${c.customer_id}</td>
-              <td style="font-family:monospace;letter-spacing:1px">${esc(c.card_number_masked)}</td>
+              <td style="font-family:monospace;letter-spacing:2px;font-weight:600">${esc(c.card_number_display || c.card_number)}</td>
               <td style="color:var(--text2);font-size:13px">${date}</td>
               <td><span style="color:${statusColor};font-weight:600;font-size:12px">${statusLabel}</span></td>
               <td>${c.balance.toLocaleString('it-IT')} pt</td>

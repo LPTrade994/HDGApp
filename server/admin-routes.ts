@@ -1190,6 +1190,27 @@ export function registerAdminRoutes(app: Express) {
     try {
       const limit = Math.min(parseInt(req.query.limit as string) || 50, 200);
       const offset = parseInt(req.query.offset as string) || 0;
+      const search = (req.query.search as string || '').trim();
+
+      let whereClause = '';
+      const params: any[] = [];
+      let paramIndex = 1;
+
+      if (search) {
+        const cleaned = search.toUpperCase().replace(/[^A-Z0-9]/g, '');
+        const isNumeric = /^\d+$/.test(search);
+        if (isNumeric) {
+          whereClause = `WHERE (lc.customer_id = $${paramIndex} OR UPPER(lc.card_number) LIKE $${paramIndex + 1})`;
+          params.push(parseInt(search), `%${cleaned}%`);
+          paramIndex += 2;
+        } else {
+          whereClause = `WHERE UPPER(lc.card_number) LIKE $${paramIndex}`;
+          params.push(`%${cleaned}%`);
+          paramIndex++;
+        }
+      }
+
+      params.push(limit, offset);
 
       const result = await pool.query(`
         SELECT lc.id, lc.customer_id, lc.card_number, lc.subscribed_at, lc.active,
@@ -1199,17 +1220,18 @@ export function registerAdminRoutes(app: Express) {
                   FROM loyalty_points WHERE customer_id = lc.customer_id AND status != 'cancelled'), 0
                ) AS balance
         FROM loyalty_cards lc
+        ${whereClause}
         ORDER BY lc.subscribed_at DESC
-        LIMIT $1 OFFSET $2
-      `, [limit, offset]);
+        LIMIT $${paramIndex} OFFSET $${paramIndex + 1}
+      `, params);
 
-      const masked = result.rows.map((r: any) => ({
+      const cards = result.rows.map((r: any) => ({
         ...r,
-        card_number_masked: `•••• •••• •••• ${r.card_number.slice(-4)}`,
+        card_number_display: r.card_number.startsWith('HD') ? `HD-${r.card_number.slice(2)}` : r.card_number,
         balance: Math.max(0, parseInt(r.balance || 0)),
       }));
 
-      res.json(masked);
+      res.json(cards);
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }
