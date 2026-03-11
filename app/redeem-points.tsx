@@ -32,10 +32,10 @@ export default function RedeemPointsScreen() {
   const settings = balance?.settings || {};
   const minRedeem = settings.min_points_redeem || 500;
   const euroPerPoint = settings.euro_per_point || 0.01;
-  const maxCashback = settings.max_cashback_per_order || 50;
+  const maxDiscount = settings.max_discount_per_order || 50;
 
   const pointsNum = parseInt(pointsInput) || 0;
-  const estimatedDiscount = Math.min(pointsNum * euroPerPoint, maxCashback);
+  const estimatedDiscount = Math.min(pointsNum * euroPerPoint, maxDiscount);
   const actualPointsNeeded = estimatedDiscount < pointsNum * euroPerPoint
     ? Math.ceil(estimatedDiscount / euroPerPoint)
     : pointsNum;
@@ -191,9 +191,6 @@ export default function RedeemPointsScreen() {
               <Text style={styles.balanceLabel}>Saldo disponibile</Text>
               <Text style={styles.balanceValue}>{currentPoints.toLocaleString('it-IT')}</Text>
               <Text style={styles.balanceSuffix}>punti</Text>
-              {(balance?.cashback_available || 0) > 0 && (
-                <Text style={styles.cashbackNote}>+ €{balance.cashback_available.toFixed(2)} cashback disponibile</Text>
-              )}
             </View>
 
             <View style={styles.inputCard}>
@@ -232,7 +229,7 @@ export default function RedeemPointsScreen() {
                 </View>
                 {estimatedDiscount < pointsNum * euroPerPoint && (
                   <Text style={styles.previewNote}>
-                    Lo sconto massimo per ordine è €{maxCashback.toFixed(2)}. Saranno usati solo {actualPointsNeeded} punti.
+                    Lo sconto massimo per ordine è €{maxDiscount.toFixed(2)}. Saranno usati solo {actualPointsNeeded} punti.
                   </Text>
                 )}
                 <View style={styles.previewRow}>

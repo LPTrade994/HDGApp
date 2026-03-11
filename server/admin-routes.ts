@@ -924,18 +924,16 @@ export function registerAdminRoutes(app: Express) {
   app.put("/api/admin/loyalty/settings", requireAdmin, async (req: Request, res: Response) => {
     try {
       const {
-        cashback_percentage, points_per_euro, euro_per_point,
+        points_per_euro, euro_per_point,
         min_points_redeem, max_cashback_per_order, program_active,
         eligible_payment_methods, require_subscription
       } = req.body;
 
-      const cp = parseFloat(cashback_percentage);
       const ppe = parseFloat(points_per_euro);
       const epp = parseFloat(euro_per_point);
       const minR = parseInt(min_points_redeem);
       const maxC = parseFloat(max_cashback_per_order);
 
-      if (isNaN(cp) || cp < 0 || cp > 100) return res.status(400).json({ error: "cashback_percentage deve essere tra 0 e 100" });
       if (isNaN(ppe) || ppe <= 0) return res.status(400).json({ error: "points_per_euro deve essere positivo" });
       if (isNaN(epp) || epp <= 0) return res.status(400).json({ error: "euro_per_point deve essere positivo" });
       if (isNaN(minR) || minR < 0) return res.status(400).json({ error: "min_points_redeem deve essere >= 0" });
@@ -948,13 +946,13 @@ export function registerAdminRoutes(app: Express) {
 
       const result = await pool.query(`
         UPDATE loyalty_settings SET
-          cashback_percentage = $1, points_per_euro = $2, euro_per_point = $3,
-          min_points_redeem = $4, max_cashback_per_order = $5, program_active = $6,
-          eligible_payment_methods = $7, require_subscription = $8,
+          points_per_euro = $1, euro_per_point = $2,
+          min_points_redeem = $3, max_cashback_per_order = $4, program_active = $5,
+          eligible_payment_methods = $6, require_subscription = $7,
           updated_at = NOW()
         WHERE id = (SELECT id FROM loyalty_settings ORDER BY id LIMIT 1)
         RETURNING *
-      `, [cp, ppe, epp, minR, maxC,
+      `, [ppe, epp, minR, maxC,
           program_active === true || program_active === 'true',
           JSON.stringify(eligibleMethods),
           require_subscription === true || require_subscription === 'true']);
@@ -972,9 +970,6 @@ export function registerAdminRoutes(app: Express) {
       `);
       const redeemedPoints = await pool.query(`
         SELECT COALESCE(SUM(ABS(points)), 0) AS total FROM loyalty_points WHERE type = 'redeem' AND status != 'cancelled'
-      `);
-      const totalCashback = await pool.query(`
-        SELECT COALESCE(SUM(amount_euro), 0) AS total FROM cashback_transactions WHERE status IN ('confirmed','paid')
       `);
       const customersWithPoints = await pool.query(`
         SELECT COUNT(DISTINCT customer_id) AS total FROM loyalty_points WHERE status != 'cancelled'
@@ -997,7 +992,6 @@ export function registerAdminRoutes(app: Express) {
       res.json({
         total_points_issued: parseInt(totalPoints.rows[0].total),
         total_points_redeemed: parseInt(redeemedPoints.rows[0].total),
-        total_cashback_euro: parseFloat(totalCashback.rows[0].total),
         customers_with_points: parseInt(customersWithPoints.rows[0].total),
         active_redemption_codes: parseInt(activeRedemptions.rows[0].total),
         top_customers: topCustomers.rows,
@@ -1026,19 +1020,10 @@ export function registerAdminRoutes(app: Express) {
         LIMIT $1 OFFSET $2
       `, [limit, offset]);
 
-      const cashbackResult = await pool.query(`
-        SELECT customer_id, COALESCE(SUM(amount_euro), 0) AS total_cashback
-        FROM cashback_transactions WHERE status IN ('confirmed','paid')
-        GROUP BY customer_id
-      `);
-      const cashbackMap: Record<number, number> = {};
-      cashbackResult.rows.forEach((r: any) => { cashbackMap[r.customer_id] = parseFloat(r.total_cashback); });
-
       const customers = result.rows.map((r: any) => ({
         ...r,
         balance: Math.max(0, parseInt(r.balance)),
         total_earned: parseInt(r.total_earned),
-        total_cashback: cashbackMap[r.customer_id] || 0,
       }));
 
       res.json(customers);

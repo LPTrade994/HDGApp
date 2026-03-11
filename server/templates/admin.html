@@ -535,12 +535,11 @@ tr:last-child td{border-bottom:none}
     <!-- LOYALTY / CARTA FEDELTÀ -->
     <div class="page" id="page-loyalty">
       <h1 class="page-title">Carta Fedeltà</h1>
-      <p class="page-subtitle">Gestisci il programma cashback su carta interna HDGaming</p>
+      <p class="page-subtitle">Gestisci il programma punti fedeltà HDGaming</p>
 
       <div class="stat-grid" id="loyalty-stats-grid">
         <div class="stat-card"><div class="value" id="ls-cards-issued">—</div><div class="label">Carte emesse</div></div>
         <div class="stat-card"><div class="value" id="ls-points-issued">—</div><div class="label">Punti totali emessi</div></div>
-        <div class="stat-card"><div class="value" id="ls-cashback">—</div><div class="label">Cashback erogato (€)</div></div>
         <div class="stat-card"><div class="value" id="ls-customers">—</div><div class="label">Clienti con punti</div></div>
         <div class="stat-card"><div class="value" id="ls-active-codes">—</div><div class="label">Codici sconto attivi</div></div>
       </div>
@@ -555,12 +554,12 @@ tr:last-child td{border-bottom:none}
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
             <div>
               <span style="font-weight:600">Richiedi iscrizione alla carta</span>
-              <div style="font-size:11px;color:var(--text3);margin-top:2px">Solo chi attiva la carta riceve cashback</div>
+              <div style="font-size:11px;color:var(--text3);margin-top:2px">Solo chi attiva la carta riceve punti</div>
             </div>
             <label class="toggle"><input type="checkbox" id="loyalty-require-sub"><span class="slider"></span></label>
           </div>
           <div class="field" style="margin-bottom:16px">
-            <label style="margin-bottom:8px;display:block">Metodi di pagamento abilitati al cashback</label>
+            <label style="margin-bottom:8px;display:block">Metodi di pagamento abilitati al programma punti</label>
             <div style="display:flex;flex-direction:column;gap:8px">
               <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:400">
                 <input type="checkbox" id="pm-stripe" value="stripe" style="width:16px;height:16px;accent-color:var(--accent)">
@@ -579,11 +578,6 @@ tr:last-child td{border-bottom:none}
                 <span style="color:var(--text2)">Tutti i metodi</span>
               </label>
             </div>
-          </div>
-          <div class="field" style="margin-bottom:12px">
-            <label>Cashback % per ordine</label>
-            <input type="number" id="loyalty-cashback-pct" step="0.1" min="0" max="100" placeholder="2.0">
-            <small style="color:var(--text3);font-size:11px;margin-top:4px;display:block">Percentuale del totale ordine accreditata come cashback</small>
           </div>
           <div class="field" style="margin-bottom:12px">
             <label>Punti per euro speso</label>
@@ -635,7 +629,7 @@ tr:last-child td{border-bottom:none}
           <div class="card">
             <div class="card-header"><h3>Info Sistema</h3></div>
             <div style="font-size:13px;color:var(--text2);line-height:1.7">
-              <p><strong style="color:var(--text)">Carta interna:</strong> Ogni cliente che si iscrive riceve un numero carta unico a 16 cifre (stile carta prepagata). Il cashback è accreditato solo sulla carta attiva.</p>
+              <p><strong style="color:var(--text)">Carta interna:</strong> Ogni cliente che si iscrive riceve un codice carta fedeltà unico (formato HD-XXXXXX). I punti sono accreditati solo sulla carta attiva.</p>
               <p style="margin-top:8px"><strong style="color:var(--text)">Webhook WC:</strong><br>
               <code style="background:var(--card2);padding:2px 6px;border-radius:4px;font-size:11px">POST /api/wc-webhook/order-completed</code><br>
               <code style="background:var(--card2);padding:2px 6px;border-radius:4px;font-size:11px">POST /api/wc-webhook/order-cancelled</code></p>
@@ -1885,7 +1879,6 @@ async function loadLoyaltySettings() {
     const s = await api('GET', '/api/admin/loyalty/settings');
     document.getElementById('loyalty-active').checked = s.program_active;
     document.getElementById('loyalty-require-sub').checked = s.require_subscription !== false;
-    document.getElementById('loyalty-cashback-pct').value = parseFloat(s.cashback_percentage);
     document.getElementById('loyalty-ppe').value = parseFloat(s.points_per_euro);
     document.getElementById('loyalty-epp').value = parseFloat(s.euro_per_point);
     document.getElementById('loyalty-min-redeem').value = s.min_points_redeem;
@@ -1909,7 +1902,6 @@ async function loadLoyaltyStats() {
   try {
     const s = await api('GET', '/api/admin/loyalty/stats');
     document.getElementById('ls-points-issued').textContent = s.total_points_issued.toLocaleString('it-IT');
-    document.getElementById('ls-cashback').textContent = '€' + s.total_cashback_euro.toFixed(2);
     document.getElementById('ls-customers').textContent = s.customers_with_points.toLocaleString('it-IT');
     document.getElementById('ls-active-codes').textContent = s.active_redemption_codes.toLocaleString('it-IT');
 
@@ -2061,7 +2053,7 @@ async function loadLoyaltyCustomers() {
     }
     el.innerHTML = `
       <table>
-        <thead><tr><th>Customer ID</th><th>Saldo</th><th>Totale guadagnato</th><th>Cashback</th><th>Ultima attività</th></tr></thead>
+        <thead><tr><th>Customer ID</th><th>Saldo</th><th>Totale guadagnato</th><th>Ultima attività</th></tr></thead>
         <tbody>${customers.map(c => {
           const date = new Date(c.last_activity).toLocaleDateString('it-IT', {day:'2-digit',month:'short',year:'numeric'});
           return `
@@ -2069,7 +2061,6 @@ async function loadLoyaltyCustomers() {
               <td style="font-weight:600;color:var(--accent)">#${c.customer_id}</td>
               <td><strong>${c.balance.toLocaleString('it-IT')}</strong> pt</td>
               <td>${c.total_earned.toLocaleString('it-IT')} pt</td>
-              <td>€${c.total_cashback.toFixed(2)}</td>
               <td style="color:var(--text2);font-size:13px">${date}</td>
             </tr>
           `;
@@ -2093,7 +2084,6 @@ async function saveLoyaltySettings() {
     return;
   }
   const body = {
-    cashback_percentage: document.getElementById('loyalty-cashback-pct').value,
     points_per_euro: document.getElementById('loyalty-ppe').value,
     euro_per_point: document.getElementById('loyalty-epp').value,
     min_points_redeem: document.getElementById('loyalty-min-redeem').value,

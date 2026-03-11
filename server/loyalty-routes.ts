@@ -7,8 +7,8 @@ function generateRedemptionCode(): string {
 }
 
 function generateCardNumber(): string {
-  const digits = Array.from({ length: 16 }, () => Math.floor(Math.random() * 10));
-  return digits.join("");
+  const digits = Array.from({ length: 6 }, () => Math.floor(Math.random() * 10));
+  return "HD" + digits.join("");
 }
 
 export async function isCustomerSubscribed(customerId: number): Promise<boolean> {
@@ -88,6 +88,15 @@ export function registerLoyaltyRoutes(app: Express) {
         [customerId, cardNumber!]
       );
 
+      // Assign welcome bonus points
+      try {
+        await pool.query(
+          `INSERT INTO loyalty_points (customer_id, type, points, description, status)
+           VALUES ($1, 'manual', 100, 'Bonus benvenuto – attivazione carta fedeltà', 'confirmed')`,
+          [customerId]
+        );
+      } catch {}
+
       res.json({ subscribed: true, card: result.rows[0] });
     } catch (error: any) {
       console.error("loyalty subscribe error:", error.message);
@@ -111,12 +120,10 @@ export function registerLoyaltyRoutes(app: Express) {
             program_active: false,
             points: 0,
             pending_points: 0,
-            cashback_available: 0,
             settings: {
               points_per_euro: parseFloat(settings.points_per_euro),
               euro_per_point: parseFloat(settings.euro_per_point),
               min_points_redeem: settings.min_points_redeem,
-              cashback_percentage: parseFloat(settings.cashback_percentage),
             }
           });
         }
@@ -134,25 +141,15 @@ export function registerLoyaltyRoutes(app: Express) {
         const confirmedBalance = parseInt(pr.confirmed_earned) - parseInt(pr.confirmed_spent);
         const pendingBalance = parseInt(pr.pending_earned);
 
-        const cashbackResult = await client.query(`
-          SELECT COALESCE(SUM(amount_euro), 0) AS total
-          FROM cashback_transactions
-          WHERE customer_id = $1 AND status = 'confirmed'
-        `, [customerId]);
-
-        const cashbackAvailable = parseFloat(cashbackResult.rows[0].total);
-
         res.json({
           program_active: true,
           points: Math.max(0, confirmedBalance),
           pending_points: pendingBalance,
-          cashback_available: cashbackAvailable,
           settings: {
             points_per_euro: parseFloat(settings.points_per_euro),
             euro_per_point: parseFloat(settings.euro_per_point),
             min_points_redeem: settings.min_points_redeem,
-            cashback_percentage: parseFloat(settings.cashback_percentage),
-            max_cashback_per_order: parseFloat(settings.max_cashback_per_order),
+            max_discount_per_order: parseFloat(settings.max_cashback_per_order),
           }
         });
       } finally {
@@ -183,14 +180,6 @@ export function registerLoyaltyRoutes(app: Express) {
           LIMIT $2 OFFSET $3
         `, [customerId, limit, offset]);
 
-        const cashback = await client.query(`
-          SELECT id, amount_euro, status, order_id, created_at
-          FROM cashback_transactions
-          WHERE customer_id = $1
-          ORDER BY created_at DESC
-          LIMIT 20
-        `, [customerId]);
-
         const redemptions = await client.query(`
           SELECT id, points_used, discount_euro, code, used, order_id, expires_at, created_at
           FROM loyalty_redemptions
@@ -201,7 +190,6 @@ export function registerLoyaltyRoutes(app: Express) {
 
         res.json({
           points: points.rows,
-          cashback: cashback.rows,
           redemptions: redemptions.rows,
         });
       } finally {
@@ -243,8 +231,7 @@ export function registerLoyaltyRoutes(app: Express) {
               points_per_euro: parseFloat(settings.points_per_euro),
               euro_per_point: parseFloat(settings.euro_per_point),
               min_points_redeem: settings.min_points_redeem,
-              cashback_percentage: parseFloat(settings.cashback_percentage),
-              max_cashback_per_order: parseFloat(settings.max_cashback_per_order),
+              max_discount_per_order: parseFloat(settings.max_cashback_per_order),
               eligible_payment_methods: settings.eligible_payment_methods || ["stripe"],
               require_subscription: settings.require_subscription !== false,
             }
@@ -264,14 +251,6 @@ export function registerLoyaltyRoutes(app: Express) {
         const pr = pointsResult.rows[0];
         const confirmedBalance = Math.max(0, parseInt(pr.confirmed_earned) - parseInt(pr.confirmed_spent));
         const totalEverEarned = parseInt(pr.total_ever_earned);
-
-        const cashbackResult = await client.query(`
-          SELECT COALESCE(SUM(amount_euro), 0) AS total
-          FROM cashback_transactions
-          WHERE customer_id = $1 AND status IN ('confirmed', 'paid')
-        `, [customerId]);
-
-        const totalCashback = parseFloat(cashbackResult.rows[0].total);
 
         const recentPoints = await client.query(`
           SELECT id, type, points, description, status, order_id, created_at
@@ -299,7 +278,6 @@ export function registerLoyaltyRoutes(app: Express) {
           subscribed_at: loyaltyCard.subscribed_at,
           points: confirmedBalance,
           pending_points: parseInt(pr.pending_earned),
-          total_cashback_earned: totalCashback,
           level,
           level_color: levelColor,
           total_ever_earned: totalEverEarned,
@@ -310,8 +288,7 @@ export function registerLoyaltyRoutes(app: Express) {
             points_per_euro: parseFloat(settings.points_per_euro),
             euro_per_point: parseFloat(settings.euro_per_point),
             min_points_redeem: settings.min_points_redeem,
-            cashback_percentage: parseFloat(settings.cashback_percentage),
-            max_cashback_per_order: parseFloat(settings.max_cashback_per_order),
+            max_discount_per_order: parseFloat(settings.max_cashback_per_order),
             eligible_payment_methods: settings.eligible_payment_methods || ["stripe"],
             require_subscription: settings.require_subscription !== false,
           }
@@ -370,8 +347,8 @@ export function registerLoyaltyRoutes(app: Express) {
           return res.status(400).json({ error: `Punti insufficienti. Saldo disponibile: ${currentBalance}` });
         }
 
-        const discountEuro = parseFloat((pointsToRedeem * parseFloat(settings.euro_per_point)).toFixed(2));
         const maxDiscount = parseFloat(settings.max_cashback_per_order);
+        const discountEuro = parseFloat((pointsToRedeem * parseFloat(settings.euro_per_point)).toFixed(2));
         const finalDiscount = Math.min(discountEuro, maxDiscount);
         const actualPointsUsed = finalDiscount < discountEuro
           ? Math.ceil(finalDiscount / parseFloat(settings.euro_per_point))
@@ -509,7 +486,6 @@ export async function assignLoyaltyPoints(
     }
 
     const points = Math.floor(orderTotal * parseFloat(settings.points_per_euro));
-    const cashbackAmount = parseFloat((orderTotal * parseFloat(settings.cashback_percentage) / 100).toFixed(2));
 
     if (points > 0) {
       await client.query(`
@@ -518,15 +494,8 @@ export async function assignLoyaltyPoints(
       `, [customerId, orderId, points, `Punti per ordine #${orderId}`, status]);
     }
 
-    if (cashbackAmount > 0) {
-      await client.query(`
-        INSERT INTO cashback_transactions (customer_id, order_id, amount_euro, status)
-        VALUES ($1, $2, $3, $4)
-      `, [customerId, orderId, cashbackAmount, status]);
-    }
-
     await client.query("COMMIT");
-    console.log(`Loyalty: assigned ${points} points and €${cashbackAmount} cashback for order ${orderId} (customer ${customerId}), status: ${status}`);
+    console.log(`Loyalty: assigned ${points} points for order ${orderId} (customer ${customerId}), status: ${status}`);
   } catch (err) {
     await client.query("ROLLBACK");
     console.error(`Loyalty: error assigning points for order ${orderId}:`, err);
@@ -542,11 +511,7 @@ export async function confirmLoyaltyPoints(orderId: number) {
       UPDATE loyalty_points SET status = 'confirmed'
       WHERE order_id = $1 AND status = 'pending'
     `, [orderId]);
-    await client.query(`
-      UPDATE cashback_transactions SET status = 'confirmed'
-      WHERE order_id = $1 AND status = 'pending'
-    `, [orderId]);
-    console.log(`Loyalty: confirmed points/cashback for order ${orderId}`);
+    console.log(`Loyalty: confirmed points for order ${orderId}`);
   } finally {
     client.release();
   }
@@ -559,11 +524,7 @@ export async function cancelLoyaltyPoints(orderId: number) {
       UPDATE loyalty_points SET status = 'cancelled'
       WHERE order_id = $1 AND status IN ('pending','confirmed')
     `, [orderId]);
-    await client.query(`
-      UPDATE cashback_transactions SET status = 'cancelled'
-      WHERE order_id = $1 AND status IN ('pending','confirmed')
-    `, [orderId]);
-    console.log(`Loyalty: cancelled points/cashback for order ${orderId}`);
+    console.log(`Loyalty: cancelled points for order ${orderId}`);
   } finally {
     client.release();
   }

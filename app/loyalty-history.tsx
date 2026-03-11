@@ -9,7 +9,7 @@ import { useTheme } from '@/contexts/ThemeContext';
 import { getQueryFn } from '@/lib/query-client';
 import { ThemeColors } from '@/constants/colors';
 
-type TabType = 'points' | 'cashback' | 'redemptions';
+type TabType = 'points' | 'redemptions';
 
 function formatDate(dateStr: string): string {
   return new Date(dateStr).toLocaleDateString('it-IT', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -20,8 +20,17 @@ function getTypeLabel(type: string): string {
     case 'earn': return 'Acquisto';
     case 'redeem': return 'Riscatto';
     case 'expire': return 'Scaduto';
-    case 'manual': return 'Rettifica';
+    case 'manual': return 'Bonus';
     default: return type;
+  }
+}
+
+function getTypeIcon(type: string): keyof typeof import('@expo/vector-icons/build/Icons/Ionicons').default.glyphMap {
+  switch (type) {
+    case 'earn': return 'cart-outline';
+    case 'redeem': return 'gift-outline';
+    case 'manual': return 'star-outline';
+    default: return 'time-outline';
   }
 }
 
@@ -66,49 +75,39 @@ export default function LoyaltyHistoryScreen() {
 
   const history = historyQuery.data || {};
   const pointsData = history.points || [];
-  const cashbackData = history.cashback || [];
   const redemptionsData = history.redemptions || [];
 
-  const renderPointsItem = ({ item }: { item: any }) => (
-    <View style={styles.txRow}>
-      <View style={[styles.txIcon, { backgroundColor: item.points > 0 ? `${colors.success}20` : `${colors.error}20` }]}>
-        <Ionicons
-          name={item.points > 0 ? 'add-circle-outline' : 'remove-circle-outline'}
-          size={20}
-          color={item.points > 0 ? colors.success : colors.error}
-        />
-      </View>
-      <View style={styles.txInfo}>
-        <Text style={styles.txDesc}>{item.description || getTypeLabel(item.type)}</Text>
-        <View style={styles.txMetaRow}>
-          <Text style={styles.txDate}>{formatDate(item.created_at)}</Text>
-          <Text style={[styles.txStatus, { color: getStatusColor(item.status, colors) }]}>{getStatusLabel(item.status)}</Text>
+  const renderPointsItem = ({ item }: { item: any }) => {
+    const isPositive = item.points > 0;
+    const isCancelled = item.status === 'cancelled';
+    const iconColor = isCancelled ? colors.textTertiary : isPositive ? colors.success : colors.error;
+    return (
+      <View style={styles.txRow}>
+        <View style={[styles.txIcon, { backgroundColor: isCancelled ? colors.border : isPositive ? `${colors.success}20` : `${colors.error}20` }]}>
+          <Ionicons
+            name={getTypeIcon(item.type) as any}
+            size={20}
+            color={iconColor}
+          />
         </View>
-        {item.order_id && (
-          <Text style={styles.txOrder}>Ordine #{item.order_id}</Text>
-        )}
-      </View>
-      <Text style={[styles.txAmount, { color: item.points > 0 ? colors.success : colors.error }]}>
-        {item.points > 0 ? '+' : ''}{item.points} pt
-      </Text>
-    </View>
-  );
-
-  const renderCashbackItem = ({ item }: { item: any }) => (
-    <View style={styles.txRow}>
-      <View style={[styles.txIcon, { backgroundColor: `${colors.success}20` }]}>
-        <Ionicons name="cash-outline" size={20} color={colors.success} />
-      </View>
-      <View style={styles.txInfo}>
-        <Text style={styles.txDesc}>Cashback ordine {item.order_id ? `#${item.order_id}` : ''}</Text>
-        <View style={styles.txMetaRow}>
-          <Text style={styles.txDate}>{formatDate(item.created_at)}</Text>
-          <Text style={[styles.txStatus, { color: getStatusColor(item.status, colors) }]}>{getStatusLabel(item.status)}</Text>
+        <View style={styles.txInfo}>
+          <Text style={[styles.txDesc, isCancelled && { color: colors.textTertiary }]}>
+            {item.description || getTypeLabel(item.type)}
+          </Text>
+          <View style={styles.txMetaRow}>
+            <Text style={styles.txDate}>{formatDate(item.created_at)}</Text>
+            <Text style={[styles.txStatus, { color: getStatusColor(item.status, colors) }]}>{getStatusLabel(item.status)}</Text>
+          </View>
+          {item.order_id && (
+            <Text style={styles.txOrder}>Ordine #{item.order_id}</Text>
+          )}
         </View>
+        <Text style={[styles.txAmount, { color: iconColor }]}>
+          {isPositive ? '+' : ''}{item.points} pt
+        </Text>
       </View>
-      <Text style={[styles.txAmount, { color: colors.success }]}>+€{parseFloat(item.amount_euro).toFixed(2)}</Text>
-    </View>
-  );
+    );
+  };
 
   const renderRedemptionItem = ({ item }: { item: any }) => {
     const isExpired = !item.used && new Date(item.expires_at) < new Date();
@@ -139,12 +138,11 @@ export default function LoyaltyHistoryScreen() {
 
   const tabs: { key: TabType; label: string; count: number }[] = [
     { key: 'points', label: 'Punti', count: pointsData.length },
-    { key: 'cashback', label: 'Cashback', count: cashbackData.length },
     { key: 'redemptions', label: 'Riscatti', count: redemptionsData.length },
   ];
 
-  const activeData = activeTab === 'points' ? pointsData : activeTab === 'cashback' ? cashbackData : redemptionsData;
-  const activeRenderer = activeTab === 'points' ? renderPointsItem : activeTab === 'cashback' ? renderCashbackItem : renderRedemptionItem;
+  const activeData = activeTab === 'points' ? pointsData : redemptionsData;
+  const activeRenderer = activeTab === 'points' ? renderPointsItem : renderRedemptionItem;
 
   return (
     <View style={[styles.container, { paddingTop: topPadding }]}>
