@@ -47,6 +47,13 @@ export default function ProductDetailScreen() {
   const qtyPlusScale = useScaleAnimation();
   const addToCartScale = useScaleAnimation();
 
+  const loyaltyCardQuery = useQuery<any>({
+    queryKey: ['/api/loyalty/card'],
+    queryFn: getQueryFn({ on401: 'returnNull' }),
+    enabled: isLoggedIn,
+  });
+  const isLoyaltySubscribed = !!loyaltyCardQuery.data?.subscribed;
+
   const productQuery = useQuery<any>({
     queryKey: [`/api/products/${id}`],
     queryFn: getQueryFn({ on401: 'throw' }),
@@ -301,7 +308,7 @@ export default function ProductDetailScreen() {
             >
               <Ionicons name="medal-outline" size={18} color={colors.accent} />
               <Text style={styles.loyaltyPointsText}>
-                {isLoggedIn
+                {isLoggedIn && isLoyaltySubscribed
                   ? `Acquista e guadagna +${Math.floor(price * 10 * quantity)} pt`
                   : `Attiva la Carta e guadagna +${Math.floor(price * 10 * quantity)} pt`}
               </Text>
