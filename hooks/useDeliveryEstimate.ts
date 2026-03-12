@@ -25,7 +25,7 @@ function getZoneFromCap(cap: string): { zone: string; minDays: number; maxDays: 
   if (num >= 7 && num <= 9) return { zone: 'Isole', minDays: 4, maxDays: 5 };
   if (num >= 10 && num <= 49) return { zone: 'Nord Italia', minDays: 1, maxDays: 2 };
   if (num >= 50 && num <= 67) return { zone: 'Centro Italia', minDays: 2, maxDays: 3 };
-  if ((num >= 70 && num <= 76) || (num >= 80 && num <= 89)) return { zone: 'Sud Italia', minDays: 3, maxDays: 4 };
+  if ((num >= 70 && num <= 79) || (num >= 80 && num <= 89)) return { zone: 'Sud Italia', minDays: 3, maxDays: 4 };
   if (num >= 90 && num <= 98) return { zone: 'Isole', minDays: 4, maxDays: 5 };
 
   return { zone: '', minDays: 1, maxDays: 3 };
