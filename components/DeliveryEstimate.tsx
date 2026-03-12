@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@/contexts/ThemeContext';
 import { ThemeColors } from '@/constants/colors';
-import { useDeliveryEstimate, useCartDeliveryEstimate } from '@/hooks/useDeliveryEstimate';
+import { useDeliveryEstimate, useCartDeliveryEstimate, CartDeliveryItem } from '@/hooks/useDeliveryEstimate';
 
 interface DeliveryEstimateFullProps {
   mode: 'full';
@@ -13,7 +13,7 @@ interface DeliveryEstimateFullProps {
 
 interface DeliveryEstimateCompactProps {
   mode: 'compact';
-  items: Array<{ stock_status: string }>;
+  items: CartDeliveryItem[];
 }
 
 type DeliveryEstimateProps = DeliveryEstimateFullProps | DeliveryEstimateCompactProps;
@@ -120,7 +120,7 @@ function DeliveryEstimateFull({ stockStatus, releaseDateIso }: { stockStatus: st
 
 type CompactIconName = 'flash' | 'checkmark-circle' | 'time-outline' | 'alert-circle' | 'cube-outline';
 
-function DeliveryEstimateCompact({ items }: { items: Array<{ stock_status: string }> }) {
+function DeliveryEstimateCompact({ items }: { items: CartDeliveryItem[] }) {
   const { colors } = useTheme();
   const estimate = useCartDeliveryEstimate(items);
   const styles = useMemo(() => makeCompactStyles(colors), [colors]);

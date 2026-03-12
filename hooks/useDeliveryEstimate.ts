@@ -211,9 +211,14 @@ export function useDeliveryEstimate(
 
     const deliveryMin = addWorkdays(shipDate, zone.minDays);
     const deliveryMax = addWorkdays(shipDate, zone.maxDays);
-    const deliveryWindow = zone.minDays === zone.maxDays
-      ? `${formatDateShortIT(deliveryMin)}`
-      : `${formatDateShortIT(deliveryMin)} - ${formatDateShortIT(deliveryMax)}`;
+    let deliveryWindow: string;
+    if (!cap || !zone.zone) {
+      deliveryWindow = '1-3 giorni lavorativi';
+    } else if (zone.minDays === zone.maxDays) {
+      deliveryWindow = formatDateShortIT(deliveryMin);
+    } else {
+      deliveryWindow = `${formatDateShortIT(deliveryMin)} - ${formatDateShortIT(deliveryMax)}`;
+    }
 
     let urgencyMessage: string;
     if (canShipToday && countdown) {
@@ -239,7 +244,12 @@ export function useDeliveryEstimate(
   }, [productStatus, releaseDateIso, now, cap]);
 }
 
-export function useCartDeliveryEstimate(items: Array<{ stock_status: string }>): {
+export interface CartDeliveryItem {
+  stock_status: string;
+  release_date_iso?: string;
+}
+
+export function useCartDeliveryEstimate(items: CartDeliveryItem[]): {
   message: string;
   color: string;
   icon: string;
@@ -249,7 +259,17 @@ export function useCartDeliveryEstimate(items: Array<{ stock_status: string }>):
   const hasItems = items.length > 0;
   const allInstock = hasItems && items.every(i => i.stock_status === 'instock');
   const hasOutofstock = items.some(i => i.stock_status === 'outofstock');
-  const hasBackorder = items.some(i => i.stock_status === 'onbackorder');
+  const backorderItems = items.filter(i => i.stock_status === 'onbackorder');
+  const hasBackorder = backorderItems.length > 0;
+
+  const preorderItems = backorderItems.filter(i =>
+    i.release_date_iso && new Date(i.release_date_iso).getTime() > Date.now()
+  );
+  const inArrivoItems = backorderItems.filter(i =>
+    !i.release_date_iso || new Date(i.release_date_iso).getTime() <= Date.now()
+  );
+  const hasPreorder = preorderItems.length > 0;
+  const hasInArrivo = inArrivoItems.length > 0;
 
   useEffect(() => {
     if (!allInstock || !hasItems) return;
@@ -269,19 +289,45 @@ export function useCartDeliveryEstimate(items: Array<{ stock_status: string }>):
     }
 
     if (hasBackorder) {
-      const hasInstock = items.some(i => i.stock_status === 'instock');
-      if (hasInstock) {
+      const hasInstockToo = items.some(i => i.stock_status === 'instock');
+
+      if (hasInArrivo) {
+        if (hasInstockToo || hasPreorder) {
+          return {
+            message: 'Consegna stimata in 7-10 gg lavorativi (articoli in arrivo)',
+            color: '#FF9500',
+            icon: 'time-outline',
+          };
+        }
         return {
-          message: 'Tempi basati sugli articoli in pre-ordine o in arrivo',
+          message: 'Consegna stimata in 7-10 giorni lavorativi',
           color: '#FF9500',
           icon: 'time-outline',
         };
       }
-      return {
-        message: 'Consegna stimata in 7-10 giorni lavorativi',
-        color: '#FF9500',
-        icon: 'time-outline',
-      };
+
+      if (hasPreorder) {
+        const latestRelease = preorderItems.reduce((latest, item) => {
+          const d = new Date(item.release_date_iso!).getTime();
+          return d > latest ? d : latest;
+        }, 0);
+        const releaseDate = new Date(latestRelease);
+        const deliveryDate = addWorkdays(releaseDate, 3);
+        const formatted = formatDateShortIT(deliveryDate);
+
+        if (hasInstockToo) {
+          return {
+            message: `Consegna stimata entro il ${formatted} (pre-ordine)`,
+            color: '#FF9500',
+            icon: 'time-outline',
+          };
+        }
+        return {
+          message: `Pre-ordine \u00B7 Consegna stimata entro il ${formatted}`,
+          color: '#FF9500',
+          icon: 'time-outline',
+        };
+      }
     }
 
     if (allInstock) {
@@ -316,5 +362,5 @@ export function useCartDeliveryEstimate(items: Array<{ stock_status: string }>):
       color: '#34C759',
       icon: 'cube-outline',
     };
-  }, [hasItems, allInstock, hasOutofstock, hasBackorder, now]);
+  }, [hasItems, allInstock, hasOutofstock, hasBackorder, hasPreorder, hasInArrivo, now]);
 }

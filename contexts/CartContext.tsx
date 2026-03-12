@@ -17,6 +17,7 @@ export interface CartItem {
   image: string;
   quantity: number;
   stock_status: string;
+  release_date_iso?: string;
 }
 
 export interface ToastInfo {
@@ -217,6 +218,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
           i.id === product.id ? { ...i, quantity: i.quantity + quantity } : i
         );
       }
+      const releaseDateIso = (product.meta_data || []).find((m: any) => m.key === 'data_di_rilascio_iso8601')?.value || '';
       return [...prev, {
         id: product.id,
         name: product.name,
@@ -226,6 +228,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         image: product.images?.[0]?.src || '',
         quantity,
         stock_status: product.stock_status,
+        release_date_iso: releaseDateIso || undefined,
       }];
     });
     setToastInfo({
