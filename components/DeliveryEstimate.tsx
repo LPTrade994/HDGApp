@@ -30,7 +30,7 @@ function DeliveryEstimateFull({ stockStatus, releaseDateIso }: { stockStatus: st
           <Ionicons name="close-circle" size={20} color={estimate.color} />
           <View style={styles.textBlock}>
             <Text style={[styles.mainText, { color: estimate.color }]}>
-              {estimate.urgencyMessage}
+              Non disponibile
             </Text>
           </View>
         </View>
@@ -45,7 +45,7 @@ function DeliveryEstimateFull({ stockStatus, releaseDateIso }: { stockStatus: st
           <Ionicons name="time-outline" size={20} color={estimate.color} />
           <View style={styles.textBlock}>
             <Text style={[styles.mainText, { color: estimate.color }]}>
-              Pre-ordine {'\u00B7'} {estimate.shipDateLabel}
+              Pre-ordine {'\u00B7'} Uscita prevista: {estimate.releaseDate}
             </Text>
             <Text style={styles.deliveryText}>
               Consegna stimata entro il {estimate.estimatedDeliveryDate}
