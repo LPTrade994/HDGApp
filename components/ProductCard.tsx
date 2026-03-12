@@ -18,7 +18,7 @@ interface ProductCardProps {
 export default function ProductCard({ product, size = 'medium' }: ProductCardProps) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const { addItem } = useCart();
+  const { addItem, items } = useCart();
   const { isInWishlist, toggleItem } = useWishlist();
   const wishlisted = isInWishlist(product.id);
   const imageUrl = product.images?.[0]?.src || '';
@@ -33,6 +33,10 @@ export default function ProductCard({ product, size = 'medium' }: ProductCardPro
   const releaseDateIso = (product.meta_data || []).find((m: any) => m.key === 'data_di_rilascio_iso8601')?.value || '';
   const isPreorder = stockStatus === 'onbackorder' && !!releaseDateIso && new Date(releaseDateIso).getTime() > Date.now();
   const isInArrivo = stockStatus === 'onbackorder' && !isPreorder;
+
+  const cartItem = items.find(i => i.id === product.id);
+  const cartQty = cartItem ? cartItem.quantity : 0;
+  const inCart = cartQty > 0;
 
   const isSmall = size === 'small';
   const cardWidth = isSmall ? 155 : size === 'large' ? '100%' as any : 175;
@@ -126,15 +130,18 @@ export default function ProductCard({ product, size = 'medium' }: ProductCardPro
             )}
           </View>
           <Pressable
-            style={[styles.addBtn, !isAvailable && styles.addBtnDisabled]}
+            style={[styles.addBtn, inCart && styles.addBtnInCart, !isAvailable && styles.addBtnDisabled]}
             onPress={(e) => {
               e.stopPropagation?.();
               if (isAvailable) animatePress(cartBtnScale, () => addItem(product));
             }}
             disabled={!isAvailable}
           >
-            <Animated.View style={{ transform: [{ scale: cartBtnScale }] }}>
-              <Ionicons name="cart-outline" size={15} color="#fff" />
+            <Animated.View style={[styles.addBtnInner, { transform: [{ scale: cartBtnScale }] }]}>
+              <Ionicons name={inCart ? 'cart' : 'cart-outline'} size={15} color="#fff" />
+              {inCart && (
+                <Text style={styles.cartQtyText}>{cartQty}</Text>
+              )}
             </Animated.View>
           </Pressable>
         </View>
@@ -313,13 +320,28 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     fontFamily: 'Inter_700Bold',
   },
   addBtn: {
-    width: 34,
     height: 34,
+    minWidth: 34,
     borderRadius: 17,
     backgroundColor: colors.accent,
     alignItems: 'center',
     justifyContent: 'center',
     marginLeft: 8,
+    paddingHorizontal: 8,
+  },
+  addBtnInCart: {
+    paddingHorizontal: 10,
+    gap: 4,
+  },
+  addBtnInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  cartQtyText: {
+    color: '#fff',
+    fontSize: 12,
+    fontFamily: 'Inter_700Bold',
   },
   addBtnDisabled: {
     backgroundColor: colors.textTertiary,
