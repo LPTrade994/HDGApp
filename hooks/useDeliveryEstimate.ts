@@ -140,7 +140,7 @@ export function useDeliveryEstimate(
         zoneName: null,
         releaseDate: null,
         estimatedDeliveryDate: null,
-        color: '#FF3B30',
+        color: '#8E8E93',
         icon: 'close-circle',
       };
     }
@@ -220,7 +220,7 @@ export function useDeliveryEstimate(
       const pad = (n: number) => String(n).padStart(2, '0');
       urgencyMessage = `Ordina entro ${countdown.hours}h ${pad(countdown.minutes)}m \u2192 Spedizione oggi!`;
     } else {
-      urgencyMessage = `Spedizione ${shipLabel}`;
+      urgencyMessage = `Ordina entro le 15:00 \u2192 Spedizione ${shipLabel}`;
     }
 
     return {
@@ -268,9 +268,17 @@ export function useCartDeliveryEstimate(items: Array<{ stock_status: string }>):
       };
     }
 
-    if (hasBackorder && !allInstock) {
+    if (hasBackorder) {
+      const hasInstock = items.some(i => i.stock_status === 'instock');
+      if (hasInstock) {
+        return {
+          message: 'Tempi basati sugli articoli in pre-ordine o in arrivo',
+          color: '#FF9500',
+          icon: 'time-outline',
+        };
+      }
       return {
-        message: 'Il carrello contiene articoli in pre-ordine o in arrivo',
+        message: 'Consegna stimata in 7-10 giorni lavorativi',
         color: '#FF9500',
         icon: 'time-outline',
       };
@@ -296,19 +304,11 @@ export function useCartDeliveryEstimate(items: Array<{ stock_status: string }>):
         const nextDay = getNextWorkday(now);
         const label = getShipDayLabel(nextDay, now);
         return {
-          message: `Tutti disponibili \u00B7 Spedizione ${label}`,
+          message: `Ordina entro le 15:00 \u2192 Spedizione ${label}`,
           color: '#34C759',
           icon: 'checkmark-circle',
         };
       }
-    }
-
-    if (hasBackorder) {
-      return {
-        message: 'Il carrello contiene articoli in pre-ordine o in arrivo',
-        color: '#FF9500',
-        icon: 'time-outline',
-      };
     }
 
     return {

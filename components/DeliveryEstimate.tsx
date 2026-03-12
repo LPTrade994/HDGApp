@@ -25,7 +25,7 @@ function DeliveryEstimateFull({ stockStatus, releaseDateIso }: { stockStatus: st
 
   if (estimate.status === 'outofstock') {
     return (
-      <View style={[styles.container, { borderLeftColor: estimate.color }]}>
+      <View style={[styles.container, styles.containerDisabled, { borderLeftColor: estimate.color }]}>
         <View style={styles.mainRow}>
           <Ionicons name="close-circle" size={20} color={estimate.color} />
           <View style={styles.textBlock}>
@@ -118,6 +118,8 @@ function DeliveryEstimateFull({ stockStatus, releaseDateIso }: { stockStatus: st
   );
 }
 
+type CompactIconName = 'flash' | 'checkmark-circle' | 'time-outline' | 'alert-circle' | 'cube-outline';
+
 function DeliveryEstimateCompact({ items }: { items: Array<{ stock_status: string }> }) {
   const { colors } = useTheme();
   const estimate = useCartDeliveryEstimate(items);
@@ -127,7 +129,7 @@ function DeliveryEstimateCompact({ items }: { items: Array<{ stock_status: strin
 
   return (
     <View style={styles.container}>
-      <Ionicons name={estimate.icon as any} size={16} color={estimate.color} />
+      <Ionicons name={estimate.icon as CompactIconName} size={16} color={estimate.color} />
       <Text style={[styles.text, { color: estimate.color }]} numberOfLines={1}>
         {estimate.message}
       </Text>
@@ -149,6 +151,9 @@ const makeFullStyles = (colors: ThemeColors) => StyleSheet.create({
     backgroundColor: colors.inputBg,
     padding: 14,
     gap: 10,
+  },
+  containerDisabled: {
+    opacity: 0.6,
   },
   mainRow: {
     flexDirection: 'row',
