@@ -15,6 +15,7 @@ import { getQueryFn } from '@/lib/query-client';
 import { decodeHtml } from '@/lib/utils';
 import { useRecentlyViewed } from '@/contexts/RecentlyViewedContext';
 import ProductCard from '@/components/ProductCard';
+import DeliveryEstimate from '@/components/DeliveryEstimate';
 
 function useScaleAnimation() {
   const scale = useRef(new Animated.Value(1)).current;
@@ -138,28 +139,6 @@ export default function ProductDetailScreen() {
   const isBackorder = stockStatus === 'onbackorder';
   const isPreorder = isBackorder && !!releaseDateIso && new Date(releaseDateIso).getTime() > Date.now();
   const isInArrivo = isBackorder && !isPreorder;
-
-  const getShippingInfo = () => {
-    if (stockStatus === 'outofstock') {
-      return { icon: 'close-circle' as const, text: 'Prodotto non disponibile', color: colors.error };
-    }
-    if (isPreorder) {
-      const deliveryDate = new Date(releaseDateIso);
-      deliveryDate.setDate(deliveryDate.getDate() + 3);
-      const options: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long', year: 'numeric' };
-      return {
-        icon: 'time-outline' as const,
-        text: `Pre-ordine \u2022 Uscita: ${releaseDate}\nConsegna prevista entro il ${deliveryDate.toLocaleDateString('it-IT', options)}`,
-        color: colors.warning,
-      };
-    }
-    if (isInArrivo) {
-      return { icon: 'cube-outline' as const, text: 'In arrivo \u2022 Consegna prevista in 7-10 giorni lavorativi', color: '#4A9EFF' };
-    }
-    return { icon: 'checkmark-circle' as const, text: 'Disponibile \u2022 Spedizione in 1-3 giorni lavorativi', color: colors.success };
-  };
-
-  const shippingInfo = getShippingInfo();
 
   const parseShortDescription = (html: string): string[] => {
     const items: string[] = [];
@@ -347,17 +326,11 @@ export default function ProductDetailScreen() {
             </Pressable>
           )}
 
-          <View style={[styles.shippingInfo, { borderLeftColor: shippingInfo.color, borderLeftWidth: 3 }]}>
-            <Ionicons name={shippingInfo.icon} size={20} color={shippingInfo.color} />
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.shippingText, { color: shippingInfo.color }]}>
-                {shippingInfo.text}
-              </Text>
-              <Text style={styles.shippingSubtext}>
-                Spedizione gratuita per ordini oltre 39,99 &euro;
-              </Text>
-            </View>
-          </View>
+          <DeliveryEstimate
+            mode="full"
+            stockStatus={stockStatus}
+            releaseDateIso={releaseDateIso}
+          />
 
           {keypoints.length > 0 && (
             <View style={styles.keypointsSection}>
@@ -674,26 +647,6 @@ const makeStyles = (colors: ThemeColors, isDark: boolean) => StyleSheet.create({
     textTransform: 'uppercase',
     letterSpacing: 0.5,
     marginTop: -4,
-  },
-  shippingInfo: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 12,
-    backgroundColor: colors.card,
-    padding: 16,
-    borderRadius: 14,
-    marginTop: 4,
-  },
-  shippingText: {
-    fontSize: 13,
-    fontFamily: 'Inter_500Medium',
-    lineHeight: 20,
-  },
-  shippingSubtext: {
-    fontSize: 12,
-    fontFamily: 'Inter_400Regular',
-    color: colors.textTertiary,
-    marginTop: 4,
   },
   keypointsSection: {
     gap: 10,

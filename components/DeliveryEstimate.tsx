@@ -1,0 +1,213 @@
+import { useMemo } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useTheme } from '@/contexts/ThemeContext';
+import { ThemeColors } from '@/constants/colors';
+import { useDeliveryEstimate, useCartDeliveryEstimate } from '@/hooks/useDeliveryEstimate';
+
+interface DeliveryEstimateFullProps {
+  mode: 'full';
+  stockStatus: string;
+  releaseDateIso?: string;
+}
+
+interface DeliveryEstimateCompactProps {
+  mode: 'compact';
+  items: Array<{ stock_status: string }>;
+}
+
+type DeliveryEstimateProps = DeliveryEstimateFullProps | DeliveryEstimateCompactProps;
+
+function DeliveryEstimateFull({ stockStatus, releaseDateIso }: { stockStatus: string; releaseDateIso?: string }) {
+  const { colors } = useTheme();
+  const estimate = useDeliveryEstimate(stockStatus, releaseDateIso);
+  const styles = useMemo(() => makeFullStyles(colors), [colors]);
+
+  if (estimate.status === 'outofstock') {
+    return (
+      <View style={[styles.container, { borderLeftColor: estimate.color }]}>
+        <View style={styles.mainRow}>
+          <Ionicons name="close-circle" size={20} color={estimate.color} />
+          <View style={styles.textBlock}>
+            <Text style={[styles.mainText, { color: estimate.color }]}>
+              {estimate.urgencyMessage}
+            </Text>
+          </View>
+        </View>
+      </View>
+    );
+  }
+
+  if (estimate.status === 'preorder') {
+    return (
+      <View style={[styles.container, { borderLeftColor: estimate.color }]}>
+        <View style={styles.mainRow}>
+          <Ionicons name="time-outline" size={20} color={estimate.color} />
+          <View style={styles.textBlock}>
+            <Text style={[styles.mainText, { color: estimate.color }]}>
+              Pre-ordine {'\u00B7'} {estimate.shipDateLabel}
+            </Text>
+            <Text style={styles.deliveryText}>
+              Consegna stimata entro il {estimate.estimatedDeliveryDate}
+            </Text>
+          </View>
+        </View>
+        <View style={styles.badgeRow}>
+          <View style={[styles.badge, { backgroundColor: 'rgba(255,149,0,0.1)' }]}>
+            <Ionicons name="lock-closed-outline" size={12} color={estimate.color} />
+            <Text style={[styles.badgeText, { color: estimate.color }]}>Prenota ora e garantisci la tua copia</Text>
+          </View>
+        </View>
+        <Text style={styles.freeShippingHint}>
+          Spedizione gratuita per ordini oltre 39,99 €
+        </Text>
+      </View>
+    );
+  }
+
+  if (estimate.status === 'inarrivo') {
+    return (
+      <View style={[styles.container, { borderLeftColor: estimate.color }]}>
+        <View style={styles.mainRow}>
+          <Ionicons name="cube-outline" size={20} color={estimate.color} />
+          <View style={styles.textBlock}>
+            <Text style={[styles.mainText, { color: estimate.color }]}>
+              In arrivo {'\u00B7'} Consegna prevista in 7-10 gg lavorativi
+            </Text>
+          </View>
+        </View>
+        <View style={styles.badgeRow}>
+          <View style={[styles.badge, { backgroundColor: 'rgba(74,158,255,0.1)' }]}>
+            <Ionicons name="cart-outline" size={12} color={estimate.color} />
+            <Text style={[styles.badgeText, { color: estimate.color }]}>Ordina ora per assicurarti la disponibilità</Text>
+          </View>
+        </View>
+        <Text style={styles.freeShippingHint}>
+          Spedizione gratuita per ordini oltre 39,99 €
+        </Text>
+      </View>
+    );
+  }
+
+  return (
+    <View style={[styles.container, { borderLeftColor: estimate.color }]}>
+      <View style={styles.mainRow}>
+        <Ionicons name={estimate.canShipToday ? 'flash' : 'checkmark-circle'} size={20} color={estimate.color} />
+        <View style={styles.textBlock}>
+          <Text style={[styles.mainText, { color: estimate.canShipToday ? estimate.color : colors.text }]}>
+            {estimate.urgencyMessage}
+          </Text>
+          {estimate.deliveryWindow ? (
+            <Text style={styles.deliveryText}>
+              Consegna prevista: {estimate.deliveryWindow}
+              {estimate.zoneName ? ` (${estimate.zoneName})` : ''}
+            </Text>
+          ) : null}
+        </View>
+      </View>
+      <View style={styles.badgeRow}>
+        <View style={[styles.badge, { backgroundColor: 'rgba(52,199,89,0.1)' }]}>
+          <Ionicons name="rocket-outline" size={12} color={estimate.color} />
+          <Text style={[styles.badgeText, { color: estimate.color }]}>Logistica propria {'\u00B7'} Spedizione rapida</Text>
+        </View>
+      </View>
+      <Text style={styles.freeShippingHint}>
+        Spedizione gratuita per ordini oltre 39,99 €
+      </Text>
+    </View>
+  );
+}
+
+function DeliveryEstimateCompact({ items }: { items: Array<{ stock_status: string }> }) {
+  const { colors } = useTheme();
+  const estimate = useCartDeliveryEstimate(items);
+  const styles = useMemo(() => makeCompactStyles(colors), [colors]);
+
+  if (!estimate.message) return null;
+
+  return (
+    <View style={styles.container}>
+      <Ionicons name={estimate.icon as any} size={16} color={estimate.color} />
+      <Text style={[styles.text, { color: estimate.color }]} numberOfLines={1}>
+        {estimate.message}
+      </Text>
+    </View>
+  );
+}
+
+export default function DeliveryEstimate(props: DeliveryEstimateProps) {
+  if (props.mode === 'compact') {
+    return <DeliveryEstimateCompact items={props.items} />;
+  }
+  return <DeliveryEstimateFull stockStatus={props.stockStatus} releaseDateIso={props.releaseDateIso} />;
+}
+
+const makeFullStyles = (colors: ThemeColors) => StyleSheet.create({
+  container: {
+    borderLeftWidth: 3,
+    borderRadius: 12,
+    backgroundColor: colors.inputBg,
+    padding: 14,
+    gap: 10,
+  },
+  mainRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+  },
+  textBlock: {
+    flex: 1,
+    gap: 3,
+  },
+  mainText: {
+    fontSize: 14,
+    fontFamily: 'Inter_600SemiBold',
+    lineHeight: 20,
+  },
+  deliveryText: {
+    fontSize: 13,
+    fontFamily: 'Inter_400Regular',
+    color: colors.textSecondary,
+    lineHeight: 18,
+  },
+  badgeRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  badge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+  },
+  badgeText: {
+    fontSize: 11,
+    fontFamily: 'Inter_500Medium',
+  },
+  freeShippingHint: {
+    fontSize: 11,
+    fontFamily: 'Inter_400Regular',
+    color: colors.textTertiary,
+  },
+});
+
+const makeCompactStyles = (colors: ThemeColors) => StyleSheet.create({
+  container: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: colors.inputBg,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginBottom: 8,
+  },
+  text: {
+    flex: 1,
+    fontSize: 13,
+    fontFamily: 'Inter_600SemiBold',
+  },
+});

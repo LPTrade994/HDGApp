@@ -14,6 +14,7 @@ import { decodeHtml } from '@/lib/utils';
 import { apiRequest, getQueryFn } from '@/lib/query-client';
 import ProductCard from '@/components/ProductCard';
 import { useTheme } from '@/contexts/ThemeContext';
+import DeliveryEstimate from '@/components/DeliveryEstimate';
 
 const EXPRESS_GATEWAYS = ['revolut_payment_request', 'ppcp-gateway'];
 
@@ -335,6 +336,7 @@ export default function CartScreen() {
             ListFooterComponent={<CrossSellSection cartItemIds={cartItemIds} />}
           />
           <View style={[styles.footer, { paddingBottom: bottomPadding + 90 }]}>
+            <DeliveryEstimate mode="compact" items={items} />
             <View style={styles.summaryRow}>
               <Text style={styles.summaryLabel}>Subtotale ({itemCount} articoli)</Text>
               <Text style={styles.summaryValue}>{total.toFixed(2)} &euro;</Text>

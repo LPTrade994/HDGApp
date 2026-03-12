@@ -51,6 +51,12 @@ The application is built with Expo (React Native) for the frontend and an Expres
     - **Loyalty Program Management:** Admin panel section "Carta Fedeltà" — configure cashback %, points_per_euro, euro_per_point, min_points_redeem, max_cashback_per_order, toggle program active. View stats (total points issued, cashback paid, active customers). Manual point adjustments per customer with mandatory note. Top customers table. API: `GET/PUT /api/admin/loyalty/settings`, `GET /api/admin/loyalty/stats`, `GET /api/admin/loyalty/customers`, `POST /api/admin/loyalty/adjust`.
 - **Public API:** Exposes `/api/app-config` for the mobile app to fetch dynamic content including `home_sections` configuration.
 
+## Delivery Estimate System
+- **Hook:** `hooks/useDeliveryEstimate.ts` — `useDeliveryEstimate(stockStatus, releaseDateIso)` for single product, `useCartDeliveryEstimate(items)` for cart-level aggregate.
+- **Component:** `components/DeliveryEstimate.tsx` — Reusable component with `mode="full"` (product detail) and `mode="compact"` (cart footer).
+- **Logic:** Live countdown to 15:00 cutoff for same-day shipping, zone-based delivery windows from customer CAP (Nord 1-2gg, Centro 2-3gg, Sud 3-4gg, Isole 4-5gg), weekend handling, four product states (instock/preorder/inarrivo/outofstock).
+- **Integration:** Product detail page (`app/product/[id].tsx`) and cart footer (`app/(tabs)/cart.tsx`).
+
 ## Recent Changes
 - **Loyalty Redesign (no cashback)**: Rimosso completamente il cashback dal sistema fedeltà. Numero carta semplificato da 16 cifre a formato HD-XXXX (4 caratteri alfanumerici). Card front mostra "CODICE MEMBRO" con codice visibile e prominente, rimosso chip icon stile carta di credito. Card back mostra saldo punti, livello e moltiplicatore. Admin: campo ricerca carta per codice o Customer ID, intestazione "Codice membro". Pagina prodotto: banner punti fedeltà tra prezzo e pulsante acquisto mostra "+X pt · vale €Y" con link alla carta. Storico fedeltà ha solo tab Punti e Riscatti.
 
