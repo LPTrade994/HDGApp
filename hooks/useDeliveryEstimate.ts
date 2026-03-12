@@ -170,7 +170,9 @@ export function useDeliveryEstimate(
 
     let countdown: { hours: number; minutes: number; seconds: number } | null = null;
     if (canShipToday) {
-      const totalSecondsLeft = (cutoffHour - currentHour - 1) * 3600 + (59 - currentMinute) * 60 + (59 - currentSecond);
+      const cutoffTime = new Date(now);
+      cutoffTime.setHours(cutoffHour, 0, 0, 0);
+      const totalSecondsLeft = Math.max(0, Math.floor((cutoffTime.getTime() - now.getTime()) / 1000));
       countdown = {
         hours: Math.floor(totalSecondsLeft / 3600),
         minutes: Math.floor((totalSecondsLeft % 3600) / 60),
@@ -307,7 +309,9 @@ export function useCartDeliveryEstimate(items: CartDeliveryItem[]): {
       const canShipToday = todayIsWorkday && beforeCutoff;
 
       if (canShipToday) {
-        const totalSecondsLeft = (cutoffHour - now.getHours() - 1) * 3600 + (59 - now.getMinutes()) * 60 + (59 - now.getSeconds());
+        const cutoffTime = new Date(now);
+        cutoffTime.setHours(cutoffHour, 0, 0, 0);
+        const totalSecondsLeft = Math.max(0, Math.floor((cutoffTime.getTime() - now.getTime()) / 1000));
         const h = Math.floor(totalSecondsLeft / 3600);
         const m = Math.floor((totalSecondsLeft % 3600) / 60);
         const pad = (n: number) => String(n).padStart(2, '0');
