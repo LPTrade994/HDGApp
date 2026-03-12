@@ -47,8 +47,11 @@ function getZoneFromCap(cap: string): { zone: string; minDays: number; maxDays: 
   if (sudPrefixes.includes(num)) return { zone: 'Sud Italia', minDays: 3, maxDays: 4 };
   if (isolePrefixes.includes(num)) return { zone: 'Sicilia', minDays: 4, maxDays: 5 };
 
-  const firstTwo = parseInt(cap.substring(0, 2), 10);
-  if (firstTwo >= 7 && firstTwo <= 9) return { zone: 'Sardegna', minDays: 4, maxDays: 5 };
+  if (num === 0 || num === 1 || num === 2 || num === 3 || num === 4 || num === 5 || num === 6) {
+    const firstTwo = parseInt(cap.substring(0, 2), 10);
+    if (firstTwo >= 0 && firstTwo <= 6) return { zone: 'Lazio', minDays: 2, maxDays: 3 };
+    if (firstTwo >= 7 && firstTwo <= 9) return { zone: 'Sardegna', minDays: 4, maxDays: 5 };
+  }
 
   return { zone: '', minDays: 1, maxDays: 3 };
 }
@@ -215,9 +218,9 @@ export function useDeliveryEstimate(
     if (!cap || !zone.zone) {
       deliveryWindow = '1-3 giorni lavorativi';
     } else if (zone.minDays === zone.maxDays) {
-      deliveryWindow = formatDateShortIT(deliveryMin);
+      deliveryWindow = `${zone.minDays} giorno lavorativo`;
     } else {
-      deliveryWindow = `${formatDateShortIT(deliveryMin)} - ${formatDateShortIT(deliveryMax)}`;
+      deliveryWindow = `${zone.minDays}-${zone.maxDays} giorni lavorativi`;
     }
 
     let urgencyMessage: string;
