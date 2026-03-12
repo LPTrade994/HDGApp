@@ -19,39 +19,14 @@ interface DeliveryEstimate {
 
 function getZoneFromCap(cap: string): { zone: string; minDays: number; maxDays: number } {
   if (!cap || cap.length < 2) return { zone: '', minDays: 1, maxDays: 3 };
-  const prefix = cap.substring(0, 2);
-  const num = parseInt(prefix, 10);
+  const num = parseInt(cap.substring(0, 2), 10);
 
-  const nordPrefixes = [
-    10, 11, 12, 13, 14, 15, 16, 17, 18, 19,
-    20, 21, 22, 23, 24, 25, 26, 27, 28, 29,
-    30, 31, 32, 33, 34, 35, 36, 37, 38, 39,
-    40, 41, 42, 43, 44, 45, 46, 47, 48, 49,
-  ];
-  const centroPrefixes = [
-    50, 51, 52, 53, 54, 55, 56, 57, 58, 59,
-    60, 61, 62, 63, 64, 65, 66, 67,
-  ];
-  const sudPrefixes = [
-    70, 71, 72, 73, 74, 75, 76,
-    80, 81, 82, 83, 84, 85, 86, 87, 88, 89,
-  ];
-  const isolePrefixes = [
-    90, 91, 92, 93, 94, 95, 96, 97, 98,
-    // Sardegna 07, 08, 09
-  ];
-  const sardegnaPrefixes = [7, 8, 9];
-
-  if (nordPrefixes.includes(num)) return { zone: 'Nord Italia', minDays: 1, maxDays: 2 };
-  if (centroPrefixes.includes(num)) return { zone: 'Centro Italia', minDays: 2, maxDays: 3 };
-  if (sudPrefixes.includes(num)) return { zone: 'Sud Italia', minDays: 3, maxDays: 4 };
-  if (isolePrefixes.includes(num)) return { zone: 'Sicilia', minDays: 4, maxDays: 5 };
-
-  if (num === 0 || num === 1 || num === 2 || num === 3 || num === 4 || num === 5 || num === 6) {
-    const firstTwo = parseInt(cap.substring(0, 2), 10);
-    if (firstTwo >= 0 && firstTwo <= 6) return { zone: 'Lazio', minDays: 2, maxDays: 3 };
-    if (firstTwo >= 7 && firstTwo <= 9) return { zone: 'Sardegna', minDays: 4, maxDays: 5 };
-  }
+  if (num >= 0 && num <= 6) return { zone: 'Centro Italia', minDays: 2, maxDays: 3 };
+  if (num >= 7 && num <= 9) return { zone: 'Isole', minDays: 4, maxDays: 5 };
+  if (num >= 10 && num <= 49) return { zone: 'Nord Italia', minDays: 1, maxDays: 2 };
+  if (num >= 50 && num <= 67) return { zone: 'Centro Italia', minDays: 2, maxDays: 3 };
+  if ((num >= 70 && num <= 76) || (num >= 80 && num <= 89)) return { zone: 'Sud Italia', minDays: 3, maxDays: 4 };
+  if (num >= 90 && num <= 98) return { zone: 'Isole', minDays: 4, maxDays: 5 };
 
   return { zone: '', minDays: 1, maxDays: 3 };
 }
