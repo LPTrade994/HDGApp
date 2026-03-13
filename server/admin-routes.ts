@@ -873,7 +873,8 @@ export function registerAdminRoutes(app: Express) {
         [id, message.trim()]
       );
 
-      const nextStatus = new_status || 'in_progress';
+      const validReplyStatuses = ['open', 'in_progress', 'waiting_for_customer', 'closed'];
+      const nextStatus = validReplyStatuses.includes(new_status) ? new_status : 'in_progress';
       await pool.query(
         `UPDATE support_tickets SET status = $1, updated_at = NOW() WHERE id = $2`,
         [nextStatus, id]
