@@ -24,6 +24,7 @@ const CATEGORY_LABELS: Record<string, string> = {
 const STATUS_CONFIG: Record<string, { label: string; color: string }> = {
   open: { label: 'Aperto', color: '#EE3124' },
   in_progress: { label: 'In lavorazione', color: '#FF9500' },
+  waiting_for_customer: { label: 'In attesa di risposta', color: '#3B82F6' },
   closed: { label: 'Chiuso', color: '#34C759' },
 };
 
@@ -137,6 +138,12 @@ export default function MyTicketsScreen() {
                       {ticket.last_sender_type === 'admin' && ticket.status !== 'closed' && (
                         <View style={styles.newReplyBadge}>
                           <Text style={styles.newReplyText}>Nuova risposta</Text>
+                        </View>
+                      )}
+                      {ticket.last_sender_type === 'ai' && ticket.status !== 'closed' && (
+                        <View style={styles.aiBadge}>
+                          <Ionicons name="sparkles" size={10} color="#fff" />
+                          <Text style={styles.newReplyText}>Assistente AI</Text>
                         </View>
                       )}
                     </View>
@@ -255,6 +262,16 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: 10,
     fontFamily: 'Inter_700Bold',
     color: '#fff',
+  },
+  aiBadge: {
+    backgroundColor: '#6C5CE7',
+    borderRadius: 8,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    marginLeft: 4,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
   },
   emptyState: {
     flex: 1,

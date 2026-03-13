@@ -77,6 +77,7 @@ tr:last-child td{border-bottom:none}
 .badge-green{background:rgba(52,199,89,.15);color:var(--success)}
 .badge-red{background:rgba(255,59,48,.15);color:#FF3B30}
 .badge-yellow{background:rgba(255,149,0,.15);color:var(--warning)}
+.badge-blue{background:rgba(59,130,246,.15);color:#3B82F6}
 
 /* Toast */
 .toast{position:fixed;bottom:24px;right:24px;background:var(--card2);border:1px solid var(--border);border-radius:10px;padding:14px 20px;z-index:300;font-size:14px;animation:slideUp .3s ease;max-width:360px}
@@ -438,6 +439,7 @@ tr:last-child td{border-bottom:none}
               <option value="all">Tutti</option>
               <option value="open">Aperti</option>
               <option value="in_progress">In lavorazione</option>
+              <option value="waiting_for_customer">In attesa cliente</option>
               <option value="closed">Chiusi</option>
             </select>
             <button class="btn-secondary btn-sm btn-icon" onclick="loadTickets()">
@@ -465,6 +467,7 @@ tr:last-child td{border-bottom:none}
             <select id="tmodal-status-select" onchange="changeTicketStatus()" style="width:auto;padding:6px 10px;font-size:13px">
               <option value="open">Aperto</option>
               <option value="in_progress">In lavorazione</option>
+              <option value="waiting_for_customer">In attesa cliente</option>
               <option value="closed">Chiuso</option>
             </select>
             <button class="btn-secondary btn-sm" onclick="closeTicketModal()">✕</button>
@@ -476,6 +479,7 @@ tr:last-child td{border-bottom:none}
           <div style="display:flex;gap:8px;justify-content:flex-end">
             <select id="tmodal-reply-status" style="width:auto;padding:6px 10px;font-size:13px">
               <option value="in_progress">Segna: In lavorazione</option>
+              <option value="waiting_for_customer">Segna: In attesa cliente</option>
               <option value="open">Segna: Aperto</option>
               <option value="closed">Segna: Chiuso</option>
             </select>
@@ -1653,6 +1657,7 @@ let currentTicketId = null;
 const TICKET_STATUS_CFG = {
   open: { label: 'Aperto', cls: 'badge-red' },
   in_progress: { label: 'In lavorazione', cls: 'badge-yellow' },
+  waiting_for_customer: { label: 'In attesa cliente', cls: 'badge-blue' },
   closed: { label: 'Chiuso', cls: 'badge-green' },
 };
 
@@ -1692,6 +1697,7 @@ async function initTickets() {
       grid.innerHTML = `
         <div class="stat-card"><div class="value" style="color:#EE3124">${stats.open_count}</div><div class="label">Aperti</div></div>
         <div class="stat-card"><div class="value" style="color:#FF9500">${stats.in_progress_count}</div><div class="label">In lavorazione</div></div>
+        <div class="stat-card"><div class="value" style="color:#3B82F6">${stats.waiting_count || 0}</div><div class="label">In attesa cliente</div></div>
         <div class="stat-card"><div class="value" style="color:#34C759">${stats.closed_count}</div><div class="label">Chiusi</div></div>
         <div class="stat-card"><div class="value">${stats.this_week}</div><div class="label">Questa settimana</div></div>
       `;
@@ -1717,6 +1723,10 @@ async function loadTicketStats() {
       <div class="stat-card">
         <div class="value" style="color:#FF9500">${stats.in_progress_count}</div>
         <div class="label">In lavorazione</div>
+      </div>
+      <div class="stat-card">
+        <div class="value" style="color:#3B82F6">${stats.waiting_count || 0}</div>
+        <div class="label">In attesa cliente</div>
       </div>
       <div class="stat-card">
         <div class="value" style="color:#34C759">${stats.closed_count}</div>
@@ -1769,6 +1779,7 @@ async function loadTickets() {
             const cat = TICKET_CATEGORY_LABELS[t.category] || t.category;
             const date = new Date(t.created_at).toLocaleDateString('it-IT', {day:'2-digit',month:'short',year:'numeric'});
             const hasUnread = t.last_sender_type === 'user';
+            const lastIsAI = t.last_sender_type === 'ai';
             return `
               <tr style="${hasUnread && t.status !== 'closed' ? 'background:rgba(238,49,36,0.05)' : ''}">
                 <td style="font-weight:600;color:var(--accent)">#${t.id}</td>
@@ -1779,6 +1790,7 @@ async function loadTickets() {
                 <td style="max-width:220px">
                   <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px" title="${esc(t.subject)}">${esc(t.subject)}</div>
                   ${hasUnread && t.status !== 'closed' ? '<div style="font-size:11px;color:var(--accent);font-weight:600;margin-top:2px">● Risposta in attesa</div>' : ''}
+                  ${lastIsAI ? '<div style="font-size:11px;color:#6C5CE7;font-weight:600;margin-top:2px">🤖 Risposta AI inviata</div>' : ''}
                 </td>
                 <td><span style="font-size:12px;color:var(--text2)">${esc(cat)}</span></td>
                 <td><span class="badge ${sc.cls}">${sc.label}</span></td>
@@ -1829,11 +1841,17 @@ async function openTicketModal(ticketId) {
     }
     messagesEl.innerHTML = ticket.messages.map(msg => {
       const isAdmin = msg.sender_type === 'admin';
+      const isAI = msg.sender_type === 'ai';
+      const isLeft = isAdmin || isAI;
       const time = new Date(msg.created_at).toLocaleDateString('it-IT', {day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
+      const senderLabel = isAI ? '🤖 Assistente AI' : (isAdmin ? 'HDGaming Support' : esc(msg.sender_name));
+      const bgColor = isAI ? '#6C5CE7' : (isAdmin ? 'var(--card2)' : 'var(--accent)');
+      const textColor = isAI ? '#fff' : (isAdmin ? 'var(--text)' : '#fff');
+      const borderRadius = isLeft ? '4px 14px 14px 14px' : '14px 14px 4px 14px';
       return `
-        <div style="display:flex;flex-direction:column;align-items:${isAdmin ? 'flex-start' : 'flex-end'};gap:3px">
-          <div style="font-size:11px;color:var(--text3);padding:0 6px">${isAdmin ? 'HDGaming Support' : esc(msg.sender_name)} · ${time}</div>
-          <div style="max-width:85%;background:${isAdmin ? 'var(--card2)' : 'var(--accent)'};color:${isAdmin ? 'var(--text)' : '#fff'};border-radius:${isAdmin ? '4px 14px 14px 14px' : '14px 14px 4px 14px'};padding:10px 14px;font-size:14px;line-height:1.5;word-break:break-word">${esc(msg.message).replace(/\n/g,'<br>')}</div>
+        <div style="display:flex;flex-direction:column;align-items:${isLeft ? 'flex-start' : 'flex-end'};gap:3px">
+          <div style="font-size:11px;color:var(--text3);padding:0 6px">${senderLabel} · ${time}</div>
+          <div style="max-width:85%;background:${bgColor};color:${textColor};border-radius:${borderRadius};padding:10px 14px;font-size:14px;line-height:1.5;word-break:break-word">${esc(msg.message).replace(/\n/g,'<br>')}</div>
         </div>
       `;
     }).join('');

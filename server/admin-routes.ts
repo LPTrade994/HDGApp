@@ -747,6 +747,7 @@ export function registerAdminRoutes(app: Express) {
         SELECT
           COUNT(*) FILTER (WHERE status = 'open') AS open_count,
           COUNT(*) FILTER (WHERE status = 'in_progress') AS in_progress_count,
+          COUNT(*) FILTER (WHERE status = 'waiting_for_customer') AS waiting_count,
           COUNT(*) FILTER (WHERE status = 'closed') AS closed_count,
           COUNT(*) AS total_count,
           COUNT(*) FILTER (WHERE created_at >= NOW() - INTERVAL '7 days') AS this_week
@@ -802,7 +803,7 @@ export function registerAdminRoutes(app: Express) {
     try {
       const { id } = req.params;
       const { status } = req.body;
-      const validStatuses = ['open', 'in_progress', 'closed'];
+      const validStatuses = ['open', 'in_progress', 'waiting_for_customer', 'closed'];
       if (!validStatuses.includes(status)) {
         return res.status(400).json({ error: 'Stato non valido' });
       }

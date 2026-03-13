@@ -1281,6 +1281,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
         [ticket.id, customer_name || "Utente", message.trim()]
       );
 
+      let aiReplyGenerated = false;
+      try {
+        const { generateTicketReply } = await import('./ai-service');
+        const aiReply = await generateTicketReply(
+          {
+            subject: subject.trim(),
+            category: cat,
+            customerName: customer_name || "Utente",
+            orderNumber: order_number || null,
+          },
+          message.trim()
+        );
+        if (aiReply) {
+          await pool.query(
+            `INSERT INTO ticket_messages (ticket_id, sender_type, sender_name, message)
+             VALUES ($1, 'ai', 'Assistente AI', $2)`,
+            [ticket.id, aiReply]
+          );
+          await pool.query(
+            `UPDATE support_tickets SET status = 'waiting_for_customer', updated_at = NOW() WHERE id = $1`,
+            [ticket.id]
+          );
+          aiReplyGenerated = true;
+        }
+      } catch (aiError) {
+        console.error('AI auto-reply error (non-blocking):', aiError);
+      }
+
       if (customer_id) {
         try {
           const tokensResult = await pool.query(
@@ -1291,11 +1319,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
             .map((r: any) => r.token)
             .filter((t: string) => expoServer.isExpoPushToken(t));
           if (validTokens.length > 0) {
+            const notifBody = aiReplyGenerated
+              ? `Il tuo ticket "${subject.trim()}" ha ricevuto una risposta automatica. Controlla i dettagli nell'app!`
+              : `Il tuo ticket "${subject.trim()}" è stato ricevuto. Ti risponderemo al più presto!`;
             const messages = validTokens.map((token: string) => ({
               to: token,
               sound: 'default' as const,
               title: 'Ticket ricevuto',
-              body: `Il tuo ticket "${subject.trim()}" è stato ricevuto. Ti risponderemo al più presto!`,
+              body: notifBody,
               data: { type: 'ticket_created', ticketId: String(ticket.id) },
             }));
             const chunks = expoServer.chunkPushNotifications(messages);
@@ -1306,7 +1337,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         } catch {}
       }
 
-      res.json({ success: true, ticket });
+      const updatedTicket = aiReplyGenerated
+        ? (await pool.query(`SELECT * FROM support_tickets WHERE id = $1`, [ticket.id])).rows[0]
+        : ticket;
+      res.json({ success: true, ticket: updatedTicket });
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }

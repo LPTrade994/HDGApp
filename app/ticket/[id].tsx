@@ -24,6 +24,7 @@ const CATEGORY_LABELS: Record<string, string> = {
 const STATUS_CONFIG: Record<string, { label: string; color: string }> = {
   open: { label: 'Aperto', color: '#EE3124' },
   in_progress: { label: 'In lavorazione', color: '#FF9500' },
+  waiting_for_customer: { label: 'In attesa di risposta', color: '#3B82F6' },
   closed: { label: 'Chiuso', color: '#34C759' },
 };
 
@@ -190,21 +191,31 @@ export default function TicketDetailScreen() {
 
         {(ticket.messages || []).map((msg: any) => {
           const isAdmin = msg.sender_type === 'admin';
+          const isAI = msg.sender_type === 'ai';
+          const isLeft = isAdmin || isAI;
           return (
-            <View key={msg.id} style={[styles.messageWrapper, isAdmin ? styles.messageWrapperLeft : styles.messageWrapperRight]}>
-              {isAdmin && (
-                <View style={styles.adminAvatar}>
-                  <Ionicons name="headset" size={14} color="#fff" />
+            <View key={msg.id} style={[styles.messageWrapper, isLeft ? styles.messageWrapperLeft : styles.messageWrapperRight]}>
+              {isLeft && (
+                <View style={[styles.adminAvatar, isAI && styles.aiAvatar]}>
+                  <Ionicons name={isAI ? 'sparkles' : 'headset'} size={14} color="#fff" />
                 </View>
               )}
-              <View style={[styles.messageBubble, isAdmin ? styles.bubbleAdmin : styles.bubbleUser]}>
-                {isAdmin && (
+              <View style={[styles.messageBubble, isAI ? styles.bubbleAI : (isAdmin ? styles.bubbleAdmin : styles.bubbleUser)]}>
+                {isAI && (
+                  <View style={styles.aiBadgeRow}>
+                    <View style={styles.aiBadge}>
+                      <Ionicons name="sparkles" size={10} color="#fff" />
+                      <Text style={styles.aiBadgeText}>Assistente AI</Text>
+                    </View>
+                  </View>
+                )}
+                {isAdmin && !isAI && (
                   <Text style={styles.senderName}>HDGaming Support</Text>
                 )}
-                <Text style={[styles.messageText, isAdmin ? styles.messageTextAdmin : styles.messageTextUser]}>
+                <Text style={[styles.messageText, isLeft ? (isAI ? styles.messageTextAI : styles.messageTextAdmin) : styles.messageTextUser]}>
                   {msg.message}
                 </Text>
-                <Text style={[styles.messageTime, isAdmin ? { color: colors.textTertiary } : { color: 'rgba(255,255,255,0.6)' }]}>
+                <Text style={[styles.messageTime, isLeft ? { color: isAI ? 'rgba(255,255,255,0.6)' : colors.textTertiary } : { color: 'rgba(255,255,255,0.6)' }]}>
                   {formatTime(msg.created_at)}
                 </Text>
               </View>
@@ -315,6 +326,9 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     justifyContent: 'center',
     flexShrink: 0,
   },
+  aiAvatar: {
+    backgroundColor: '#6C5CE7',
+  },
   messageBubble: {
     borderRadius: 16,
     paddingHorizontal: 14,
@@ -325,9 +339,31 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     backgroundColor: colors.card,
     borderBottomLeftRadius: 4,
   },
+  bubbleAI: {
+    backgroundColor: '#6C5CE7',
+    borderBottomLeftRadius: 4,
+  },
   bubbleUser: {
     backgroundColor: colors.accent,
     borderBottomRightRadius: 4,
+  },
+  aiBadgeRow: {
+    flexDirection: 'row',
+    marginBottom: 2,
+  },
+  aiBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 8,
+  },
+  aiBadgeText: {
+    fontSize: 10,
+    fontFamily: 'Inter_700Bold',
+    color: '#fff',
   },
   senderName: {
     fontSize: 11,
@@ -341,6 +377,7 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     lineHeight: 21,
   },
   messageTextAdmin: { color: colors.text },
+  messageTextAI: { color: '#fff' },
   messageTextUser: { color: '#fff' },
   messageTime: {
     fontSize: 10,
