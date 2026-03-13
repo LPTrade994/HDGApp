@@ -1,6 +1,6 @@
 const AI_TIMEOUT_MS = 20000;
 const RETRY_DELAY_MS = 4000;
-const GEMINI_MODEL = 'gemini-2.0-flash';
+const GEMINI_MODEL = 'gemini-2.5-flash';
 
 const SYSTEM_PROMPT = `Sei un assistente di supporto clienti di primo livello per HDGaming.it, un e-commerce specializzato in videogiochi, console, accessori gaming e informatica.
 
