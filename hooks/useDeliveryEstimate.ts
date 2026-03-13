@@ -1,4 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { getQueryFn } from '@/lib/query-client';
 import { useAuth } from '@/contexts/AuthContext';
 
 type ProductStatus = 'instock' | 'preorder' | 'inarrivo' | 'outofstock';
@@ -82,6 +84,8 @@ export function useDeliveryEstimate(
 ): DeliveryEstimate {
   const { customer } = useAuth();
   const [now, setNow] = useState(() => new Date());
+  const appConfig = useQuery({ queryKey: ['/api/app-config'], queryFn: getQueryFn({ on401: 'returnNull' }), staleTime: 5 * 60 * 1000 });
+  const cutoffHour: number = (appConfig.data as any)?.settings?.shipping_cutoff_hour?.value ?? 15;
 
   const cap = customer?.shipping?.postcode || customer?.billing?.postcode || '';
 
@@ -160,7 +164,6 @@ export function useDeliveryEstimate(
       };
     }
 
-    const cutoffHour = 15;
     const currentHour = now.getHours();
     const currentMinute = now.getMinutes();
     const currentSecond = now.getSeconds();
@@ -205,7 +208,7 @@ export function useDeliveryEstimate(
       const pad = (n: number) => String(n).padStart(2, '0');
       urgencyMessage = `Ordina entro ${countdown.hours}h ${pad(countdown.minutes)}m \u2192 Spedizione oggi!`;
     } else {
-      urgencyMessage = `Ordina entro le 15:00 \u2192 Spedizione ${shipLabel}`;
+      urgencyMessage = `Ordina entro le ${String(cutoffHour).padStart(2, '0')}:00 \u2192 Spedizione ${shipLabel}`;
     }
 
     return {
@@ -221,7 +224,7 @@ export function useDeliveryEstimate(
       color: canShipToday ? '#34C759' : '#34C759',
       icon: 'checkmark-circle',
     };
-  }, [productStatus, releaseDateIso, now, cap]);
+  }, [productStatus, releaseDateIso, now, cap, cutoffHour]);
 }
 
 export interface CartDeliveryItem {
@@ -235,6 +238,8 @@ export function useCartDeliveryEstimate(items: CartDeliveryItem[]): {
   icon: string;
 } {
   const [now, setNow] = useState(() => new Date());
+  const appConfig = useQuery({ queryKey: ['/api/app-config'], queryFn: getQueryFn({ on401: 'returnNull' }), staleTime: 5 * 60 * 1000 });
+  const cutoffHour: number = (appConfig.data as any)?.settings?.shipping_cutoff_hour?.value ?? 15;
 
   const hasItems = items.length > 0;
   const allInstock = hasItems && items.every(i => i.stock_status === 'instock');
@@ -303,7 +308,6 @@ export function useCartDeliveryEstimate(items: CartDeliveryItem[]): {
     }
 
     if (allInstock) {
-      const cutoffHour = 15;
       const todayIsWorkday = isWeekday(now);
       const beforeCutoff = now.getHours() < cutoffHour;
       const canShipToday = todayIsWorkday && beforeCutoff;
@@ -324,7 +328,7 @@ export function useCartDeliveryEstimate(items: CartDeliveryItem[]): {
         const nextDay = getNextWorkday(now);
         const label = getShipDayLabel(nextDay, now);
         return {
-          message: `Ordina entro le 15:00 \u2192 Spedizione ${label}`,
+          message: `Ordina entro le ${String(cutoffHour).padStart(2, '0')}:00 \u2192 Spedizione ${label}`,
           color: '#34C759',
           icon: 'checkmark-circle',
         };
@@ -336,5 +340,5 @@ export function useCartDeliveryEstimate(items: CartDeliveryItem[]): {
       color: '#34C759',
       icon: 'cube-outline',
     };
-  }, [hasItems, allInstock, hasOutofstock, hasBackorder, hasPreorder, hasInArrivo, items, now]);
+  }, [hasItems, allInstock, hasOutofstock, hasBackorder, hasPreorder, hasInArrivo, items, now, cutoffHour]);
 }

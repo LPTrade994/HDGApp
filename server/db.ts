@@ -94,6 +94,7 @@ export async function initDatabase() {
 
     const settingsDefaults: Record<string, any> = {
       free_shipping_threshold: { value: 39.99 },
+      shipping_cutoff_hour: { value: 15 },
       about_text: { 
         title: 'HDGaming.it',
         subtitle: 'Il tuo negozio di gaming di fiducia',

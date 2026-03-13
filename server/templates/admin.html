@@ -521,6 +521,19 @@ tr:last-child td{border-bottom:none}
       <div class="card">
         <div class="card-header"><h3>Spedizione</h3></div>
         <div class="field"><label>Soglia spedizione gratuita (€)</label><input type="number" id="set-free-ship" step="0.01"></div>
+        <div class="field" style="margin-top:12px">
+          <label>Orario cutoff spedizione</label>
+          <select id="set-cutoff-hour" style="width:100%;padding:8px;border-radius:6px;background:#1a1a1a;border:1px solid #333;color:#fff;font-size:14px">
+            <option value="12">12:00</option>
+            <option value="13">13:00</option>
+            <option value="14">14:00</option>
+            <option value="15" selected>15:00</option>
+            <option value="16">16:00</option>
+            <option value="17">17:00</option>
+            <option value="18">18:00</option>
+          </select>
+          <small style="color:#888;display:block;margin-top:4px">Ordini ricevuti prima di quest'ora vengono spediti in giornata</small>
+        </div>
         <button class="btn-primary btn-sm" style="margin-top:12px" onclick="saveShipping()">Salva</button>
       </div>
 
@@ -1470,6 +1483,8 @@ async function loadSettings() {
     document.getElementById('set-social-tt').value = social.tiktok || '';
     const ship = s.free_shipping_threshold || {};
     document.getElementById('set-free-ship').value = ship.value || 39.99;
+    const cutoff = s.shipping_cutoff_hour || {};
+    document.getElementById('set-cutoff-hour').value = cutoff.value !== undefined ? cutoff.value : 15;
   } catch (e) { console.error(e); }
 }
 
@@ -1510,9 +1525,14 @@ async function saveSocial() {
 
 async function saveShipping() {
   try {
-    await api('PUT', '/api/admin/settings/free_shipping_threshold', {
-      value: parseFloat(document.getElementById('set-free-ship').value) || 39.99
-    });
+    await Promise.all([
+      api('PUT', '/api/admin/settings/free_shipping_threshold', {
+        value: parseFloat(document.getElementById('set-free-ship').value) || 39.99
+      }),
+      api('PUT', '/api/admin/settings/shipping_cutoff_hour', {
+        value: parseInt(document.getElementById('set-cutoff-hour').value, 10) || 15
+      }),
+    ]);
     toast('Spedizione salvata');
   } catch (e) { toast(e.message, 'error'); }
 }
