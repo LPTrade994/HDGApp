@@ -1,4 +1,6 @@
-const AI_TIMEOUT_MS = 15000;
+const AI_TIMEOUT_MS = 20000;
+const RETRY_DELAY_MS = 4000;
+const GEMINI_MODEL = 'gemini-2.0-flash';
 
 const SYSTEM_PROMPT = `Sei un assistente di supporto clienti di primo livello per HDGaming.it, un e-commerce specializzato in videogiochi, console, accessori gaming e informatica.
 
@@ -39,91 +41,118 @@ function buildUserMessage(ticketContext: TicketContext, userMessage: string): st
   return `${contextInfo.join('\n')}\n\nMessaggio del cliente:\n${userMessage}`;
 }
 
-async function callGemini(apiKey: string, userMessage: string, ticketContext: TicketContext): Promise<string | null> {
+function sleep(ms: number): Promise<void> {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+async function fetchWithTimeout(url: string, options: RequestInit): Promise<Response> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), AI_TIMEOUT_MS);
   try {
-    const fullMessage = buildUserMessage(ticketContext, userMessage);
-
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
-          contents: [{ parts: [{ text: fullMessage }] }],
-          generationConfig: {
-            temperature: 0.7,
-            maxOutputTokens: 300,
-          },
-        }),
-        signal: controller.signal,
-      }
-    );
-
-    if (!response.ok) {
-      console.error(`Gemini API error: ${response.status} ${response.statusText}`);
-      return null;
-    }
-
-    const data = await response.json();
-    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-    return text?.trim() || null;
-  } catch (error: any) {
-    if (error.name === 'AbortError') {
-      console.error('Gemini API call timed out');
-    } else {
-      console.error('Gemini API call failed:', error);
-    }
-    return null;
+    return await fetch(url, { ...options, signal: controller.signal });
   } finally {
     clearTimeout(timeout);
   }
 }
 
-async function callGroq(apiKey: string, userMessage: string, ticketContext: TicketContext): Promise<string | null> {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), AI_TIMEOUT_MS);
-  try {
-    const fullMessage = buildUserMessage(ticketContext, userMessage);
+async function callGemini(apiKey: string, userMessage: string, ticketContext: TicketContext): Promise<string | null> {
+  const fullMessage = buildUserMessage(ticketContext, userMessage);
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${apiKey}`;
+  const body = JSON.stringify({
+    system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
+    contents: [{ parts: [{ text: fullMessage }] }],
+    generationConfig: { temperature: 0.7, maxOutputTokens: 300 },
+  });
+  const options: RequestInit = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body };
 
-    const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({
-        model: 'llama-3.1-8b-instant',
-        messages: [
-          { role: 'system', content: SYSTEM_PROMPT },
-          { role: 'user', content: fullMessage },
-        ],
-        temperature: 0.7,
-        max_tokens: 300,
-      }),
-      signal: controller.signal,
-    });
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      const response = await fetchWithTimeout(url, options);
 
-    if (!response.ok) {
-      console.error(`Groq API error: ${response.status} ${response.statusText}`);
+      if (response.status === 429) {
+        let detail = '';
+        try {
+          const errBody = await response.json();
+          detail = errBody?.error?.message || JSON.stringify(errBody);
+        } catch {}
+        if (attempt < 2) {
+          console.log(`Gemini 429 rate limit (${detail}) — retrying in ${RETRY_DELAY_MS}ms...`);
+          await sleep(RETRY_DELAY_MS);
+          continue;
+        }
+        console.error(`Gemini API error: 429 Too Many Requests (after retry) — ${detail}`);
+        return null;
+      }
+
+      if (!response.ok) {
+        const errText = await response.text().catch(() => '');
+        console.error(`Gemini API error: ${response.status} ${response.statusText} — ${errText}`);
+        return null;
+      }
+
+      const data = await response.json();
+      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      return text?.trim() || null;
+    } catch (error: any) {
+      if (error.name === 'AbortError') {
+        console.error('Gemini API call timed out');
+      } else {
+        console.error('Gemini API call failed:', error);
+      }
       return null;
     }
-
-    const data = await response.json();
-    const text = data?.choices?.[0]?.message?.content;
-    return text?.trim() || null;
-  } catch (error: any) {
-    if (error.name === 'AbortError') {
-      console.error('Groq API call timed out');
-    } else {
-      console.error('Groq API call failed:', error);
-    }
-    return null;
-  } finally {
-    clearTimeout(timeout);
   }
+  return null;
+}
+
+async function callGroq(apiKey: string, userMessage: string, ticketContext: TicketContext): Promise<string | null> {
+  const fullMessage = buildUserMessage(ticketContext, userMessage);
+  const options: RequestInit = {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+    body: JSON.stringify({
+      model: 'llama-3.1-8b-instant',
+      messages: [
+        { role: 'system', content: SYSTEM_PROMPT },
+        { role: 'user', content: fullMessage },
+      ],
+      temperature: 0.7,
+      max_tokens: 300,
+    }),
+  };
+
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      const response = await fetchWithTimeout('https://api.groq.com/openai/v1/chat/completions', options);
+
+      if (response.status === 429) {
+        if (attempt < 2) {
+          console.log(`Groq 429 rate limit — retrying in ${RETRY_DELAY_MS}ms...`);
+          await sleep(RETRY_DELAY_MS);
+          continue;
+        }
+        console.error('Groq API error: 429 Too Many Requests (after retry)');
+        return null;
+      }
+
+      if (!response.ok) {
+        console.error(`Groq API error: ${response.status} ${response.statusText}`);
+        return null;
+      }
+
+      const data = await response.json();
+      const text = data?.choices?.[0]?.message?.content;
+      return text?.trim() || null;
+    } catch (error: any) {
+      if (error.name === 'AbortError') {
+        console.error('Groq API call timed out');
+      } else {
+        console.error('Groq API call failed:', error);
+      }
+      return null;
+    }
+  }
+  return null;
 }
 
 export async function generateTicketReply(
@@ -138,17 +167,25 @@ export async function generateTicketReply(
     return null;
   }
 
-  if (geminiKey) {
-    const result = await callGemini(geminiKey, userMessage, ticketContext);
-    if (result) return result;
-    console.log('Gemini failed or returned empty, trying Groq fallback...');
-  }
-
   if (groqKey) {
+    console.log('AI: trying Groq (primary)...');
     const result = await callGroq(groqKey, userMessage, ticketContext);
-    if (result) return result;
+    if (result) {
+      console.log('AI: Groq responded successfully');
+      return result;
+    }
+    console.log('Groq failed, trying Gemini fallback...');
   }
 
-  console.log('AI auto-reply: all providers failed');
+  if (geminiKey) {
+    console.log('AI: trying Gemini...');
+    const result = await callGemini(geminiKey, userMessage, ticketContext);
+    if (result) {
+      console.log('AI: Gemini responded successfully');
+      return result;
+    }
+  }
+
+  console.log('AI auto-reply: all providers failed or rate limited');
   return null;
 }
