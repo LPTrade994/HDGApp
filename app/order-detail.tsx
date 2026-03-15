@@ -165,6 +165,15 @@ export default function OrderDetailScreen() {
     setRefreshing(false);
   }, [orderQuery]);
 
+  const deliveryInfo = useMemo(() => {
+    if (!order) return null;
+    const isActiveStatus = ['pending', 'processing', 'on-hold'].includes(order.status);
+    const hasTracking = (trackingQuery.data || []).length > 0;
+    if (!isActiveStatus || hasTracking || !order.line_items?.length) return null;
+    const orderCap = order.shipping?.postcode || order.billing?.postcode || customer?.shipping?.postcode || customer?.billing?.postcode || '';
+    return computeOrderDeliveryDates(order.line_items, order.date_created, orderCap, cutoffHour);
+  }, [order, trackingQuery.data, customer, cutoffHour]);
+
   if (orderQuery.isLoading) {
     return (
       <View style={[styles.container, styles.centered]}>
@@ -185,13 +194,6 @@ export default function OrderDetailScreen() {
   const status = STATUS_MAP[order.status] || { label: order.status, color: colors.textSecondary, icon: 'help-circle-outline' };
   const billing = order.billing || {};
   const shippingAddr = order.shipping || {};
-
-  const showDeliveryEstimate = ['pending', 'processing', 'on-hold'].includes(order.status) && trackingItems.length === 0;
-  const cap = order.shipping?.postcode || order.billing?.postcode || customer?.shipping?.postcode || customer?.billing?.postcode || '';
-  const deliveryInfo = useMemo(() => {
-    if (!showDeliveryEstimate || !order.line_items?.length) return null;
-    return computeOrderDeliveryDates(order.line_items, order.date_created, cap, cutoffHour);
-  }, [showDeliveryEstimate, order.line_items, order.date_created, cap, cutoffHour]);
 
   return (
     <View style={styles.container}>
