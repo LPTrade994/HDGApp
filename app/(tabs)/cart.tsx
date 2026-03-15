@@ -15,6 +15,7 @@ import { apiRequest, getQueryFn } from '@/lib/query-client';
 import ProductCard from '@/components/ProductCard';
 import { useTheme } from '@/contexts/ThemeContext';
 import DeliveryEstimate from '@/components/DeliveryEstimate';
+import { useDeliveryEstimate } from '@/hooks/useDeliveryEstimate';
 
 const EXPRESS_GATEWAYS = ['revolut_payment_request', 'ppcp-gateway'];
 
@@ -36,6 +37,7 @@ function CartItemRow({ item }: { item: CartItem }) {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const { updateQuantity, removeItem } = useCart();
+  const delivery = useDeliveryEstimate(item.stock_status, item.release_date_iso);
   const price = parseFloat(item.price || '0');
   const minusScale = useScaleAnimation();
   const plusScale = useScaleAnimation();
@@ -138,6 +140,18 @@ function CartItemRow({ item }: { item: CartItem }) {
         </View>
         <View style={styles.itemInfo}>
           <Text style={styles.itemName} numberOfLines={2}>{decodeHtml(item.name)}</Text>
+          {delivery.status !== 'outofstock' && (
+            <View style={styles.deliveryBadge}>
+              <Ionicons name={delivery.icon as any} size={12} color={delivery.color} />
+              <Text style={[styles.deliveryBadgeText, { color: delivery.color }]} numberOfLines={1}>
+                {delivery.status === 'instock'
+                  ? (delivery.canShipToday ? 'Spedizione oggi' : delivery.shipDateLabel)
+                  : delivery.status === 'preorder'
+                    ? `Pre-ordine \u00B7 Uscita ${delivery.releaseDate}`
+                    : `In arrivo \u00B7 7-10 gg lavorativi`}
+              </Text>
+            </View>
+          )}
           <Text style={styles.itemPrice}>{price.toFixed(2)} &euro;</Text>
           <View style={styles.quantityRow}>
             <Animated.View style={{ transform: [{ scale: minusScale.scale }] }}>
@@ -542,6 +556,17 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     fontFamily: 'Inter_500Medium',
     color: colors.text,
     lineHeight: 18,
+  },
+  deliveryBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 2,
+  },
+  deliveryBadgeText: {
+    fontSize: 11,
+    fontFamily: 'Inter_500Medium',
+    lineHeight: 14,
   },
   itemPrice: {
     fontSize: 16,

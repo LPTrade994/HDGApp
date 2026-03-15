@@ -273,6 +273,17 @@ export function useCartDeliveryEstimate(items: CartDeliveryItem[]): {
       };
     }
 
+    const hasInstock = items.some(i => i.stock_status === 'instock');
+    const hasMixedTypes = (hasInstock && hasBackorder) || (hasPreorder && hasInArrivo);
+
+    if (hasMixedTypes) {
+      return {
+        message: 'Articoli con date di consegna diverse',
+        color: '#FF9500',
+        icon: 'information-circle-outline',
+      };
+    }
+
     if (hasBackorder) {
       let preorderDeliveryDate: Date | null = null;
       if (hasPreorder) {
@@ -283,16 +294,9 @@ export function useCartDeliveryEstimate(items: CartDeliveryItem[]): {
         preorderDeliveryDate = addWorkdays(new Date(latestRelease), 3);
       }
 
-      const inArrivoMaxDate = addWorkdays(now, 10);
-
-      let conservativeDate: Date;
       let label: string;
 
-      if (hasInArrivo && hasPreorder && preorderDeliveryDate) {
-        conservativeDate = preorderDeliveryDate.getTime() > inArrivoMaxDate.getTime()
-          ? preorderDeliveryDate : inArrivoMaxDate;
-        label = `Pre-ordine \u00B7 Consegna stimata entro il ${formatDateShortIT(conservativeDate)}`;
-      } else if (hasInArrivo) {
+      if (hasInArrivo) {
         label = 'Consegna stimata in 7-10 giorni lavorativi';
       } else if (hasPreorder && preorderDeliveryDate) {
         label = `Pre-ordine \u00B7 Consegna stimata entro il ${formatDateShortIT(preorderDeliveryDate)}`;

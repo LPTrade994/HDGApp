@@ -118,7 +118,7 @@ function DeliveryEstimateFull({ stockStatus, releaseDateIso }: { stockStatus: st
   );
 }
 
-type CompactIconName = 'flash' | 'checkmark-circle' | 'time-outline' | 'alert-circle' | 'cube-outline';
+type CompactIconName = 'flash' | 'checkmark-circle' | 'time-outline' | 'alert-circle' | 'cube-outline' | 'information-circle-outline';
 
 function DeliveryEstimateCompact({ items }: { items: CartDeliveryItem[] }) {
   const { colors } = useTheme();
