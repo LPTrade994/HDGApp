@@ -203,6 +203,8 @@ export default function HomeScreen() {
     isLoading: boolean,
     onSeeAll: () => void,
     options?: {
+      icon?: string;
+      iconColor?: string;
       badge?: string;
       badgeColor?: string;
       subtitle?: string;
@@ -218,6 +220,9 @@ export default function HomeScreen() {
         <View style={styles.sectionHeader}>
           <View style={styles.sectionTitleBlock}>
             <View style={styles.sectionTitleRow}>
+              {options?.icon && (
+                <Ionicons name={options.icon as any} size={22} color={options.iconColor || colors.accent} />
+              )}
               <Text style={styles.sectionTitle}>{title}</Text>
               {options?.badge && (
                 <View style={[styles.sectionBadge, options.badgeColor ? { backgroundColor: options.badgeColor } : null]}>
@@ -274,25 +279,25 @@ export default function HomeScreen() {
         return renderProductSection(
           'Offerte', saleProducts, saleProductsQuery.isLoading || refreshing,
           () => router.push({ pathname: '/(tabs)/search', params: { onSale: 'true' } }),
-          { gradientColors: ['rgba(255,179,0,0.22)', 'rgba(255,152,0,0.05)'], borderAccent: 'rgba(255,179,0,0.35)' }
+          { icon: 'flash', iconColor: '#FFB300', gradientColors: ['rgba(255,179,0,0.22)', 'rgba(255,152,0,0.05)'], borderAccent: 'rgba(255,179,0,0.35)' }
         );
       case 'preorder':
         return renderProductSection(
           'Pre-ordini', preorderProducts, backorderQuery.isLoading || refreshing,
           () => router.push({ pathname: '/(tabs)/search', params: { stockStatus: 'onbackorder' } }),
-          { subtitle: 'Prenota ora, ricevi al lancio', gradientColors: ['rgba(149,117,255,0.22)', 'rgba(149,117,255,0.05)'], borderAccent: 'rgba(149,117,255,0.35)' }
+          { icon: 'calendar-outline', iconColor: '#B388FF', subtitle: 'Prenota ora, ricevi al lancio', gradientColors: ['rgba(149,117,255,0.22)', 'rgba(149,117,255,0.05)'], borderAccent: 'rgba(149,117,255,0.35)' }
         );
       case 'incoming':
         return renderProductSection(
           'In arrivo', inArrivoProducts, backorderQuery.isLoading || refreshing,
           () => router.push({ pathname: '/(tabs)/search', params: { stockStatus: 'onbackorder' } }),
-          { subtitle: 'Prezzi speciali su ordini anticipati', gradientColors: ['rgba(74,158,255,0.22)', 'rgba(74,158,255,0.05)'], borderAccent: 'rgba(74,158,255,0.35)' }
+          { icon: 'rocket-outline', iconColor: '#4A9EFF', subtitle: 'Prezzi speciali su ordini anticipati', gradientColors: ['rgba(74,158,255,0.22)', 'rgba(74,158,255,0.05)'], borderAccent: 'rgba(74,158,255,0.35)' }
         );
       case 'popular':
         return renderProductSection(
           'Più venduti', popularProducts, popularQuery.isLoading || refreshing,
           () => router.push({ pathname: '/(tabs)/search', params: { sort: 'popularity' } }),
-          { gradientColors: ['rgba(52,199,89,0.22)', 'rgba(52,199,89,0.05)'], borderAccent: 'rgba(52,199,89,0.35)' }
+          { icon: 'trending-up', iconColor: '#34C759', gradientColors: ['rgba(52,199,89,0.22)', 'rgba(52,199,89,0.05)'], borderAccent: 'rgba(52,199,89,0.35)' }
         );
       case 'recent':
         if (recentProducts.length === 0) return null;
@@ -301,6 +306,7 @@ export default function HomeScreen() {
             <View style={styles.sectionHeader}>
               <View style={styles.sectionTitleBlock}>
                 <View style={styles.sectionTitleRow}>
+                  <Ionicons name="time-outline" size={22} color={colors.textSecondary} />
                   <Text style={styles.sectionTitle}>Visti di recente</Text>
                 </View>
               </View>
@@ -903,7 +909,7 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     gap: 8,
   },
   sectionTitle: {
-    fontSize: 24,
+    fontSize: 18,
     fontFamily: 'Inter_700Bold',
     color: colors.text,
   },
