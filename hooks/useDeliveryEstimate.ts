@@ -288,8 +288,8 @@ export function useCartDeliveryEstimate(items: CartDeliveryItem[]): {
 
     if (hasMixedTypes) {
       return {
-        message: 'Articoli con date di consegna diverse',
-        color: '#FF9500',
+        message: 'Articoli con date di consegna diverse \u00B7 vedi i dettagli',
+        color: '#8E8E93',
         icon: 'information-circle-outline',
       };
     }
