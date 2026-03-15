@@ -48,7 +48,7 @@ function DeliveryEstimateFull({ stockStatus, releaseDateIso }: { stockStatus: st
               Pre-ordine {'\u00B7'} Uscita prevista: {estimate.releaseDate}
             </Text>
             <Text style={styles.deliveryText}>
-              Consegna stimata entro il {estimate.estimatedDeliveryDate}
+              Consegna prevista entro il {estimate.estimatedDeliveryDate}
             </Text>
           </View>
         </View>
@@ -72,7 +72,9 @@ function DeliveryEstimateFull({ stockStatus, releaseDateIso }: { stockStatus: st
           <Ionicons name="cube-outline" size={20} color={estimate.color} />
           <View style={styles.textBlock}>
             <Text style={[styles.mainText, { color: estimate.color }]}>
-              In arrivo {'\u00B7'} Consegna prevista in 7-10 gg lavorativi
+              {estimate.estimatedDeliveryDate
+                ? `In arrivo \u00B7 Consegna prevista entro il ${estimate.estimatedDeliveryDate}`
+                : 'In arrivo \u00B7 Consegna prevista in 7-10 gg lavorativi'}
             </Text>
           </View>
         </View>
@@ -94,15 +96,29 @@ function DeliveryEstimateFull({ stockStatus, releaseDateIso }: { stockStatus: st
       <View style={styles.mainRow}>
         <Ionicons name={estimate.canShipToday ? 'flash' : 'checkmark-circle'} size={20} color={estimate.color} />
         <View style={styles.textBlock}>
-          <Text style={[styles.mainText, { color: estimate.canShipToday ? estimate.color : colors.text }]}>
-            {estimate.urgencyMessage}
-          </Text>
-          {estimate.deliveryWindow ? (
-            <Text style={styles.deliveryText}>
-              Consegna prevista: {estimate.deliveryWindow}
-              {estimate.zoneName ? ` (${estimate.zoneName})` : ''}
-            </Text>
-          ) : null}
+          {estimate.estimatedDeliveryWindow ? (
+            <>
+              <Text style={[styles.mainText, { color: estimate.color }]}>
+                Consegna prevista: {estimate.estimatedDeliveryWindow}
+                {estimate.zoneName ? ` (${estimate.zoneName})` : ''}
+              </Text>
+              <Text style={styles.deliveryText}>
+                {estimate.urgencyMessage}
+              </Text>
+            </>
+          ) : (
+            <>
+              <Text style={[styles.mainText, { color: estimate.canShipToday ? estimate.color : colors.text }]}>
+                {estimate.urgencyMessage}
+              </Text>
+              {estimate.deliveryWindow ? (
+                <Text style={styles.deliveryText}>
+                  Consegna prevista: {estimate.deliveryWindow}
+                  {estimate.zoneName ? ` (${estimate.zoneName})` : ''}
+                </Text>
+              ) : null}
+            </>
+          )}
         </View>
       </View>
       <View style={styles.badgeRow}>

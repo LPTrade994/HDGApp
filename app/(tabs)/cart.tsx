@@ -145,10 +145,14 @@ function CartItemRow({ item }: { item: CartItem }) {
               <Ionicons name={delivery.icon as DeliveryIconName} size={12} color={delivery.color} />
               <Text style={[styles.deliveryBadgeText, { color: delivery.color }]} numberOfLines={1}>
                 {delivery.status === 'instock'
-                  ? (delivery.canShipToday ? 'Spedizione oggi' : delivery.shipDateLabel)
+                  ? (delivery.estimatedDeliveryDate
+                      ? `Ricevi ${delivery.estimatedDeliveryDate}`
+                      : (delivery.canShipToday ? 'Spedizione oggi' : delivery.shipDateLabel))
                   : delivery.status === 'preorder'
-                    ? `Pre-ordine \u00B7 Uscita ${delivery.releaseDate}`
-                    : `In arrivo \u00B7 7-10 gg lavorativi`}
+                    ? `Pre-ordine \u00B7 Consegna entro il ${delivery.estimatedDeliveryDate}`
+                    : delivery.estimatedDeliveryDate
+                      ? `In arrivo \u00B7 Entro il ${delivery.estimatedDeliveryDate}`
+                      : `In arrivo \u00B7 7-10 gg lavorativi`}
               </Text>
             </View>
           )}

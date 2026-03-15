@@ -17,6 +17,7 @@ interface DeliveryEstimate {
   zoneName: string | null;
   releaseDate: string | null;
   estimatedDeliveryDate: string | null;
+  estimatedDeliveryWindow: string | null;
   color: string;
   icon: DeliveryIconName;
 }
@@ -124,6 +125,7 @@ export function useDeliveryEstimate(
         zoneName: null,
         releaseDate: null,
         estimatedDeliveryDate: null,
+        estimatedDeliveryWindow: null,
         color: '#8E8E93',
         icon: 'close-circle',
       };
@@ -141,34 +143,37 @@ export function useDeliveryEstimate(
         countdown: null,
         shipDateLabel: `Uscita: ${releaseDateFormatted}`,
         deliveryWindow: `${zone.minDays + 3}-${zone.maxDays + 3} giorni dall'uscita`,
-        urgencyMessage: `Pre-ordine \u00B7 Consegna stimata entro il ${deliveryFormatted}`,
+        urgencyMessage: `Pre-ordine \u00B7 Consegna prevista entro il ${deliveryFormatted}`,
         zoneName: zone.zone || null,
         releaseDate: releaseDateFormatted,
         estimatedDeliveryDate: deliveryFormatted,
+        estimatedDeliveryWindow: null,
         color: '#FF9500',
         icon: 'time-outline',
       };
     }
 
     if (productStatus === 'inarrivo') {
+      const deliveryByDate = addWorkdays(now, 10);
+      const deliveryFormatted = formatDateShortIT(deliveryByDate);
+
       return {
         status: 'inarrivo',
         canShipToday: false,
         countdown: null,
         shipDateLabel: '',
         deliveryWindow: '7-10 giorni lavorativi',
-        urgencyMessage: 'In arrivo \u00B7 Consegna prevista in 7-10 giorni lavorativi',
+        urgencyMessage: `In arrivo \u00B7 Consegna prevista entro il ${deliveryFormatted}`,
         zoneName: zone.zone || null,
         releaseDate: null,
-        estimatedDeliveryDate: null,
+        estimatedDeliveryDate: deliveryFormatted,
+        estimatedDeliveryWindow: null,
         color: '#4A9EFF',
         icon: 'cube-outline',
       };
     }
 
     const currentHour = now.getHours();
-    const currentMinute = now.getMinutes();
-    const currentSecond = now.getSeconds();
     const todayIsWorkday = isWeekday(now);
     const beforeCutoff = currentHour < cutoffHour;
     const canShipToday = todayIsWorkday && beforeCutoff;
@@ -196,8 +201,10 @@ export function useDeliveryEstimate(
 
     const deliveryMin = addWorkdays(shipDate, zone.minDays);
     const deliveryMax = addWorkdays(shipDate, zone.maxDays);
+    const hasCap = !!(cap && zone.zone);
+
     let deliveryWindow: string;
-    if (!cap || !zone.zone) {
+    if (!hasCap) {
       deliveryWindow = '1-3 giorni lavorativi';
     } else if (zone.minDays === zone.maxDays) {
       deliveryWindow = `${zone.minDays} giorno lavorativo`;
@@ -205,12 +212,35 @@ export function useDeliveryEstimate(
       deliveryWindow = `${zone.minDays}-${zone.maxDays} giorni lavorativi`;
     }
 
+    let estimatedDeliveryDate: string | null = null;
+    let estimatedDeliveryWindow: string | null = null;
+    if (hasCap) {
+      const minFormatted = formatDateIT(deliveryMin);
+      if (zone.minDays === zone.maxDays) {
+        estimatedDeliveryDate = minFormatted;
+        estimatedDeliveryWindow = minFormatted;
+      } else {
+        estimatedDeliveryDate = minFormatted;
+        estimatedDeliveryWindow = `tra ${formatDateIT(deliveryMin)} e ${formatDateIT(deliveryMax)}`;
+      }
+    }
+
     let urgencyMessage: string;
     if (canShipToday && countdown) {
       const pad = (n: number) => String(n).padStart(2, '0');
-      urgencyMessage = `Ordina entro ${countdown.hours}h ${pad(countdown.minutes)}m \u2192 Spedizione oggi!`;
+      if (estimatedDeliveryDate) {
+        urgencyMessage = `Ordina entro ${countdown.hours}h ${pad(countdown.minutes)}m \u2192 Ricevi ${estimatedDeliveryDate}`;
+      } else {
+        urgencyMessage = `Ordina entro ${countdown.hours}h ${pad(countdown.minutes)}m \u2192 Spedizione oggi!`;
+      }
     } else {
-      urgencyMessage = `Ordina entro le ${String(cutoffHour).padStart(2, '0')}:00 \u2192 Spedizione ${shipLabel}`;
+      if (estimatedDeliveryDate) {
+        const nextShipDate = canShipToday ? shipDate : getNextWorkday(now);
+        const nextDeliveryMin = addWorkdays(nextShipDate, zone.minDays);
+        urgencyMessage = `Ordina entro le ${String(cutoffHour).padStart(2, '0')}:00 \u2192 Ricevi ${formatDateIT(nextDeliveryMin)}`;
+      } else {
+        urgencyMessage = `Ordina entro le ${String(cutoffHour).padStart(2, '0')}:00 \u2192 Spedizione ${shipLabel}`;
+      }
     }
 
     return {
@@ -222,8 +252,9 @@ export function useDeliveryEstimate(
       urgencyMessage,
       zoneName: zone.zone || null,
       releaseDate: null,
-      estimatedDeliveryDate: null,
-      color: canShipToday ? '#34C759' : '#34C759',
+      estimatedDeliveryDate,
+      estimatedDeliveryWindow,
+      color: '#34C759',
       icon: 'checkmark-circle',
     };
   }, [productStatus, releaseDateIso, now, cap, cutoffHour]);
@@ -239,9 +270,12 @@ export function useCartDeliveryEstimate(items: CartDeliveryItem[]): {
   color: string;
   icon: string;
 } {
+  const { customer } = useAuth();
   const [now, setNow] = useState(() => new Date());
   const appConfig = useQuery({ queryKey: ['/api/app-config'], queryFn: getQueryFn({ on401: 'returnNull' }), staleTime: 5 * 60 * 1000 });
   const cutoffHour: number = (appConfig.data as any)?.settings?.shipping_cutoff_hour?.value ?? 15;
+
+  const cap = customer?.shipping?.postcode || customer?.billing?.postcode || '';
 
   const hasItems = items.length > 0;
   const allInstock = hasItems && items.every(i => i.stock_status === 'instock');
@@ -275,14 +309,14 @@ export function useCartDeliveryEstimate(items: CartDeliveryItem[]): {
       };
     }
 
-    const hasInstock = items.some(i => i.stock_status === 'instock');
+    const hasInstockItems = items.some(i => i.stock_status === 'instock');
 
     const hasDistinctPreorderDates = hasPreorder && (() => {
       const dates = new Set(preorderItems.map(i => i.release_date_iso!.split('T')[0]));
       return dates.size > 1;
     })();
 
-    const hasMixedTypes = (hasInstock && hasBackorder) ||
+    const hasMixedTypes = (hasInstockItems && hasBackorder) ||
       (hasPreorder && hasInArrivo) ||
       hasDistinctPreorderDates;
 
@@ -307,11 +341,13 @@ export function useCartDeliveryEstimate(items: CartDeliveryItem[]): {
       let label: string;
 
       if (hasInArrivo) {
-        label = 'Consegna stimata in 7-10 giorni lavorativi';
+        const deliveryByDate = addWorkdays(now, 10);
+        label = `Consegna prevista entro il ${formatDateShortIT(deliveryByDate)}`;
       } else if (hasPreorder && preorderDeliveryDate) {
-        label = `Pre-ordine \u00B7 Consegna stimata entro il ${formatDateShortIT(preorderDeliveryDate)}`;
+        label = `Pre-ordine \u00B7 Consegna prevista entro il ${formatDateShortIT(preorderDeliveryDate)}`;
       } else {
-        label = 'Consegna stimata in 7-10 giorni lavorativi';
+        const deliveryByDate = addWorkdays(now, 10);
+        label = `Consegna prevista entro il ${formatDateShortIT(deliveryByDate)}`;
       }
 
       return {
@@ -322,9 +358,14 @@ export function useCartDeliveryEstimate(items: CartDeliveryItem[]): {
     }
 
     if (allInstock) {
+      const zone = getZoneFromCap(cap);
+      const hasCap = !!(cap && zone.zone);
       const todayIsWorkday = isWeekday(now);
       const beforeCutoff = now.getHours() < cutoffHour;
       const canShipToday = todayIsWorkday && beforeCutoff;
+
+      const shipDate = canShipToday ? new Date(now) : getNextWorkday(now);
+      const deliveryMin = addWorkdays(shipDate, zone.minDays);
 
       if (canShipToday) {
         const cutoffTime = new Date(now);
@@ -333,26 +374,37 @@ export function useCartDeliveryEstimate(items: CartDeliveryItem[]): {
         const h = Math.floor(totalSecondsLeft / 3600);
         const m = Math.floor((totalSecondsLeft % 3600) / 60);
         const pad = (n: number) => String(n).padStart(2, '0');
+        const deliveryLabel = hasCap
+          ? `Ricevi ${formatDateIT(deliveryMin)}`
+          : 'Spedizione oggi!';
         return {
-          message: `Ordina entro ${h}h ${pad(m)}m \u2192 Spedizione oggi!`,
+          message: `Ordina entro ${h}h ${pad(m)}m \u2192 ${deliveryLabel}`,
           color: '#34C759',
           icon: 'flash',
         };
       } else {
-        const nextDay = getNextWorkday(now);
-        const label = getShipDayLabel(nextDay, now);
-        return {
-          message: `Ordina entro le ${String(cutoffHour).padStart(2, '0')}:00 \u2192 Spedizione ${label}`,
-          color: '#34C759',
-          icon: 'checkmark-circle',
-        };
+        if (hasCap) {
+          return {
+            message: `Consegna prevista: ${formatDateIT(deliveryMin)}`,
+            color: '#34C759',
+            icon: 'checkmark-circle',
+          };
+        } else {
+          const nextDay = getNextWorkday(now);
+          const label = getShipDayLabel(nextDay, now);
+          return {
+            message: `Ordina entro le ${String(cutoffHour).padStart(2, '0')}:00 \u2192 Spedizione ${label}`,
+            color: '#34C759',
+            icon: 'checkmark-circle',
+          };
+        }
       }
     }
 
     return {
-      message: 'Spedizione in 1-3 giorni lavorativi',
+      message: 'Consegna in 1-3 giorni lavorativi',
       color: '#34C759',
       icon: 'cube-outline',
     };
-  }, [hasItems, allInstock, hasOutofstock, hasBackorder, hasPreorder, hasInArrivo, items, now, cutoffHour]);
+  }, [hasItems, allInstock, hasOutofstock, hasBackorder, hasPreorder, hasInArrivo, items, now, cutoffHour, cap]);
 }
