@@ -376,7 +376,7 @@ export function useCartDeliveryEstimate(items: CartDeliveryItem[]): {
         const pad = (n: number) => String(n).padStart(2, '0');
         const deliveryLabel = hasCap
           ? `Ricevi ${formatDateIT(deliveryMin)}`
-          : 'Spedizione oggi!';
+          : 'Consegna rapida';
         return {
           message: `Ordina entro ${h}h ${pad(m)}m \u2192 ${deliveryLabel}`,
           color: '#34C759',
@@ -390,10 +390,8 @@ export function useCartDeliveryEstimate(items: CartDeliveryItem[]): {
             icon: 'checkmark-circle',
           };
         } else {
-          const nextDay = getNextWorkday(now);
-          const label = getShipDayLabel(nextDay, now);
           return {
-            message: `Ordina entro le ${String(cutoffHour).padStart(2, '0')}:00 \u2192 Spedizione ${label}`,
+            message: `Consegna in 1-3 gg lavorativi`,
             color: '#34C759',
             icon: 'checkmark-circle',
           };

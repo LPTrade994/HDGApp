@@ -147,7 +147,7 @@ function CartItemRow({ item }: { item: CartItem }) {
                 {delivery.status === 'instock'
                   ? (delivery.estimatedDeliveryDate
                       ? `Ricevi ${delivery.estimatedDeliveryDate}`
-                      : (delivery.canShipToday ? 'Spedizione oggi' : delivery.shipDateLabel))
+                      : (delivery.canShipToday ? 'Consegna in giornata' : 'Consegna in 1-3 gg lavorativi'))
                   : delivery.status === 'preorder'
                     ? `Pre-ordine \u00B7 Consegna entro il ${delivery.estimatedDeliveryDate}`
                     : delivery.estimatedDeliveryDate
