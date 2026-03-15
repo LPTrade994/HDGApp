@@ -15,7 +15,7 @@ import { apiRequest, getQueryFn } from '@/lib/query-client';
 import ProductCard from '@/components/ProductCard';
 import { useTheme } from '@/contexts/ThemeContext';
 import DeliveryEstimate from '@/components/DeliveryEstimate';
-import { useDeliveryEstimate } from '@/hooks/useDeliveryEstimate';
+import { useDeliveryEstimate, DeliveryIconName } from '@/hooks/useDeliveryEstimate';
 
 const EXPRESS_GATEWAYS = ['revolut_payment_request', 'ppcp-gateway'];
 
@@ -142,7 +142,7 @@ function CartItemRow({ item }: { item: CartItem }) {
           <Text style={styles.itemName} numberOfLines={2}>{decodeHtml(item.name)}</Text>
           {delivery.status !== 'outofstock' && (
             <View style={styles.deliveryBadge}>
-              <Ionicons name={delivery.icon as any} size={12} color={delivery.color} />
+              <Ionicons name={delivery.icon as DeliveryIconName} size={12} color={delivery.color} />
               <Text style={[styles.deliveryBadgeText, { color: delivery.color }]} numberOfLines={1}>
                 {delivery.status === 'instock'
                   ? (delivery.canShipToday ? 'Spedizione oggi' : delivery.shipDateLabel)

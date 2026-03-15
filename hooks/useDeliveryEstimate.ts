@@ -5,6 +5,8 @@ import { useAuth } from '@/contexts/AuthContext';
 
 type ProductStatus = 'instock' | 'preorder' | 'inarrivo' | 'outofstock';
 
+export type DeliveryIconName = 'flash' | 'checkmark-circle' | 'time-outline' | 'cube-outline' | 'close-circle';
+
 interface DeliveryEstimate {
   status: ProductStatus;
   canShipToday: boolean;
@@ -16,7 +18,7 @@ interface DeliveryEstimate {
   releaseDate: string | null;
   estimatedDeliveryDate: string | null;
   color: string;
-  icon: string;
+  icon: DeliveryIconName;
 }
 
 function getZoneFromCap(cap: string): { zone: string; minDays: number; maxDays: number } {
@@ -274,7 +276,15 @@ export function useCartDeliveryEstimate(items: CartDeliveryItem[]): {
     }
 
     const hasInstock = items.some(i => i.stock_status === 'instock');
-    const hasMixedTypes = (hasInstock && hasBackorder) || (hasPreorder && hasInArrivo);
+
+    const hasDistinctPreorderDates = hasPreorder && (() => {
+      const dates = new Set(preorderItems.map(i => i.release_date_iso!.split('T')[0]));
+      return dates.size > 1;
+    })();
+
+    const hasMixedTypes = (hasInstock && hasBackorder) ||
+      (hasPreorder && hasInArrivo) ||
+      hasDistinctPreorderDates;
 
     if (hasMixedTypes) {
       return {
