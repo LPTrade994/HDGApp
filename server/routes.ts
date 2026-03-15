@@ -449,6 +449,50 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
 
+      if (order && Array.isArray(order.line_items) && order.line_items.length > 0) {
+        const productIds = [...new Set(order.line_items.map((li: any) => li.product_id).filter(Boolean))] as number[];
+        try {
+          const productFetches = productIds.map(pid => wcFetch(`/products/${pid}`).catch(() => null));
+          const variationFetches = order.line_items
+            .filter((li: any) => li.variation_id && li.variation_id > 0)
+            .map((li: any) => wcFetch(`/products/${li.product_id}/variations/${li.variation_id}`).catch(() => null));
+
+          const allResults = await Promise.all([...productFetches, ...variationFetches]);
+          const productResults = allResults.slice(0, productFetches.length);
+          const variationResults = allResults.slice(productFetches.length);
+
+          const productMap = new Map<number, any>();
+          for (const result of productResults) {
+            if (result?.data?.id) productMap.set(result.data.id, result.data);
+          }
+          const variationMap = new Map<number, any>();
+          for (const result of variationResults) {
+            if (result?.data?.id) variationMap.set(result.data.id, result.data);
+          }
+
+          for (const li of order.line_items) {
+            const variation = li.variation_id ? variationMap.get(li.variation_id) : null;
+            const product = productMap.get(li.product_id);
+            const source = variation || product;
+            if (source) {
+              li.stock_status = source.stock_status || 'instock';
+              const metaSource = product || source;
+              const releaseMeta = (metaSource.meta_data || []).find((m: any) => m.key === 'data_di_rilascio_iso8601');
+              li.release_date_iso = releaseMeta?.value || null;
+            } else {
+              li.stock_status = 'instock';
+              li.release_date_iso = null;
+            }
+          }
+        } catch (e: any) {
+          console.error("Failed to enrich line items with stock data:", e.message);
+          for (const li of order.line_items) {
+            li.stock_status = li.stock_status || 'instock';
+            li.release_date_iso = li.release_date_iso || null;
+          }
+        }
+      }
+
       res.json(order);
     } catch (error: any) {
       console.error("Order detail error:", error.message);

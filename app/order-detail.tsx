@@ -7,7 +7,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, router } from 'expo-router';
 import { getQueryFn } from '@/lib/query-client';
 import { useTheme } from '@/contexts/ThemeContext';
+import { useAuth } from '@/contexts/AuthContext';
 import { ThemeColors } from '@/constants/colors';
+import { computeOrderDeliveryDates } from '@/utils/orderDeliveryDate';
 
 const getStatusMap = (colors: ThemeColors): Record<string, { label: string; color: string; icon: string }> => ({
   pending: { label: 'In attesa di pagamento', color: colors.warning, icon: 'time-outline' },
@@ -127,6 +129,7 @@ function TrackingCard({ item, colors, styles }: { item: any; colors: any; styles
 
 export default function OrderDetailScreen() {
   const { colors } = useTheme();
+  const { customer } = useAuth();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const STATUS_MAP = useMemo(() => getStatusMap(colors), [colors]);
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -145,8 +148,15 @@ export default function OrderDetailScreen() {
     enabled: !!id,
   });
 
+  const appConfigQuery = useQuery<any>({
+    queryKey: ['/api/app-config'],
+    queryFn: getQueryFn({ on401: 'returnNull' }),
+    staleTime: 5 * 60 * 1000,
+  });
+
   const order = orderQuery.data;
   const trackingItems: any[] = trackingQuery.data || [];
+  const cutoffHour: number = appConfigQuery.data?.settings?.shipping_cutoff_hour?.value ?? 15;
 
   const [refreshing, setRefreshing] = useState(false);
   const onRefresh = useCallback(async () => {
@@ -175,6 +185,13 @@ export default function OrderDetailScreen() {
   const status = STATUS_MAP[order.status] || { label: order.status, color: colors.textSecondary, icon: 'help-circle-outline' };
   const billing = order.billing || {};
   const shippingAddr = order.shipping || {};
+
+  const showDeliveryEstimate = ['pending', 'processing', 'on-hold'].includes(order.status) && trackingItems.length === 0;
+  const cap = order.shipping?.postcode || order.billing?.postcode || customer?.shipping?.postcode || customer?.billing?.postcode || '';
+  const deliveryInfo = useMemo(() => {
+    if (!showDeliveryEstimate || !order.line_items?.length) return null;
+    return computeOrderDeliveryDates(order.line_items, order.date_created, cap, cutoffHour);
+  }, [showDeliveryEstimate, order.line_items, order.date_created, cap, cutoffHour]);
 
   return (
     <View style={styles.container}>
@@ -225,22 +242,39 @@ export default function OrderDetailScreen() {
 
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Prodotti</Text>
-          {(order.line_items || []).map((item: any) => (
-            <View key={item.id} style={styles.productRow}>
-              <View style={styles.productImgWrap}>
-                {item.image?.src ? (
-                  <Image source={{ uri: item.image.src }} style={styles.productImg} contentFit="contain" />
-                ) : (
-                  <Ionicons name="cube-outline" size={20} color={colors.textTertiary} />
-                )}
-              </View>
-              <View style={styles.productInfo}>
-                <Text style={styles.productName} numberOfLines={2}>{item.name}</Text>
-                <Text style={styles.productQty}>Qtà: {item.quantity}</Text>
-              </View>
-              <Text style={styles.productPrice}>{parseFloat(item.total || '0').toFixed(2)} €</Text>
+          {deliveryInfo?.globalLabel && deliveryInfo.allSameDate && (
+            <View style={styles.deliveryBanner}>
+              <Ionicons name="calendar-outline" size={16} color="#34C759" />
+              <Text style={styles.deliveryBannerText}>{deliveryInfo.globalLabel}</Text>
             </View>
-          ))}
+          )}
+          {(order.line_items || []).map((item: any) => {
+            const itemDeliveryLabel = deliveryInfo && !deliveryInfo.allSameDate
+              ? deliveryInfo.itemLabels.get(item.id)
+              : null;
+            return (
+              <View key={item.id} style={styles.productRow}>
+                <View style={styles.productImgWrap}>
+                  {item.image?.src ? (
+                    <Image source={{ uri: item.image.src }} style={styles.productImg} contentFit="contain" />
+                  ) : (
+                    <Ionicons name="cube-outline" size={20} color={colors.textTertiary} />
+                  )}
+                </View>
+                <View style={styles.productInfo}>
+                  <Text style={styles.productName} numberOfLines={2}>{item.name}</Text>
+                  <Text style={styles.productQty}>Qtà: {item.quantity}</Text>
+                  {itemDeliveryLabel && (
+                    <View style={styles.deliveryInline}>
+                      <Ionicons name="calendar-outline" size={12} color="#34C759" />
+                      <Text style={styles.deliveryInlineText}>Consegna prevista: {itemDeliveryLabel}</Text>
+                    </View>
+                  )}
+                </View>
+                <Text style={styles.productPrice}>{parseFloat(item.total || '0').toFixed(2)} €</Text>
+              </View>
+            );
+          })}
         </View>
 
         <View style={styles.section}>
@@ -419,6 +453,32 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: 12,
     fontFamily: 'Inter_400Regular',
     color: colors.textSecondary,
+  },
+  deliveryBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#34C75912',
+    borderRadius: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+  },
+  deliveryBannerText: {
+    fontSize: 13,
+    fontFamily: 'Inter_600SemiBold',
+    color: '#34C759',
+    flex: 1,
+  },
+  deliveryInline: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 2,
+  },
+  deliveryInlineText: {
+    fontSize: 11,
+    fontFamily: 'Inter_500Medium',
+    color: '#34C759',
   },
   productPrice: {
     fontSize: 15,
