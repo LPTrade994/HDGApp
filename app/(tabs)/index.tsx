@@ -217,34 +217,34 @@ export default function HomeScreen() {
     const borderColor = options?.borderAccent || (isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)');
     return (
       <View style={styles.section}>
+        <View style={styles.sectionHeader}>
+          <View style={styles.sectionTitleBlock}>
+            <View style={styles.sectionTitleRow}>
+              {options?.icon && (
+                <Ionicons name={options.icon as any} size={22} color={options.iconColor || colors.accent} />
+              )}
+              <Text style={styles.sectionTitle}>{title}</Text>
+              {options?.badge && (
+                <View style={[styles.sectionBadge, options.badgeColor ? { backgroundColor: options.badgeColor } : null]}>
+                  <Text style={styles.sectionBadgeText}>{options.badge}</Text>
+                </View>
+              )}
+            </View>
+            {options?.subtitle && (
+              <Text style={styles.sectionSubtitle}>{options.subtitle}</Text>
+            )}
+          </View>
+          <Pressable onPress={onSeeAll} style={styles.seeAllBtn}>
+            <Text style={styles.seeAll}>Mostra tutto</Text>
+            <Ionicons name="chevron-forward" size={14} color={colors.textSecondary} />
+          </Pressable>
+        </View>
         <LinearGradient
           colors={gradientColors}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={[styles.sectionGradientBox, { borderColor }]}
         >
-          <View style={styles.sectionHeader}>
-            <View style={styles.sectionTitleBlock}>
-              <View style={styles.sectionTitleRow}>
-                {options?.icon && (
-                  <Ionicons name={options.icon as any} size={22} color={options.iconColor || colors.accent} />
-                )}
-                <Text style={styles.sectionTitle}>{title}</Text>
-                {options?.badge && (
-                  <View style={[styles.sectionBadge, options.badgeColor ? { backgroundColor: options.badgeColor } : null]}>
-                    <Text style={styles.sectionBadgeText}>{options.badge}</Text>
-                  </View>
-                )}
-              </View>
-              {options?.subtitle && (
-                <Text style={styles.sectionSubtitle}>{options.subtitle}</Text>
-              )}
-            </View>
-            <Pressable onPress={onSeeAll} style={styles.seeAllBtn}>
-              <Text style={styles.seeAll}>Mostra tutto</Text>
-              <Ionicons name="chevron-forward" size={14} color={colors.textSecondary} />
-            </Pressable>
-          </View>
           <FlatList
             horizontal
             data={isLoading ? [] : products}
@@ -303,20 +303,20 @@ export default function HomeScreen() {
         if (recentProducts.length === 0) return null;
         return (
           <View style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <View style={styles.sectionTitleBlock}>
+                <View style={styles.sectionTitleRow}>
+                  <Ionicons name="time-outline" size={22} color={colors.textSecondary} />
+                  <Text style={styles.sectionTitle}>Visti di recente</Text>
+                </View>
+              </View>
+            </View>
             <LinearGradient
               colors={isDark ? ['rgba(255,255,255,0.12)', 'rgba(255,255,255,0.03)'] : ['rgba(0,0,0,0.05)', 'rgba(0,0,0,0.01)']}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={[styles.sectionGradientBox, { borderColor: isDark ? 'rgba(255,255,255,0.18)' : 'rgba(0,0,0,0.12)' }]}
             >
-              <View style={styles.sectionHeader}>
-                <View style={styles.sectionTitleBlock}>
-                  <View style={styles.sectionTitleRow}>
-                    <Ionicons name="time-outline" size={22} color={colors.textSecondary} />
-                    <Text style={styles.sectionTitle}>Visti di recente</Text>
-                  </View>
-                </View>
-              </View>
               <FlatList
                 horizontal
                 data={recentProducts}
@@ -896,7 +896,7 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 16,
+    marginBottom: 12,
     paddingHorizontal: 4,
   },
   sectionTitleBlock: {
