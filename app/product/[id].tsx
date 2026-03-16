@@ -256,18 +256,21 @@ export default function ProductDetailScreen() {
             <Text style={styles.brandText}>{brand}</Text>
           ) : null}
 
-          <View style={styles.priceSection}>
-            {onSale ? (
-              <View style={styles.priceRow}>
-                <Text style={styles.currentPrice}>{salePrice.toFixed(2)} &euro;</Text>
-                <Text style={styles.originalPrice}>{regularPrice.toFixed(2)} &euro;</Text>
-                <View style={styles.discountBadge}>
-                  <Text style={styles.discountText}>-{discount}%</Text>
+          <View style={styles.priceStockCard}>
+            <View style={styles.priceSection}>
+              {onSale ? (
+                <View style={styles.priceRow}>
+                  <Text style={styles.currentPrice}>{salePrice.toFixed(2)} &euro;</Text>
+                  <Text style={styles.originalPrice}>{regularPrice.toFixed(2)} &euro;</Text>
+                  <View style={styles.discountBadge}>
+                    <Text style={styles.discountText}>-{discount}%</Text>
+                  </View>
                 </View>
-              </View>
-            ) : (
-              <Text style={styles.currentPrice}>{price.toFixed(2)} &euro;</Text>
-            )}
+              ) : (
+                <Text style={styles.currentPrice}>{price.toFixed(2)} &euro;</Text>
+              )}
+            </View>
+            <View style={styles.priceStockDivider} />
             <View style={styles.stockRow}>
               <Ionicons
                 name={stockStatus === 'outofstock' ? 'close-circle' : isPreorder ? 'time-outline' : isInArrivo ? 'cube-outline' : 'checkmark-circle'}
@@ -285,15 +288,19 @@ export default function ProductDetailScreen() {
               style={styles.loyaltyPointsBanner}
               onPress={() => router.push('/loyalty-card')}
             >
-              <Ionicons name="medal-outline" size={18} color={colors.accent} />
-              <Text style={styles.loyaltyPointsText}>
-                {isLoggedIn && isLoyaltySubscribed
-                  ? `Acquista e guadagna +${Math.floor(price * 10 * quantity)} pt`
-                  : `Attiva la Carta e guadagna +${Math.floor(price * 10 * quantity)} pt`}
-              </Text>
-              <Text style={styles.loyaltyPointsValue}>
-                vale €{(Math.floor(price * 10 * quantity) * 0.01).toFixed(2)}
-              </Text>
+              <View style={styles.loyaltyIconWrap}>
+                <Ionicons name="medal-outline" size={18} color={colors.accent} />
+              </View>
+              <View style={styles.loyaltyTextBlock}>
+                <Text style={styles.loyaltyPointsText}>
+                  {isLoggedIn && isLoyaltySubscribed
+                    ? `Acquista e guadagna +${Math.floor(price * 10 * quantity)} pt`
+                    : `Attiva la Carta e guadagna +${Math.floor(price * 10 * quantity)} pt`}
+                </Text>
+                <Text style={styles.loyaltyPointsValue}>
+                  vale €{(Math.floor(price * 10 * quantity) * 0.01).toFixed(2)}
+                </Text>
+              </View>
               <Ionicons name="chevron-forward" size={14} color={colors.textTertiary} />
             </Pressable>
           )}
@@ -332,12 +339,16 @@ export default function ProductDetailScreen() {
             releaseDateIso={releaseDateIso}
           />
 
+          <View style={styles.sectionDivider} />
+
           {keypoints.length > 0 && (
             <View style={styles.keypointsSection}>
               <Text style={styles.sectionLabel}>Caratteristiche</Text>
               {keypoints.map((kp, i) => (
                 <View key={i} style={styles.keypointRow}>
-                  <Ionicons name="chevron-forward" size={14} color={colors.accent} />
+                  <View style={styles.keypointBullet}>
+                    <Ionicons name="checkmark" size={12} color={colors.accent} />
+                  </View>
                   <Text style={styles.keypointText}>{kp}</Text>
                 </View>
               ))}
@@ -352,35 +363,41 @@ export default function ProductDetailScreen() {
           ) : null}
 
           {relatedProducts.length > 0 && (
-            <View style={styles.relatedSection}>
-              <Text style={styles.sectionLabel}>Potrebbe piacerti anche</Text>
-              <FlatList
-                data={relatedProducts}
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                keyExtractor={(item: any) => String(item.id)}
-                contentContainerStyle={styles.relatedList}
-                renderItem={({ item }: { item: any }) => (
-                  <ProductCard product={item} size="small" />
-                )}
-              />
-            </View>
+            <>
+              <View style={styles.sectionDivider} />
+              <View style={styles.relatedSection}>
+                <Text style={styles.sectionLabel}>Potrebbe piacerti anche</Text>
+                <FlatList
+                  data={relatedProducts}
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  keyExtractor={(item: any) => String(item.id)}
+                  contentContainerStyle={styles.relatedList}
+                  renderItem={({ item }: { item: any }) => (
+                    <ProductCard product={item} size="small" />
+                  )}
+                />
+              </View>
+            </>
           )}
 
           {upsellProducts.length > 0 && (
-            <View style={styles.relatedSection}>
-              <Text style={styles.sectionLabel}>Acquistati spesso insieme</Text>
-              <FlatList
-                data={upsellProducts}
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                keyExtractor={(item: any) => String(item.id)}
-                contentContainerStyle={styles.relatedList}
-                renderItem={({ item }: { item: any }) => (
-                  <ProductCard product={item} size="small" />
-                )}
-              />
-            </View>
+            <>
+              <View style={styles.sectionDivider} />
+              <View style={styles.relatedSection}>
+                <Text style={styles.sectionLabel}>Acquistati spesso insieme</Text>
+                <FlatList
+                  data={upsellProducts}
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  keyExtractor={(item: any) => String(item.id)}
+                  contentContainerStyle={styles.relatedList}
+                  renderItem={({ item }: { item: any }) => (
+                    <ProductCard product={item} size="small" />
+                  )}
+                />
+              </View>
+            </>
           )}
         </View>
       </ScrollView>
@@ -423,7 +440,7 @@ export default function ProductDetailScreen() {
               color="#fff"
             />
             <Text style={styles.addToCartText}>
-              {isPreorder ? `Pre-ordina \u2022 ${(price * quantity).toFixed(2)} \u20AC` : isInArrivo ? `Ordina \u2022 ${(price * quantity).toFixed(2)} \u20AC` : `Aggiungi \u2022 ${(price * quantity).toFixed(2)} \u20AC`}
+              {isPreorder ? 'Pre-ordina' : isInArrivo ? 'Ordina' : 'Aggiungi al carrello'}
             </Text>
           </Pressable>
         </Animated.View>
@@ -557,10 +574,10 @@ const makeStyles = (colors: ThemeColors, isDark: boolean) => StyleSheet.create({
   },
   details: {
     padding: 20,
-    paddingTop: 22,
-    gap: 12,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    paddingTop: 24,
+    gap: 16,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     marginTop: -16,
     backgroundColor: colors.background,
   },
@@ -578,8 +595,14 @@ const makeStyles = (colors: ThemeColors, isDark: boolean) => StyleSheet.create({
     color: colors.text,
     lineHeight: 28,
   },
+  priceStockCard: {
+    backgroundColor: colors.card,
+    borderRadius: 16,
+    padding: 16,
+    gap: 0,
+  },
   priceSection: {
-    gap: 8,
+    gap: 4,
   },
   priceRow: {
     flexDirection: 'row',
@@ -587,7 +610,7 @@ const makeStyles = (colors: ThemeColors, isDark: boolean) => StyleSheet.create({
     gap: 10,
   },
   currentPrice: {
-    fontSize: 28,
+    fontSize: 30,
     fontFamily: 'Inter_700Bold',
     color: colors.text,
   },
@@ -601,12 +624,17 @@ const makeStyles = (colors: ThemeColors, isDark: boolean) => StyleSheet.create({
     backgroundColor: colors.accent,
     paddingHorizontal: 8,
     paddingVertical: 4,
-    borderRadius: 6,
+    borderRadius: 8,
   },
   discountText: {
     color: '#fff',
     fontSize: 13,
     fontFamily: 'Inter_700Bold',
+  },
+  priceStockDivider: {
+    height: 1,
+    backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',
+    marginVertical: 12,
   },
   stockRow: {
     flexDirection: 'row',
@@ -614,23 +642,38 @@ const makeStyles = (colors: ThemeColors, isDark: boolean) => StyleSheet.create({
     gap: 6,
   },
   stockText: {
-    fontSize: 13,
-    fontFamily: 'Inter_500Medium',
+    fontSize: 14,
+    fontFamily: 'Inter_600SemiBold',
+  },
+  sectionDivider: {
+    height: 1,
+    backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',
+    marginVertical: 4,
   },
   loyaltyPointsBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    backgroundColor: isDark ? 'rgba(238,49,36,0.08)' : 'rgba(238,49,36,0.06)',
+    gap: 12,
+    backgroundColor: isDark ? 'rgba(238,49,36,0.08)' : 'rgba(238,49,36,0.05)',
     borderWidth: 1,
-    borderColor: isDark ? 'rgba(238,49,36,0.2)' : 'rgba(238,49,36,0.15)',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    marginTop: 4,
+    borderColor: isDark ? 'rgba(238,49,36,0.2)' : 'rgba(238,49,36,0.12)',
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  loyaltyIconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: isDark ? 'rgba(238,49,36,0.15)' : 'rgba(238,49,36,0.1)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  loyaltyTextBlock: {
+    flex: 1,
+    gap: 2,
   },
   loyaltyPointsText: {
-    flex: 1,
     fontSize: 13,
     fontFamily: 'Inter_600SemiBold',
     color: colors.accent,
@@ -649,32 +692,40 @@ const makeStyles = (colors: ThemeColors, isDark: boolean) => StyleSheet.create({
     marginTop: -4,
   },
   keypointsSection: {
-    gap: 10,
-    marginTop: 4,
+    gap: 12,
     backgroundColor: colors.card,
-    borderRadius: 14,
+    borderRadius: 16,
     padding: 16,
   },
   keypointRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 8,
+    gap: 10,
+  },
+  keypointBullet: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: isDark ? 'rgba(238,49,36,0.12)' : 'rgba(238,49,36,0.08)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 0,
   },
   keypointText: {
     fontSize: 14,
     fontFamily: 'Inter_400Regular',
     color: colors.textSecondary,
     flex: 1,
-    lineHeight: 20,
+    lineHeight: 22,
   },
   descriptionSection: {
-    gap: 8,
-    marginTop: 4,
+    gap: 10,
   },
   sectionLabel: {
-    fontSize: 16,
-    fontFamily: 'Inter_600SemiBold',
+    fontSize: 17,
+    fontFamily: 'Inter_700Bold',
     color: colors.text,
+    marginBottom: 2,
   },
   descriptionText: {
     fontSize: 14,
@@ -691,10 +742,10 @@ const makeStyles = (colors: ThemeColors, isDark: boolean) => StyleSheet.create({
     alignItems: 'center',
     gap: 14,
     paddingHorizontal: 20,
-    paddingTop: 14,
+    paddingTop: 16,
     backgroundColor: colors.background,
     borderTopWidth: 1,
-    borderColor: colors.border,
+    borderColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',
   },
   quantityControls: {
     flexDirection: 'row',
@@ -725,9 +776,9 @@ const makeStyles = (colors: ThemeColors, isDark: boolean) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: 10,
     backgroundColor: colors.accent,
-    paddingVertical: 14,
+    paddingVertical: 16,
     borderRadius: 14,
   },
   addToCartBtnDisabled: {
@@ -851,8 +902,7 @@ const makeStyles = (colors: ThemeColors, isDark: boolean) => StyleSheet.create({
     color: '#fff',
   },
   relatedSection: {
-    gap: 12,
-    marginTop: 8,
+    gap: 14,
   },
   relatedList: {
     gap: 12,
