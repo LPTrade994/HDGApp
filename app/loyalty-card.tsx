@@ -323,7 +323,7 @@ function ActivationScreen({ settings, onSubscribe, isSubscribing }: any) {
       >
         <View style={styles.heroBadge}>
           <Ionicons name="card-outline" size={14} color="#EE3124" />
-          <Text style={styles.heroBadgeText}>HDGAMING CARTA FEDELTÀ</Text>
+          <Text style={styles.heroBadgeText}>HDGAMING PLUS</Text>
         </View>
 
         <View style={styles.heroPctWrap}>
