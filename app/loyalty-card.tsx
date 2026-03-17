@@ -705,7 +705,7 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingBottom: 16, gap: 12 },
   backBtn: { padding: 4 },
   historyBtn: { marginLeft: 'auto', padding: 4 },
-  headerTitle: { fontSize: 20, fontFamily: 'Inter_700Bold', color: colors.text, flex: 1 },
+  headerTitle: { fontSize: 22, fontFamily: 'Inter_700Bold', color: colors.text, flex: 1 },
   scroll: { flex: 1 },
   centerContent: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 40, gap: 16 },
   emptyTitle: { fontSize: 20, fontFamily: 'Inter_700Bold', color: colors.text, textAlign: 'center' },
