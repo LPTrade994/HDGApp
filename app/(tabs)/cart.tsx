@@ -453,7 +453,7 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingBottom: 16,
   },
   headerTitle: {
-    fontSize: 28,
+    fontSize: 22,
     fontFamily: 'Inter_700Bold',
     color: colors.text,
   },

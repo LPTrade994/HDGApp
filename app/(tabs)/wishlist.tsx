@@ -311,7 +311,7 @@ const makeStyles = (colors: ThemeColors, isDark: boolean) => StyleSheet.create({
     gap: 10,
   },
   headerTitle: {
-    fontSize: 28,
+    fontSize: 22,
     fontFamily: 'Inter_700Bold',
     color: colors.text,
   },

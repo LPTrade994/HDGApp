@@ -221,7 +221,7 @@ export default function HomeScreen() {
           <View style={styles.sectionTitleBlock}>
             <View style={styles.sectionTitleRow}>
               {options?.icon && (
-                <Ionicons name={options.icon as any} size={26} color={options.iconColor || colors.accent} />
+                <Ionicons name={options.icon as any} size={24} color={options.iconColor || colors.accent} />
               )}
               <Text style={styles.sectionTitle}>{title}</Text>
               {options?.badge && (
@@ -306,7 +306,7 @@ export default function HomeScreen() {
             <View style={styles.sectionHeader}>
               <View style={styles.sectionTitleBlock}>
                 <View style={styles.sectionTitleRow}>
-                  <Ionicons name="time-outline" size={26} color={colors.textSecondary} />
+                  <Ionicons name="time-outline" size={24} color={colors.textSecondary} />
                   <Text style={styles.sectionTitle}>Visti di recente</Text>
                 </View>
               </View>
@@ -886,6 +886,7 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   section: {
     marginBottom: 28,
+    paddingHorizontal: 16,
   },
   sectionGradientBox: {
     borderRadius: 20,
@@ -897,7 +898,6 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 12,
-    paddingHorizontal: 4,
   },
   sectionTitleBlock: {
     flex: 1,
@@ -909,7 +909,7 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     gap: 8,
   },
   sectionTitle: {
-    fontSize: 24,
+    fontSize: 22,
     fontFamily: 'Inter_700Bold',
     color: colors.text,
   },
@@ -935,13 +935,12 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     gap: 2,
   },
   seeAll: {
-    fontSize: 13,
+    fontSize: 14,
     fontFamily: 'Inter_600SemiBold',
     color: colors.textSecondary,
   },
   productScroll: {
-    paddingLeft: 4,
-    paddingRight: 16,
+    paddingRight: 4,
   },
   skeletonRow: {
     flexDirection: 'row',
