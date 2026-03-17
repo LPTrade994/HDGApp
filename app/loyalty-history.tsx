@@ -150,7 +150,7 @@ export default function LoyaltyHistoryScreen() {
         <Pressable onPress={() => router.back()} style={styles.backBtn}>
           <Ionicons name="chevron-back" size={24} color={colors.text} />
         </Pressable>
-        <Text style={styles.headerTitle}>Storico Fedeltà</Text>
+        <Text style={styles.headerTitle}>Storico HDGaming Plus</Text>
       </View>
 
       <View style={styles.tabBar}>

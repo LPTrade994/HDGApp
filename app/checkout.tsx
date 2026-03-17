@@ -1216,7 +1216,7 @@ export default function CheckoutScreen() {
 
         {isLoggedIn && (
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Punti fedeltà</Text>
+            <Text style={styles.sectionTitle}>Punti HDGaming Plus</Text>
             {loyaltyDiscount ? (
               <View style={styles.loyaltyApplied}>
                 <View style={styles.loyaltyAppliedLeft}>
@@ -1259,7 +1259,7 @@ export default function CheckoutScreen() {
             ) : null}
             <Pressable onPress={() => router.push('/loyalty-card' as any)} style={styles.loyaltyCardLink}>
               <Ionicons name="star-outline" size={14} color={colors.accent} />
-              <Text style={styles.loyaltyCardLinkText}>Vai alla carta fedeltà per generare un codice</Text>
+              <Text style={styles.loyaltyCardLinkText}>Vai a HDGaming Plus per generare un codice</Text>
             </Pressable>
           </View>
         )}
@@ -1291,7 +1291,7 @@ export default function CheckoutScreen() {
           </View>
           {loyaltyDiscount && (
             <View style={styles.summaryItem}>
-              <Text style={[styles.summaryLabel, { color: colors.success }]}>Sconto fedeltà</Text>
+              <Text style={[styles.summaryLabel, { color: colors.success }]}>Sconto HDGaming Plus</Text>
               <Text style={[styles.summaryItemPrice, { color: colors.success }]}>-{loyaltyDiscount.discount_euro.toFixed(2)} €</Text>
             </View>
           )}

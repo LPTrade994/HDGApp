@@ -157,7 +157,7 @@ export default function RedeemPointsScreen() {
             </View>
             <View style={styles.instructionStep}>
               <Text style={styles.stepNum}>2</Text>
-              <Text style={styles.stepText}>Nella sezione "Usa punti fedeltà" inserisci questo codice</Text>
+              <Text style={styles.stepText}>Nella sezione "Punti HDGaming Plus" inserisci questo codice</Text>
             </View>
             <View style={styles.instructionStep}>
               <Text style={styles.stepNum}>3</Text>
@@ -166,7 +166,7 @@ export default function RedeemPointsScreen() {
           </View>
 
           <Pressable style={styles.backToCardBtn} onPress={() => { setGeneratedCode(null); setPointsInput(''); router.back(); }}>
-            <Text style={styles.backToCardBtnText}>Torna alla carta fedeltà</Text>
+            <Text style={styles.backToCardBtnText}>Torna a HDGaming Plus</Text>
           </Pressable>
         </ScrollView>
       </View>

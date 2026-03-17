@@ -295,7 +295,7 @@ export default function ProductDetailScreen() {
                 <Text style={styles.loyaltyPointsText}>
                   {isLoggedIn && isLoyaltySubscribed
                     ? `Acquista e guadagna +${Math.floor(price * 10 * quantity)} pt`
-                    : `Attiva la Carta e guadagna +${Math.floor(price * 10 * quantity)} pt`}
+                    : `Attiva HDGaming Plus e guadagna +${Math.floor(price * 10 * quantity)} pt`}
                 </Text>
                 <Text style={styles.loyaltyPointsValue}>
                   vale €{(Math.floor(price * 10 * quantity) * 0.01).toFixed(2)}

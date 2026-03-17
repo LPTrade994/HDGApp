@@ -42,7 +42,7 @@ export default function ProfileScreen() {
 
   const purchaseSectionItems = [
     { icon: 'receipt-outline' as const, label: 'I miei ordini', route: '/orders', badge: ordersCount || undefined },
-    { icon: 'star-outline' as const, label: 'Carta Fedeltà', route: '/loyalty-card' },
+    { icon: 'star-outline' as const, label: 'HDGaming Plus', route: '/loyalty-card' },
     { icon: 'location-outline' as const, label: 'Indirizzi', route: '/addresses' },
     { icon: 'card-outline' as const, label: 'Metodi di pagamento', route: '/payment-methods' },
   ];

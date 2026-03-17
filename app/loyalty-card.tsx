@@ -153,7 +153,7 @@ function WalletCard({
             <View style={cardStyles.cardTopRow}>
               <View>
                 <Text style={cardStyles.cardBrandLabel}>HDGaming</Text>
-                <Text style={[cardStyles.cardBrandSub, { color: cfg.accent }]}>Carta Fedeltà</Text>
+                <Text style={[cardStyles.cardBrandSub, { color: cfg.accent }]}>Plus</Text>
               </View>
               <View style={[cardStyles.tierBadge, { borderColor: cfg.accent }]}>
                 <Ionicons name={cfg.icon} size={11} color={cfg.accent} />
@@ -376,7 +376,7 @@ function ActivationScreen({ settings, onSubscribe, isSubscribing }: any) {
       </View>
 
       <View style={styles.tierPreviewSection}>
-        <Text style={styles.tierPreviewTitle}>I livelli fedeltà</Text>
+        <Text style={styles.tierPreviewTitle}>I livelli HDGaming Plus</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingHorizontal: 20 }}>
           {TIER_ORDER.map(t => {
             const cfg = TIER_CONFIG[t];
@@ -409,7 +409,7 @@ function ActivationScreen({ settings, onSubscribe, isSubscribing }: any) {
           ) : (
             <>
               <Ionicons name="card-outline" size={20} color="#fff" />
-              <Text style={styles.activateBtnText}>Attiva la tua HDGaming Card</Text>
+              <Text style={styles.activateBtnText}>Attiva la tua HDGaming Plus</Text>
             </>
           )}
         </Pressable>
@@ -467,7 +467,7 @@ export default function LoyaltyCardScreen() {
           <Pressable onPress={() => router.back()} style={styles.backBtn}>
             <Ionicons name="chevron-back" size={24} color={colors.text} />
           </Pressable>
-          <Text style={styles.headerTitle}>HDGaming Card</Text>
+          <Text style={styles.headerTitle}>HDGaming Plus</Text>
         </View>
         <View style={styles.centerContent}>
           <Ionicons name="card-outline" size={64} color={colors.textTertiary} />
@@ -488,7 +488,7 @@ export default function LoyaltyCardScreen() {
           <Pressable onPress={() => router.back()} style={styles.backBtn}>
             <Ionicons name="chevron-back" size={24} color={colors.text} />
           </Pressable>
-          <Text style={styles.headerTitle}>HDGaming Card</Text>
+          <Text style={styles.headerTitle}>HDGaming Plus</Text>
         </View>
         <View style={styles.centerContent}>
           <ActivityIndicator size="large" color={colors.accent} />
@@ -504,12 +504,12 @@ export default function LoyaltyCardScreen() {
           <Pressable onPress={() => router.back()} style={styles.backBtn}>
             <Ionicons name="chevron-back" size={24} color={colors.text} />
           </Pressable>
-          <Text style={styles.headerTitle}>HDGaming Card</Text>
+          <Text style={styles.headerTitle}>HDGaming Plus</Text>
         </View>
         <View style={styles.centerContent}>
           <Ionicons name="time-outline" size={64} color={colors.textTertiary} />
           <Text style={styles.emptyTitle}>Programma temporaneamente inattivo</Text>
-          <Text style={styles.emptySubtitle}>Il programma fedeltà sarà disponibile a breve.</Text>
+          <Text style={styles.emptySubtitle}>HDGaming Plus sarà disponibile a breve.</Text>
         </View>
       </View>
     );
@@ -525,7 +525,7 @@ export default function LoyaltyCardScreen() {
         <Pressable onPress={() => router.back()} style={styles.backBtn}>
           <Ionicons name="chevron-back" size={24} color={colors.text} />
         </Pressable>
-        <Text style={styles.headerTitle}>HDGaming Card</Text>
+        <Text style={styles.headerTitle}>HDGaming Plus</Text>
         {card?.subscribed && (
           <Pressable onPress={() => router.push('/loyalty-history' as any)} style={styles.historyBtn}>
             <Ionicons name="time-outline" size={22} color={colors.textSecondary} />
