@@ -293,7 +293,7 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   priceChangeText: {
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: 'Inter_600SemiBold',
   },
 });
@@ -322,7 +322,7 @@ const makeStyles = (colors: ThemeColors, isDark: boolean) => StyleSheet.create({
     borderRadius: 12,
   },
   countBadge: {
-    fontSize: 13,
+    fontSize: 12,
     fontFamily: 'Inter_600SemiBold',
     color: colors.accent,
   },
@@ -374,7 +374,7 @@ const makeStyles = (colors: ThemeColors, isDark: boolean) => StyleSheet.create({
     marginTop: 4,
   },
   loginBtnText: {
-    fontSize: 15,
+    fontSize: 16,
     fontFamily: 'Inter_600SemiBold',
     color: '#fff',
   },
@@ -386,7 +386,7 @@ const makeStyles = (colors: ThemeColors, isDark: boolean) => StyleSheet.create({
     borderColor: colors.borderLight,
   },
   shopBtnText: {
-    fontSize: 15,
+    fontSize: 16,
     fontFamily: 'Inter_600SemiBold',
     color: colors.textSecondary,
   },
@@ -497,7 +497,7 @@ const makeStyles = (colors: ThemeColors, isDark: boolean) => StyleSheet.create({
     backgroundColor: 'rgba(0, 122, 255, 0.15)',
   },
   notifyText: {
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: 'Inter_500Medium',
     color: colors.textSecondary,
   },

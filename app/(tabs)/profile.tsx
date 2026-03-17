@@ -210,11 +210,11 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   loginTitle: {
     fontSize: 16,
-    fontFamily: 'Inter_700Bold',
+    fontFamily: 'Inter_600SemiBold',
     color: colors.text,
   },
   loginSubtitle: {
-    fontSize: 13,
+    fontSize: 14,
     fontFamily: 'Inter_400Regular',
     color: colors.textSecondary,
   },
@@ -324,7 +324,7 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     justifyContent: 'center',
   },
   menuItemLabel: {
-    fontSize: 15,
+    fontSize: 14,
     fontFamily: 'Inter_500Medium',
     color: colors.text,
   },
@@ -359,7 +359,7 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     backgroundColor: `${colors.error}15`,
   },
   logoutText: {
-    fontSize: 15,
+    fontSize: 16,
     fontFamily: 'Inter_600SemiBold',
     color: colors.error,
   },

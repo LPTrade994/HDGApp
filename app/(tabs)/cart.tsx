@@ -488,7 +488,7 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     marginTop: 8,
   },
   shopBtnText: {
-    fontSize: 15,
+    fontSize: 16,
     fontFamily: 'Inter_600SemiBold',
     color: '#fff',
   },
@@ -519,7 +519,7 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     gap: 4,
   },
   deleteActionText: {
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: 'Inter_600SemiBold',
     color: '#fff',
   },
@@ -568,7 +568,7 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     marginTop: 2,
   },
   deliveryBadgeText: {
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: 'Inter_500Medium',
     lineHeight: 14,
   },
@@ -592,7 +592,7 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     justifyContent: 'center',
   },
   qtyText: {
-    fontSize: 15,
+    fontSize: 14,
     fontFamily: 'Inter_600SemiBold',
     color: colors.text,
     minWidth: 20,
@@ -642,8 +642,8 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     marginVertical: 4,
   },
   totalLabel: {
-    fontSize: 18,
-    fontFamily: 'Inter_700Bold',
+    fontSize: 16,
+    fontFamily: 'Inter_600SemiBold',
     color: colors.text,
   },
   totalValue: {
@@ -682,7 +682,7 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     borderColor: colors.accent,
   },
   loginCheckoutBtnText: {
-    fontSize: 15,
+    fontSize: 16,
     fontFamily: 'Inter_600SemiBold',
     color: colors.accent,
   },
@@ -702,7 +702,7 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     backgroundColor: colors.border,
   },
   expressDividerText: {
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: 'Inter_600SemiBold',
     color: colors.textTertiary,
     letterSpacing: 0.5,
@@ -730,7 +730,7 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   expressBtnText: {
     color: '#fff',
-    fontSize: 15,
+    fontSize: 16,
     fontFamily: 'Inter_600SemiBold',
   },
   expressBadge: {
@@ -756,8 +756,8 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     borderTopColor: colors.border,
   },
   crossSellTitle: {
-    fontSize: 18,
-    fontFamily: 'Inter_700Bold',
+    fontSize: 16,
+    fontFamily: 'Inter_600SemiBold',
     color: colors.text,
     marginBottom: 16,
   },

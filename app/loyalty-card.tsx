@@ -708,10 +708,10 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   headerTitle: { fontSize: 20, fontFamily: 'Inter_700Bold', color: colors.text, flex: 1 },
   scroll: { flex: 1 },
   centerContent: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 40, gap: 16 },
-  emptyTitle: { fontSize: 18, fontFamily: 'Inter_600SemiBold', color: colors.text, textAlign: 'center' },
+  emptyTitle: { fontSize: 20, fontFamily: 'Inter_700Bold', color: colors.text, textAlign: 'center' },
   emptySubtitle: { fontSize: 14, fontFamily: 'Inter_400Regular', color: colors.textSecondary, textAlign: 'center', lineHeight: 21 },
   loginBtn: { backgroundColor: colors.accent, paddingHorizontal: 32, paddingVertical: 14, borderRadius: 14, marginTop: 8 },
-  loginBtnText: { fontSize: 15, fontFamily: 'Inter_600SemiBold', color: '#fff' },
+  loginBtnText: { fontSize: 16, fontFamily: 'Inter_600SemiBold', color: '#fff' },
 
   cardContainer: { alignItems: 'center', marginHorizontal: 20, marginTop: 8, marginBottom: 20 },
 
@@ -721,7 +721,7 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: 8,
     borderWidth: 1, borderColor: '#FF950040',
   },
-  suspendedText: { fontSize: 13, fontFamily: 'Inter_500Medium', color: '#FF9500' },
+  suspendedText: { fontSize: 12, fontFamily: 'Inter_500Medium', color: '#FF9500' },
 
   statsRow: {
     flexDirection: 'row', marginHorizontal: 20,
@@ -741,14 +741,14 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   tierProgressHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
   tierProgressBadge: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  tierProgressBadgeText: { fontSize: 13, fontFamily: 'Inter_600SemiBold' },
+  tierProgressBadgeText: { fontSize: 12, fontFamily: 'Inter_600SemiBold' },
   tierProgressPts: { fontSize: 12, fontFamily: 'Inter_400Regular', color: colors.textSecondary },
   progressBarBg: { height: 5, backgroundColor: colors.border, borderRadius: 3, overflow: 'hidden', marginBottom: 8 },
   progressBarFill: { height: 5, borderRadius: 3 },
   tierProgressPerk: { fontSize: 12, fontFamily: 'Inter_400Regular', color: colors.textSecondary },
 
   multiplierBadge: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 7, paddingVertical: 2 },
-  multiplierText: { fontSize: 11, fontFamily: 'Inter_700Bold' },
+  multiplierText: { fontSize: 12, fontFamily: 'Inter_700Bold' },
   multiplierBadgeSm: { borderWidth: 1, borderRadius: 6, paddingHorizontal: 5, paddingVertical: 1 },
   multiplierTextSm: { fontSize: 10, fontFamily: 'Inter_700Bold' },
 
@@ -766,7 +766,7 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     gap: 10, marginBottom: 16,
     borderWidth: 1, borderColor: colors.border,
   },
-  redeemInfoText: { flex: 1, fontSize: 13, fontFamily: 'Inter_400Regular', color: colors.textSecondary, lineHeight: 19 },
+  redeemInfoText: { flex: 1, fontSize: 14, fontFamily: 'Inter_400Regular', color: colors.textSecondary, lineHeight: 20 },
 
   earnSection: {
     marginHorizontal: 20, backgroundColor: colors.card,
@@ -775,22 +775,22 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   earnRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderTopWidth: 1, borderTopColor: colors.border },
   earnIcon: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  earnTitle: { fontSize: 13, fontFamily: 'Inter_600SemiBold', color: colors.text, marginBottom: 2 },
+  earnTitle: { fontSize: 14, fontFamily: 'Inter_600SemiBold', color: colors.text, marginBottom: 2 },
   earnDesc: { fontSize: 12, fontFamily: 'Inter_400Regular', color: colors.textSecondary },
   bonusBadge: { backgroundColor: colors.accent + '20', borderRadius: 6, paddingHorizontal: 7, paddingVertical: 3 },
   bonusBadgeText: { fontSize: 9, fontFamily: 'Inter_700Bold', color: colors.accent, letterSpacing: 0.5 },
 
   historyCard: { marginHorizontal: 20, backgroundColor: colors.card, borderRadius: 16, padding: 20, marginBottom: 16, borderWidth: 1, borderColor: colors.border },
   historyHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 },
-  sectionTitle: { fontSize: 16, fontFamily: 'Inter_700Bold', color: colors.text, marginBottom: 12 },
-  seeAll: { fontSize: 13, fontFamily: 'Inter_600SemiBold', color: colors.accent },
+  sectionTitle: { fontSize: 16, fontFamily: 'Inter_600SemiBold', color: colors.text, marginBottom: 12 },
+  seeAll: { fontSize: 14, fontFamily: 'Inter_600SemiBold', color: colors.accent },
   txRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderTopWidth: 1, borderTopColor: colors.border },
   txIcon: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   txInfo: { flex: 1 },
-  txDesc: { fontSize: 13, fontFamily: 'Inter_500Medium', color: colors.text, marginBottom: 2 },
-  txMeta: { fontSize: 11, fontFamily: 'Inter_400Regular', color: colors.textTertiary },
+  txDesc: { fontSize: 14, fontFamily: 'Inter_500Medium', color: colors.text, marginBottom: 2 },
+  txMeta: { fontSize: 12, fontFamily: 'Inter_400Regular', color: colors.textTertiary },
   txPoints: { fontSize: 14, fontFamily: 'Inter_700Bold' },
-  txEur: { fontSize: 11, fontFamily: 'Inter_400Regular', color: colors.textTertiary, marginTop: 1 },
+  txEur: { fontSize: 12, fontFamily: 'Inter_400Regular', color: colors.textTertiary, marginTop: 1 },
 
   hero: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 28 },
   heroBadge: {
@@ -817,16 +817,16 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', alignItems: 'center',
   },
   calcChipActive: { backgroundColor: '#EE3124', borderColor: '#EE3124' },
-  calcChipText: { fontSize: 13, fontFamily: 'Inter_600SemiBold', color: 'rgba(255,255,255,0.55)' },
+  calcChipText: { fontSize: 12, fontFamily: 'Inter_600SemiBold', color: 'rgba(255,255,255,0.55)' },
   calcChipTextActive: { color: '#fff' },
   calcResultRow: { flexDirection: 'row', gap: 12 },
   calcResultBox: { flex: 1, backgroundColor: 'rgba(255,255,255,0.04)', borderRadius: 12, padding: 12 },
   calcResultDivider: { width: 1, backgroundColor: 'rgba(255,255,255,0.08)' },
   calcResultLabel: { fontSize: 10, fontFamily: 'Inter_500Medium', color: 'rgba(255,255,255,0.35)', marginBottom: 4 },
-  calcResultValue: { fontSize: 18, fontFamily: 'Inter_700Bold', color: '#fff' },
+  calcResultValue: { fontSize: 16, fontFamily: 'Inter_700Bold', color: '#fff' },
 
   benefitsSection: { paddingTop: 28, paddingHorizontal: 20, paddingBottom: 4 },
-  benefitsSectionTitle: { fontSize: 18, fontFamily: 'Inter_700Bold', color: colors.text, marginBottom: 16 },
+  benefitsSectionTitle: { fontSize: 16, fontFamily: 'Inter_600SemiBold', color: colors.text, marginBottom: 16 },
   benefitsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   benefitCell: {
     width: (SCREEN_W - 52) / 2, backgroundColor: colors.card,
@@ -842,13 +842,13 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   benefitCellDesc: { fontSize: 12, fontFamily: 'Inter_400Regular', color: colors.textSecondary, lineHeight: 17 },
 
   tierPreviewSection: { paddingTop: 24, paddingBottom: 4 },
-  tierPreviewTitle: { fontSize: 18, fontFamily: 'Inter_700Bold', color: colors.text, marginBottom: 12, paddingHorizontal: 20 },
+  tierPreviewTitle: { fontSize: 16, fontFamily: 'Inter_600SemiBold', color: colors.text, marginBottom: 12, paddingHorizontal: 20 },
   tierCard: {
     width: 148, borderRadius: 16, padding: 14,
     borderWidth: 1, borderColor: 'rgba(255,255,255,0.06)', gap: 4,
   },
-  tierCardName: { fontSize: 15, fontFamily: 'Inter_700Bold', marginTop: 4 },
-  tierCardPerk: { fontSize: 11, fontFamily: 'Inter_400Regular', color: 'rgba(255,255,255,0.4)', lineHeight: 15, marginTop: 2 },
+  tierCardName: { fontSize: 14, fontFamily: 'Inter_700Bold', marginTop: 4 },
+  tierCardPerk: { fontSize: 12, fontFamily: 'Inter_400Regular', color: 'rgba(255,255,255,0.4)', lineHeight: 16, marginTop: 2 },
   tierCardThresh: { fontSize: 10, fontFamily: 'Inter_600SemiBold', color: 'rgba(255,255,255,0.3)', marginTop: 6 },
 
   ctaSection: { paddingHorizontal: 20, paddingTop: 24 },

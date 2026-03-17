@@ -886,7 +886,7 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   section: {
     marginBottom: 28,
-    paddingHorizontal: 16,
+    marginHorizontal: 16,
   },
   sectionGradientBox: {
     borderRadius: 20,

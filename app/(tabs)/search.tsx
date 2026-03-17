@@ -551,7 +551,7 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   searchInput: {
     flex: 1,
     color: colors.text,
-    fontSize: 15,
+    fontSize: 14,
     fontFamily: 'Inter_400Regular',
   },
   filterBtn: {
@@ -606,7 +606,7 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     borderColor: colors.accent,
   },
   filterChipText: {
-    fontSize: 13,
+    fontSize: 12,
     fontFamily: 'Inter_500Medium',
     color: colors.textSecondary,
     includeFontPadding: false,
@@ -752,7 +752,7 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingHorizontal: 14,
     height: 44,
     color: colors.text,
-    fontSize: 15,
+    fontSize: 14,
     fontFamily: 'Inter_500Medium',
     borderWidth: 1,
     borderColor: colors.border,
@@ -779,7 +779,7 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     backgroundColor: colors.accentLight,
   },
   categoryOptionText: {
-    fontSize: 15,
+    fontSize: 14,
     fontFamily: 'Inter_500Medium',
     color: colors.textSecondary,
   },
@@ -802,7 +802,7 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     backgroundColor: colors.accentLight,
   },
   availabilityOptionText: {
-    fontSize: 15,
+    fontSize: 14,
     fontFamily: 'Inter_500Medium',
     color: colors.textSecondary,
   },
@@ -830,7 +830,7 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     borderColor: colors.border,
   },
   resetBtnText: {
-    fontSize: 15,
+    fontSize: 16,
     fontFamily: 'Inter_600SemiBold',
     color: colors.text,
   },
@@ -843,7 +843,7 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     justifyContent: 'center',
   },
   applyBtnText: {
-    fontSize: 15,
+    fontSize: 16,
     fontFamily: 'Inter_600SemiBold',
     color: '#fff',
   },

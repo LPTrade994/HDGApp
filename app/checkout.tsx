@@ -1379,12 +1379,12 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   guestBannerText: {
     flex: 1,
-    fontSize: 13,
+    fontSize: 14,
     fontFamily: 'Inter_400Regular',
     color: colors.textSecondary,
   },
   guestLoginLink: {
-    fontSize: 13,
+    fontSize: 14,
     fontFamily: 'Inter_600SemiBold',
     color: colors.accent,
   },
@@ -1413,15 +1413,15 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     gap: 2,
   },
   addressCardName: {
-    fontSize: 15,
+    fontSize: 14,
     fontFamily: 'Inter_600SemiBold',
     color: colors.text,
   },
   addressCardLine: {
-    fontSize: 13,
+    fontSize: 14,
     fontFamily: 'Inter_400Regular',
     color: colors.textSecondary,
-    lineHeight: 18,
+    lineHeight: 20,
   },
   addressCardContact: {
     fontSize: 12,
@@ -1440,7 +1440,7 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     backgroundColor: 'rgba(238, 49, 36, 0.1)',
   },
   addressCardEditText: {
-    fontSize: 13,
+    fontSize: 12,
     fontFamily: 'Inter_500Medium',
     color: colors.accent,
   },
@@ -1450,8 +1450,8 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     gap: 12,
   },
   sectionTitle: {
-    fontSize: 18,
-    fontFamily: 'Inter_700Bold',
+    fontSize: 16,
+    fontFamily: 'Inter_600SemiBold',
     color: colors.text,
     marginBottom: 4,
   },
@@ -1472,7 +1472,7 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     borderRadius: 10,
     paddingHorizontal: 14,
     paddingVertical: 12,
-    fontSize: 15,
+    fontSize: 14,
     fontFamily: 'Inter_400Regular',
     color: colors.text,
     borderWidth: 1,
@@ -1488,7 +1488,7 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     justifyContent: 'space-between',
   },
   switchLabel: {
-    fontSize: 15,
+    fontSize: 14,
     fontFamily: 'Inter_500Medium',
     color: colors.text,
   },
@@ -1532,7 +1532,7 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingTop: 4,
   },
   freeShippingHintText: {
-    fontSize: 13,
+    fontSize: 12,
     fontFamily: 'Inter_400Regular',
     color: colors.textTertiary,
   },
@@ -1631,12 +1631,12 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     justifyContent: 'center',
   },
   expressCheckoutTitle: {
-    fontSize: 17,
-    fontFamily: 'Inter_700Bold',
+    fontSize: 16,
+    fontFamily: 'Inter_600SemiBold',
     color: colors.text,
   },
   expressCheckoutSubtitle: {
-    fontSize: 13,
+    fontSize: 12,
     fontFamily: 'Inter_400Regular',
     color: colors.textSecondary,
     marginTop: 1,
@@ -1681,7 +1681,7 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     gap: 6,
   },
   expressCheckoutInfoText: {
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: 'Inter_400Regular',
     color: colors.textTertiary,
   },
@@ -1733,8 +1733,8 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     marginVertical: 6,
   },
   totalLabel: {
-    fontSize: 17,
-    fontFamily: 'Inter_700Bold',
+    fontSize: 16,
+    fontFamily: 'Inter_600SemiBold',
     color: colors.text,
   },
   totalPrice: {
@@ -1765,7 +1765,7 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     color: colors.textSecondary,
   },
   bottomTotalValue: {
-    fontSize: 18,
+    fontSize: 16,
     fontFamily: 'Inter_700Bold',
     color: colors.text,
   },
@@ -1800,7 +1800,7 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     color: colors.text,
   },
   successSubtitle: {
-    fontSize: 15,
+    fontSize: 14,
     fontFamily: 'Inter_400Regular',
     color: colors.textSecondary,
   },
@@ -1816,7 +1816,7 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   paymentNoticeText: {
     flex: 1,
-    fontSize: 13,
+    fontSize: 12,
     fontFamily: 'Inter_400Regular',
     color: colors.textSecondary,
     lineHeight: 18,
@@ -1852,8 +1852,8 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     maxWidth: 340,
   },
   checkStatusBtnText: {
-    fontSize: 15,
-    fontFamily: 'Inter_500Medium',
+    fontSize: 16,
+    fontFamily: 'Inter_600SemiBold',
     color: colors.text,
   },
   successBtn: {
@@ -1883,8 +1883,8 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     marginTop: 8,
   },
   suggestionsSectionTitle: {
-    fontSize: 18,
-    fontFamily: 'Inter_700Bold',
+    fontSize: 16,
+    fontFamily: 'Inter_600SemiBold',
     color: colors.text,
     marginBottom: 14,
   },
@@ -1896,7 +1896,7 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     gap: 6,
   },
   invoiceFieldLabel: {
-    fontSize: 13,
+    fontSize: 12,
     fontFamily: 'Inter_500Medium',
     color: colors.textSecondary,
   },
@@ -1956,7 +1956,7 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     flex: 1,
   },
   loyaltyAppliedText: {
-    fontSize: 13,
+    fontSize: 14,
     fontFamily: 'Inter_600SemiBold',
     color: colors.text,
   },
