@@ -225,6 +225,10 @@ export function registerLoyaltyRoutes(app: Express) {
         }
 
         if (!subscribed) {
+          const silverThreshold = settings.silver_threshold ?? 500;
+          const goldThreshold = settings.gold_threshold ?? 2000;
+          const platinumThreshold = settings.platinum_threshold ?? 5000;
+          const welcomeBonus = settings.welcome_bonus ?? 100;
           return res.json({
             program_active: true,
             subscribed: false,
@@ -238,11 +242,11 @@ export function registerLoyaltyRoutes(app: Express) {
             },
             tiers: [
               { name: 'Bronzo', threshold: 0, multiplier_label: '1x', perks: 'Accumula punti su ogni acquisto' },
-              { name: 'Argento', threshold: 500, multiplier_label: '1.2x', perks: 'Priorità nel supporto + 20% punti extra' },
-              { name: 'Oro', threshold: 2000, multiplier_label: '1.5x', perks: 'Accesso anticipato alle offerte + 50% punti extra' },
-              { name: 'Platino', threshold: 5000, multiplier_label: '2x', perks: 'Vantaggi VIP, offerte dedicate e punti raddoppiati' },
+              { name: 'Argento', threshold: silverThreshold, multiplier_label: '1.2x', perks: 'Priorità nel supporto + 20% punti extra' },
+              { name: 'Oro', threshold: goldThreshold, multiplier_label: '1.5x', perks: 'Accesso anticipato alle offerte + 50% punti extra' },
+              { name: 'Platino', threshold: platinumThreshold, multiplier_label: '2x', perks: 'Vantaggi VIP, offerte dedicate e punti raddoppiati' },
             ],
-            welcome_bonus: 100,
+            welcome_bonus: welcomeBonus,
           });
         }
 

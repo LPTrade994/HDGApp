@@ -928,13 +928,18 @@ export function registerAdminRoutes(app: Express) {
       const {
         points_per_euro, euro_per_point,
         min_points_redeem, max_cashback_per_order, program_active,
-        eligible_payment_methods, require_subscription
+        eligible_payment_methods, require_subscription,
+        welcome_bonus, silver_threshold, gold_threshold, platinum_threshold
       } = req.body;
 
       const ppe = parseFloat(points_per_euro);
       const epp = parseFloat(euro_per_point);
       const minR = parseInt(min_points_redeem);
       const maxC = parseFloat(max_cashback_per_order);
+      const wb = parseInt(welcome_bonus ?? 100);
+      const st = parseInt(silver_threshold ?? 500);
+      const gt = parseInt(gold_threshold ?? 2000);
+      const pt = parseInt(platinum_threshold ?? 5000);
 
       if (isNaN(ppe) || ppe <= 0) return res.status(400).json({ error: "points_per_euro deve essere positivo" });
       if (isNaN(epp) || epp <= 0) return res.status(400).json({ error: "euro_per_point deve essere positivo" });
@@ -951,13 +956,18 @@ export function registerAdminRoutes(app: Express) {
           points_per_euro = $1, euro_per_point = $2,
           min_points_redeem = $3, max_cashback_per_order = $4, program_active = $5,
           eligible_payment_methods = $6, require_subscription = $7,
+          welcome_bonus = $8, silver_threshold = $9, gold_threshold = $10, platinum_threshold = $11,
           updated_at = NOW()
         WHERE id = (SELECT id FROM loyalty_settings ORDER BY id LIMIT 1)
         RETURNING *
       `, [ppe, epp, minR, maxC,
           program_active === true || program_active === 'true',
           JSON.stringify(eligibleMethods),
-          require_subscription === true || require_subscription === 'true']);
+          require_subscription === true || require_subscription === 'true',
+          isNaN(wb) ? 100 : wb,
+          isNaN(st) ? 500 : st,
+          isNaN(gt) ? 2000 : gt,
+          isNaN(pt) ? 5000 : pt]);
 
       res.json(result.rows[0]);
     } catch (error: any) {

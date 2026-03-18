@@ -1,5 +1,6 @@
 import {
   StyleSheet, Text, View, Pressable, Animated, FlatList, Dimensions,
+  NativeSyntheticEvent, NativeScrollEvent,
 } from 'react-native';
 import { useMemo, useRef, useState, useCallback } from 'react';
 import { Ionicons } from '@expo/vector-icons';
@@ -107,7 +108,7 @@ export default function LoyaltyTutorial({ settings, tiers, welcomeBonus, onDone 
     }
   }, [currentSlide, slides.length, goToSlide, onDone]);
 
-  const handleScroll = useCallback((e: any) => {
+  const handleScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const idx = Math.round(e.nativeEvent.contentOffset.x / SCREEN_W);
     if (idx !== currentSlide) {
       setCurrentSlide(idx);
@@ -230,10 +231,10 @@ export default function LoyaltyTutorial({ settings, tiers, welcomeBonus, onDone 
       <View style={styles.btnWrap}>
         <Pressable style={styles.nextBtn} onPress={handleNext}>
           <Text style={styles.nextBtnText}>
-            {currentSlide === slides.length - 1 ? 'Attiva la carta' : 'Avanti'}
+            {currentSlide === slides.length - 1 ? 'Inizia' : 'Avanti'}
           </Text>
           <Ionicons
-            name={currentSlide === slides.length - 1 ? 'card-outline' : 'arrow-forward'}
+            name={currentSlide === slides.length - 1 ? 'arrow-forward' : 'arrow-forward'}
             size={18}
             color="#fff"
           />

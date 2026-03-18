@@ -231,6 +231,10 @@ export async function initDatabase() {
 
       ALTER TABLE loyalty_settings ADD COLUMN IF NOT EXISTS eligible_payment_methods JSONB NOT NULL DEFAULT '["stripe"]';
       ALTER TABLE loyalty_settings ADD COLUMN IF NOT EXISTS require_subscription BOOLEAN NOT NULL DEFAULT true;
+      ALTER TABLE loyalty_settings ADD COLUMN IF NOT EXISTS welcome_bonus INT NOT NULL DEFAULT 100;
+      ALTER TABLE loyalty_settings ADD COLUMN IF NOT EXISTS silver_threshold INT NOT NULL DEFAULT 500;
+      ALTER TABLE loyalty_settings ADD COLUMN IF NOT EXISTS gold_threshold INT NOT NULL DEFAULT 2000;
+      ALTER TABLE loyalty_settings ADD COLUMN IF NOT EXISTS platinum_threshold INT NOT NULL DEFAULT 5000;
     `);
 
     const loyaltySettingsCheck = await client.query('SELECT COUNT(*) FROM loyalty_settings');
