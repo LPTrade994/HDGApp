@@ -983,7 +983,7 @@ export function registerAdminRoutes(app: Express) {
         pool.query(`SELECT * FROM ai_settings ORDER BY id LIMIT 1`),
         pool.query(`SELECT question, answer FROM faq_items WHERE active = true ORDER BY sort_order ASC`),
         pool.query(`SELECT value FROM app_settings WHERE key = 'free_shipping_threshold'`),
-        pool.query(`SELECT value FROM app_settings WHERE key = 'loyalty_settings'`),
+        pool.query(`SELECT program_active, points_per_euro FROM loyalty_settings ORDER BY id LIMIT 1`),
       ]);
 
       const settings = settingsRes.rows[0] || {};
@@ -998,13 +998,8 @@ export function registerAdminRoutes(app: Express) {
       let loyaltyActive = true;
       let pointsPerEuro = 1;
       if (loyaltyRes.rows.length > 0) {
-        try {
-          const ls = typeof loyaltyRes.rows[0].value === 'string'
-            ? JSON.parse(loyaltyRes.rows[0].value)
-            : loyaltyRes.rows[0].value;
-          loyaltyActive = ls.active !== false;
-          pointsPerEuro = parseFloat(ls.points_per_euro) || 1;
-        } catch (_) {}
+        loyaltyActive = loyaltyRes.rows[0].program_active !== false;
+        pointsPerEuro = parseFloat(loyaltyRes.rows[0].points_per_euro) || 1;
       }
 
       res.json({

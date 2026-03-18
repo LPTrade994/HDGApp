@@ -118,12 +118,13 @@ async function getShippingThreshold(pool: pg.Pool): Promise<number> {
 
 async function getLoyaltySettings(pool: pg.Pool): Promise<LoyaltySettings> {
   try {
-    const result = await pool.query("SELECT value FROM app_settings WHERE key = 'loyalty_settings'");
+    const result = await pool.query(
+      'SELECT program_active, points_per_euro, gold_threshold, platinum_threshold, welcome_bonus FROM loyalty_settings ORDER BY id LIMIT 1'
+    );
     if (result.rows.length > 0) {
-      const val = result.rows[0].value;
-      const s = typeof val === 'string' ? JSON.parse(val) : val;
+      const s = result.rows[0];
       return {
-        active: s.active !== false,
+        active: s.program_active !== false,
         points_per_euro: parseFloat(s.points_per_euro) || 1,
         gold_threshold: parseInt(s.gold_threshold) || 2000,
         platinum_threshold: parseInt(s.platinum_threshold) || 5000,
