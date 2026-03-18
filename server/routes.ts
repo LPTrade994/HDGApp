@@ -1334,8 +1334,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
             category: cat,
             customerName: customer_name || "Utente",
             orderNumber: order_number || null,
+            customerId: customer_id ? parseInt(String(customer_id)) : null,
+            orderId: order_id ? parseInt(String(order_id)) : null,
           },
-          message.trim()
+          message.trim(),
+          pool
         );
         if (aiReply) {
           await pool.query(

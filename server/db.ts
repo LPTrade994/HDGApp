@@ -285,6 +285,25 @@ export async function initDatabase() {
       -- Support 'ai' sender_type and 'waiting_for_customer' status (no ALTER needed, columns are TEXT)
     `);
 
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS ai_settings (
+        id SERIAL PRIMARY KEY,
+        auto_reply_enabled BOOLEAN NOT NULL DEFAULT true,
+        system_prompt_extra TEXT NOT NULL DEFAULT '',
+        policy_shipping TEXT NOT NULL DEFAULT 'Spedizione gratuita per ordini superiori a 39,99€. Per ordini inferiori il costo è 5,99€. I prodotti disponibili vengono spediti in 1-3 giorni lavorativi dalla conferma dell''ordine. Per i pre-ordini la spedizione avviene nella data di rilascio ufficiale o nei giorni immediatamente successivi.',
+        policy_returns TEXT NOT NULL DEFAULT 'Il cliente ha 14 giorni di tempo dalla ricezione del prodotto per richiedere un reso. Il prodotto deve essere integro, nella confezione originale e non utilizzato. Per avviare un reso il cliente deve contattare il supporto tramite ticket o email a info@hdgaming.it indicando il numero d''ordine. Il rimborso viene elaborato entro 5-10 giorni lavorativi dalla ricezione del reso.',
+        policy_payments TEXT NOT NULL DEFAULT 'HDGaming.it accetta pagamenti tramite carta di credito/debito (Visa, Mastercard, American Express), PayPal e altri metodi sicuri gestiti da Stripe. I pagamenti sono protetti da crittografia SSL. Non vengono conservati dati di pagamento sui nostri server.',
+        policy_warranty TEXT NOT NULL DEFAULT 'Tutti i prodotti venduti da HDGaming.it sono originali e coperti dalla garanzia legale di 2 anni prevista dalla normativa europea. In caso di prodotto difettoso il cliente deve contattare il supporto entro i termini di garanzia. Per prodotti con garanzia del produttore, HDGaming.it assiste il cliente nel processo di reclamo.',
+        max_retry_attempts INT NOT NULL DEFAULT 4,
+        updated_at TIMESTAMP DEFAULT NOW()
+      );
+    `);
+
+    const aiSettingsCheck = await client.query('SELECT COUNT(*) FROM ai_settings');
+    if (parseInt(aiSettingsCheck.rows[0].count) === 0) {
+      await client.query(`INSERT INTO ai_settings DEFAULT VALUES`);
+    }
+
     const featuredCheck = await client.query('SELECT COUNT(*) FROM featured_categories');
     if (parseInt(featuredCheck.rows[0].count) === 0) {
       await client.query(

@@ -975,6 +975,85 @@ export function registerAdminRoutes(app: Express) {
     }
   });
 
+  // ── AI SETTINGS ───────────────────────────────────────────────────────────────
+
+  app.get("/api/admin/ai/settings", requireAdmin, async (_req: Request, res: Response) => {
+    try {
+      const [settingsRes, faqRes, appSettingsRes] = await Promise.all([
+        pool.query(`SELECT * FROM ai_settings ORDER BY id LIMIT 1`),
+        pool.query(`SELECT question, answer FROM faq_items WHERE active = true ORDER BY sort_order ASC`),
+        pool.query(`SELECT value FROM app_settings WHERE key = 'free_shipping_threshold'`),
+      ]);
+
+      const settings = settingsRes.rows[0] || {};
+      const faq = faqRes.rows;
+
+      let shippingThreshold = 39.99;
+      if (appSettingsRes.rows.length > 0) {
+        const val = appSettingsRes.rows[0].value;
+        shippingThreshold = typeof val === 'object' && val.value ? parseFloat(val.value) : parseFloat(val);
+      }
+
+      res.json({
+        ...settings,
+        knowledge_base_preview: {
+          faq_count: faq.length,
+          faq_items: faq.slice(0, 5),
+          shipping_threshold: shippingThreshold,
+          primary_model: 'gemini-2.5-flash',
+          fallback_model: 'groq/llama-3.1-8b-instant',
+        },
+      });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.put("/api/admin/ai/settings", requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const {
+        auto_reply_enabled,
+        system_prompt_extra,
+        policy_shipping,
+        policy_returns,
+        policy_payments,
+        policy_warranty,
+        max_retry_attempts,
+      } = req.body;
+
+      const retries = parseInt(max_retry_attempts ?? 4);
+      if (isNaN(retries) || retries < 1 || retries > 10) {
+        return res.status(400).json({ error: 'max_retry_attempts deve essere tra 1 e 10' });
+      }
+
+      const result = await pool.query(`
+        UPDATE ai_settings SET
+          auto_reply_enabled = $1,
+          system_prompt_extra = $2,
+          policy_shipping = $3,
+          policy_returns = $4,
+          policy_payments = $5,
+          policy_warranty = $6,
+          max_retry_attempts = $7,
+          updated_at = NOW()
+        WHERE id = (SELECT id FROM ai_settings ORDER BY id LIMIT 1)
+        RETURNING *
+      `, [
+        auto_reply_enabled === true || auto_reply_enabled === 'true',
+        (system_prompt_extra || '').trim(),
+        (policy_shipping || '').trim(),
+        (policy_returns || '').trim(),
+        (policy_payments || '').trim(),
+        (policy_warranty || '').trim(),
+        retries,
+      ]);
+
+      res.json(result.rows[0]);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   app.get("/api/admin/loyalty/stats", requireAdmin, async (_req: Request, res: Response) => {
     try {
       const totalPoints = await pool.query(`

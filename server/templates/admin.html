@@ -192,6 +192,10 @@ tr:last-child td{border-bottom:none}
       Carta Fedeltà
     </div>
     <div class="nav-section">Impostazioni</div>
+    <div class="nav-item" onclick="showPage('ai-settings')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a2 2 0 012 2v2a2 2 0 01-2 2 2 2 0 01-2-2V4a2 2 0 012-2z"/><path d="M12 16a2 2 0 012 2v2a2 2 0 01-2 2 2 2 0 01-2-2v-2a2 2 0 012-2z"/><path d="M4.93 4.93a2 2 0 012.83 0l1.41 1.41a2 2 0 010 2.83 2 2 0 01-2.83 0L4.93 7.76a2 2 0 010-2.83z"/><path d="M14.83 14.83a2 2 0 012.83 0l1.41 1.41a2 2 0 010 2.83 2 2 0 01-2.83 0l-1.41-1.41a2 2 0 010-2.83z"/><path d="M2 12a2 2 0 012-2h2a2 2 0 012 2 2 2 0 01-2 2H4a2 2 0 01-2-2z"/><path d="M16 12a2 2 0 012-2h2a2 2 0 012 2 2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+      Intelligenza Artificiale
+    </div>
     <div class="nav-item" onclick="showPage('settings')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
       Impostazioni
@@ -700,6 +704,94 @@ tr:last-child td{border-bottom:none}
         <div id="loyalty-customers-list"><p style="color:var(--text3)">Caricamento...</p></div>
       </div>
     </div>
+
+    <!-- AI SETTINGS -->
+    <div class="page" id="page-ai-settings">
+      <h1 class="page-title">Intelligenza Artificiale</h1>
+      <p class="page-subtitle">Configura il comportamento dell'assistente AI per l'assistenza clienti</p>
+
+      <div class="card">
+        <div class="card-header">
+          <h3>Configurazione generale</h3>
+          <button class="btn-primary btn-sm btn-icon" onclick="saveAiSettings()">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+            Salva
+          </button>
+        </div>
+
+        <div class="field" style="margin-bottom:20px">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+            <div>
+              <label style="display:block;font-size:14px;font-weight:600;color:var(--text)">Risposta automatica AI</label>
+              <span style="font-size:12px;color:var(--text2)">Quando attiva, l'AI risponde automaticamente al primo messaggio di ogni nuovo ticket</span>
+            </div>
+            <label class="toggle" style="flex-shrink:0;margin-left:16px">
+              <input type="checkbox" id="ai-auto-reply">
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+
+        <div style="background:var(--card2);border-radius:10px;padding:14px;margin-bottom:20px">
+          <div style="font-size:12px;color:var(--text3);font-weight:600;letter-spacing:.5px;margin-bottom:8px">MODELLO AI</div>
+          <div style="display:flex;gap:12px;flex-wrap:wrap">
+            <div style="background:var(--accent-light);border:1px solid var(--accent);border-radius:8px;padding:8px 14px;font-size:13px;color:var(--accent);font-weight:600">
+              Primario: Gemini 2.5 Flash
+            </div>
+            <div style="background:var(--card);border:1px solid var(--border);border-radius:8px;padding:8px 14px;font-size:13px;color:var(--text2)">
+              Fallback: Groq / Llama 3.1
+            </div>
+          </div>
+        </div>
+
+        <div class="field" style="margin-bottom:16px">
+          <label>Istruzioni aggiuntive (opzionale)</label>
+          <textarea id="ai-extra-prompt" rows="4" placeholder="Aggiungi istruzioni personalizzate per l'AI, es: 'Usa sempre un tono informale' oppure 'Menziona sempre il programma fedeltà'"></textarea>
+          <small style="color:var(--text3);display:block;margin-top:4px">Vengono aggiunte al system prompt base. Lascia vuoto per usare solo le istruzioni predefinite.</small>
+        </div>
+
+        <div class="field" style="margin-bottom:0">
+          <label>Tentativi massimi Gemini (exponential backoff)</label>
+          <input type="number" id="ai-max-retries" min="1" max="10" value="4" style="width:120px">
+          <small style="color:var(--text3);display:block;margin-top:4px">In caso di rate limit (15 RPM piano gratuito), l'AI riproverà con attese esponenziali. Default: 4.</small>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3>Policy aziendali</h3>
+          <button class="btn-primary btn-sm btn-icon" onclick="saveAiSettings()">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+            Salva
+          </button>
+        </div>
+        <p style="font-size:13px;color:var(--text2);margin-bottom:20px">Queste policy vengono passate direttamente all'AI come knowledge base. Tienile aggiornate per garantire risposte accurate.</p>
+
+        <div class="field" style="margin-bottom:16px">
+          <label>Policy spedizioni</label>
+          <textarea id="ai-policy-shipping" rows="5" placeholder="Es: Spedizione gratuita sopra X€, tempi di consegna, corrieri utilizzati..."></textarea>
+        </div>
+        <div class="field" style="margin-bottom:16px">
+          <label>Policy resi e rimborsi</label>
+          <textarea id="ai-policy-returns" rows="5" placeholder="Es: Finestra di reso, condizioni prodotto, procedura, tempi rimborso..."></textarea>
+        </div>
+        <div class="field" style="margin-bottom:16px">
+          <label>Policy pagamenti</label>
+          <textarea id="ai-policy-payments" rows="4" placeholder="Es: Metodi accettati, sicurezza, gestione dati..."></textarea>
+        </div>
+        <div class="field" style="margin-bottom:0">
+          <label>Garanzia prodotti</label>
+          <textarea id="ai-policy-warranty" rows="4" placeholder="Es: Durata garanzia, cosa copre, come richiedere assistenza..."></textarea>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><h3>Anteprima knowledge base</h3></div>
+        <p style="font-size:13px;color:var(--text2);margin-bottom:16px">Queste sono le informazioni che l'AI riceve ad ogni ticket. Le FAQ vengono caricate automaticamente dalla sezione FAQ.</p>
+        <div id="ai-kb-preview"><p style="color:var(--text3)">Caricamento...</p></div>
+      </div>
+    </div>
+
   </div>
 </div>
 
@@ -776,6 +868,7 @@ function showPage(page) {
   if (page === 'home') loadHomeSections();
   if (page === 'tickets') initTickets();
   if (page === 'loyalty') loadLoyaltyPage();
+  if (page === 'ai-settings') loadAiSettings();
 }
 
 function toast(msg, type = 'success') {
@@ -2202,6 +2295,75 @@ async function saveLoyaltyAdjust() {
   }
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+
+// ── AI SETTINGS ──────────────────────────────────────────────────────────────
+
+async function loadAiSettings() {
+  try {
+    const data = await api('GET', '/api/admin/ai/settings');
+    document.getElementById('ai-auto-reply').checked = !!data.auto_reply_enabled;
+    document.getElementById('ai-extra-prompt').value = data.system_prompt_extra || '';
+    document.getElementById('ai-max-retries').value = data.max_retry_attempts || 4;
+    document.getElementById('ai-policy-shipping').value = data.policy_shipping || '';
+    document.getElementById('ai-policy-returns').value = data.policy_returns || '';
+    document.getElementById('ai-policy-payments').value = data.policy_payments || '';
+    document.getElementById('ai-policy-warranty').value = data.policy_warranty || '';
+
+    const kb = data.knowledge_base_preview || {};
+    const faqItems = (kb.faq_items || []).map(f =>
+      `<div style="padding:10px 0;border-bottom:1px solid var(--border)">
+        <div style="font-size:13px;font-weight:600;color:var(--text);margin-bottom:4px">${esc(f.question)}</div>
+        <div style="font-size:12px;color:var(--text2)">${esc((f.answer || '').substring(0, 120))}${(f.answer || '').length > 120 ? '…' : ''}</div>
+      </div>`
+    ).join('');
+
+    document.getElementById('ai-kb-preview').innerHTML = `
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:20px">
+        <div style="background:var(--card2);border-radius:10px;padding:14px;text-align:center">
+          <div style="font-size:24px;font-weight:700;color:var(--accent)">${kb.faq_count || 0}</div>
+          <div style="font-size:12px;color:var(--text3);margin-top:2px">FAQ caricate</div>
+        </div>
+        <div style="background:var(--card2);border-radius:10px;padding:14px;text-align:center">
+          <div style="font-size:24px;font-weight:700;color:var(--text)">€${kb.shipping_threshold || '?'}</div>
+          <div style="font-size:12px;color:var(--text3);margin-top:2px">Soglia spedizione gratis</div>
+        </div>
+        <div style="background:var(--card2);border-radius:10px;padding:14px;text-align:center">
+          <div style="font-size:13px;font-weight:700;color:var(--text)">Gemini 2.5 Flash</div>
+          <div style="font-size:12px;color:var(--text3);margin-top:2px">Modello primario</div>
+        </div>
+        <div style="background:var(--card2);border-radius:10px;padding:14px;text-align:center">
+          <div style="font-size:13px;font-weight:700;color:var(--text)">Groq / Llama 3.1</div>
+          <div style="font-size:12px;color:var(--text3);margin-top:2px">Modello fallback</div>
+        </div>
+      </div>
+      ${kb.faq_count > 0 ? `
+        <div style="font-size:12px;font-weight:600;color:var(--text3);letter-spacing:.5px;margin-bottom:8px">ANTEPRIMA FAQ (prime ${(kb.faq_items||[]).length} di ${kb.faq_count})</div>
+        ${faqItems}
+        ${kb.faq_count > 5 ? `<div style="font-size:12px;color:var(--text3);margin-top:8px">… e altre ${kb.faq_count - 5} FAQ</div>` : ''}
+      ` : '<p style="color:var(--text3);font-size:13px">Nessuna FAQ attiva trovata. Aggiungine nella sezione FAQ.</p>'}
+    `;
+  } catch (e) {
+    document.getElementById('ai-kb-preview').innerHTML = `<p style="color:var(--error,#EE3124);font-size:13px">Errore caricamento: ${esc(e.message)}</p>`;
+  }
+}
+
+async function saveAiSettings() {
+  try {
+    await api('PUT', '/api/admin/ai/settings', {
+      auto_reply_enabled: document.getElementById('ai-auto-reply').checked,
+      system_prompt_extra: document.getElementById('ai-extra-prompt').value,
+      max_retry_attempts: parseInt(document.getElementById('ai-max-retries').value) || 4,
+      policy_shipping: document.getElementById('ai-policy-shipping').value,
+      policy_returns: document.getElementById('ai-policy-returns').value,
+      policy_payments: document.getElementById('ai-policy-payments').value,
+      policy_warranty: document.getElementById('ai-policy-warranty').value,
+    });
+    toast('Impostazioni AI salvate');
+  } catch (e) {
+    toast(e.message, 'error');
+  }
+}
 // ─────────────────────────────────────────────────────────────────────────────
 </script>
 </body>
