@@ -2,17 +2,21 @@ import {
   StyleSheet, Text, View, ScrollView, Pressable, ActivityIndicator,
   Platform, Animated, Dimensions
 } from 'react-native';
-import { useMemo, useCallback, useRef, useState } from 'react';
+import { useMemo, useCallback, useRef, useState, useEffect } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { getQueryFn, apiRequest } from '@/lib/query-client';
 import { ThemeColors } from '@/constants/colors';
 import { RefreshControl } from 'react-native';
+import LoyaltyTutorial from '@/components/LoyaltyTutorial';
+
+const TUTORIAL_STORAGE_KEY = 'hdgaming_plus_tutorial_seen';
 
 const SCREEN_W = Dimensions.get('window').width;
 const CARD_W = SCREEN_W - 40;
@@ -428,6 +432,18 @@ export default function LoyaltyCardScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [isFlipped, setIsFlipped] = useState(false);
   const queryClient = useQueryClient();
+  const [tutorialSeen, setTutorialSeen] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    AsyncStorage.getItem(TUTORIAL_STORAGE_KEY).then((val) => {
+      setTutorialSeen(val === 'true');
+    });
+  }, []);
+
+  const handleTutorialDone = useCallback(() => {
+    AsyncStorage.setItem(TUTORIAL_STORAGE_KEY, 'true');
+    setTutorialSeen(true);
+  }, []);
 
   const cardQuery = useQuery<any>({
     queryKey: [`/api/loyalty/card?customer_id=${customer?.id}`],
@@ -481,7 +497,7 @@ export default function LoyaltyCardScreen() {
     );
   }
 
-  if (cardQuery.isLoading) {
+  if (cardQuery.isLoading || tutorialSeen === null) {
     return (
       <View style={[styles.container, { paddingTop: topPadding }]}>
         <View style={styles.header}>
@@ -534,11 +550,20 @@ export default function LoyaltyCardScreen() {
       </View>
 
       {!card?.subscribed ? (
-        <ActivationScreen
-          settings={settings}
-          onSubscribe={() => subscribeMutation.mutate()}
-          isSubscribing={subscribeMutation.isPending}
-        />
+        !tutorialSeen ? (
+          <LoyaltyTutorial
+            settings={settings}
+            tiers={card?.tiers || []}
+            welcomeBonus={card?.welcome_bonus || 100}
+            onDone={handleTutorialDone}
+          />
+        ) : (
+          <ActivationScreen
+            settings={settings}
+            onSubscribe={() => subscribeMutation.mutate()}
+            isSubscribing={subscribeMutation.isPending}
+          />
+        )
       ) : (
         <ScrollView
           style={styles.scroll}

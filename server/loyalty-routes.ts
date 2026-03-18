@@ -235,7 +235,14 @@ export function registerLoyaltyRoutes(app: Express) {
               max_discount_per_order: parseFloat(settings.max_cashback_per_order),
               eligible_payment_methods: settings.eligible_payment_methods || ["stripe"],
               require_subscription: settings.require_subscription !== false,
-            }
+            },
+            tiers: [
+              { name: 'Bronzo', threshold: 0, multiplier_label: '1x', perks: 'Accumula punti su ogni acquisto' },
+              { name: 'Argento', threshold: 500, multiplier_label: '1.2x', perks: 'Priorità nel supporto + 20% punti extra' },
+              { name: 'Oro', threshold: 2000, multiplier_label: '1.5x', perks: 'Accesso anticipato alle offerte + 50% punti extra' },
+              { name: 'Platino', threshold: 5000, multiplier_label: '2x', perks: 'Vantaggi VIP, offerte dedicate e punti raddoppiati' },
+            ],
+            welcome_bonus: 100,
           });
         }
 
