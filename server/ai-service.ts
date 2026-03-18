@@ -157,7 +157,7 @@ async function getCustomerOrders(customerId: number): Promise<CustomerOrder[]> {
   }
 }
 
-async function getOrderById(orderId: number): Promise<CustomerOrder | null> {
+async function getOrderById(orderId: number, expectedCustomerId?: number | null): Promise<CustomerOrder | null> {
   if (!WC_KEY || !WC_SECRET) return null;
   try {
     const url = new URL(`${WC_BASE_URL}/orders/${orderId}`);
@@ -167,6 +167,12 @@ async function getOrderById(orderId: number): Promise<CustomerOrder | null> {
     const res = await fetch(url.toString(), { signal: AbortSignal.timeout(8000) });
     if (!res.ok) return null;
     const order = await res.json();
+
+    if (expectedCustomerId && order.customer_id && order.customer_id !== expectedCustomerId) {
+      console.warn(`AI context: order ${orderId} belongs to customer ${order.customer_id}, not ${expectedCustomerId} — skipping`);
+      return null;
+    }
+
     return parseWcOrder(order);
   } catch (e) {
     console.error('Failed to fetch order by ID from WooCommerce:', e);
@@ -320,7 +326,7 @@ export async function buildContext(pool: pg.Pool, customerId: number | null | un
     getShippingThreshold(pool),
     getLoyaltySettings(pool),
     customerId ? getCustomerOrders(customerId) : Promise.resolve([]),
-    orderId ? getOrderById(orderId) : Promise.resolve(null),
+    orderId ? getOrderById(orderId, customerId) : Promise.resolve(null),
   ]);
 
   return { settings, faq, shippingThreshold, loyaltySettings, orders, referencedOrder };
@@ -347,7 +353,8 @@ async function callGeminiWithBackoff(
   const maxDelay = 32000;
   const baseDelay = 1000;
 
-  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+  const totalAttempts = maxAttempts + 1;
+  for (let attempt = 0; attempt < totalAttempts; attempt++) {
     try {
       const response = await fetchWithTimeout(url, options);
 
@@ -356,21 +363,21 @@ async function callGeminiWithBackoff(
         const retryAfterHeader = response.headers.get('Retry-After');
         if (retryAfterHeader) retryAfterMs = parseInt(retryAfterHeader) * 1000;
 
-        if (attempt < maxAttempts - 1) {
+        if (attempt < totalAttempts - 1) {
           const backoffMs = retryAfterMs ?? Math.min(baseDelay * Math.pow(2, attempt), maxDelay);
           const jitter = Math.floor(Math.random() * 500);
-          console.log(`Gemini 429 rate limit — exponential backoff ${backoffMs + jitter}ms (attempt ${attempt + 1}/${maxAttempts})`);
+          console.log(`Gemini 429 rate limit — exponential backoff ${backoffMs + jitter}ms (attempt ${attempt + 1}/${totalAttempts})`);
           await sleep(backoffMs + jitter);
           continue;
         }
-        console.error(`Gemini API error: 429 Too Many Requests after ${maxAttempts} attempts`);
+        console.error(`Gemini API error: 429 Too Many Requests after ${totalAttempts} attempts`);
         return null;
       }
 
       if (!response.ok) {
         const errText = await response.text().catch(() => '');
         console.error(`Gemini API error: ${response.status} ${response.statusText} — ${errText}`);
-        if (response.status >= 500 && attempt < maxAttempts - 1) {
+        if (response.status >= 500 && attempt < totalAttempts - 1) {
           const backoffMs = Math.min(baseDelay * Math.pow(2, attempt), maxDelay);
           await sleep(backoffMs);
           continue;
@@ -387,7 +394,7 @@ async function callGeminiWithBackoff(
       } else {
         console.error('Gemini API call failed:', error.message);
       }
-      if (attempt < maxAttempts - 1) {
+      if (attempt < totalAttempts - 1) {
         const backoffMs = Math.min(baseDelay * Math.pow(2, attempt), maxDelay);
         await sleep(backoffMs);
         continue;

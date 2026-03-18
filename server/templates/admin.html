@@ -753,7 +753,7 @@ tr:last-child td{border-bottom:none}
         <div class="field" style="margin-bottom:0">
           <label>Tentativi massimi Gemini (exponential backoff)</label>
           <input type="number" id="ai-max-retries" min="1" max="10" value="4" style="width:120px">
-          <small style="color:var(--text3);display:block;margin-top:4px">In caso di rate limit (15 RPM piano gratuito), l'AI riproverà con attese esponenziali. Default: 4.</small>
+          <small style="color:var(--text3);display:block;margin-top:4px">Numero di <em>retry</em> dopo il primo tentativo fallito per rate limit (429). Con 4, le attese sono 1s→2s→4s→8s. Default: 4.</small>
         </div>
       </div>
 

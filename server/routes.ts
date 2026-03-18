@@ -1333,14 +1333,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
           console.log('AI auto-reply skipped: disabled in ai_settings');
         } else {
           const { generateTicketReply } = await import('./ai-service');
+          const trustedCustomerId = ticket.customer_id ? parseInt(String(ticket.customer_id)) : null;
+          const trustedOrderId = ticket.order_id ? parseInt(String(ticket.order_id)) : null;
           const aiReply = await generateTicketReply(
             {
               subject: subject.trim(),
               category: cat,
               customerName: customer_name || "Utente",
-              orderNumber: order_number || null,
-              customerId: customer_id ? parseInt(String(customer_id)) : null,
-              orderId: order_id ? parseInt(String(order_id)) : null,
+              orderNumber: ticket.order_number || null,
+              customerId: trustedCustomerId,
+              orderId: trustedOrderId,
             },
             message.trim(),
             pool
