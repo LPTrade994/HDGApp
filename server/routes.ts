@@ -1340,6 +1340,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
               subject: subject.trim(),
               category: cat,
               customerName: customer_name || "Utente",
+              customerEmail: ticket.customer_email,
               orderNumber: ticket.order_number || null,
               customerId: trustedCustomerId,
               orderId: trustedOrderId,

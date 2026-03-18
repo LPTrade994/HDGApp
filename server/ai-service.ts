@@ -59,6 +59,7 @@ export interface TicketContext {
   subject: string;
   category: string;
   customerName: string;
+  customerEmail: string;
   orderNumber?: string | null;
   customerId?: number | null;
   orderId?: number | null;
@@ -137,7 +138,8 @@ async function getLoyaltySettings(pool: pg.Pool): Promise<LoyaltySettings> {
   return { active: true, points_per_euro: 1, gold_threshold: 2000, platinum_threshold: 5000, welcome_bonus: 100 };
 }
 
-async function getCustomerOrders(customerId: number): Promise<CustomerOrder[]> {
+async function getCustomerOrders(customerId: number, verifiedEmail: string): Promise<CustomerOrder[]> {
+  if (!WC_KEY || !WC_SECRET) return [];
   try {
     const url = new URL(`${WC_BASE_URL}/orders`);
     url.searchParams.set('consumer_key', WC_KEY);
@@ -150,14 +152,24 @@ async function getCustomerOrders(customerId: number): Promise<CustomerOrder[]> {
     const res = await fetch(url.toString(), { signal: AbortSignal.timeout(8000) });
     if (!res.ok) return [];
     const orders: any[] = await res.json();
-    return orders.map(parseWcOrder);
+
+    const owned = orders.filter(o => {
+      const orderEmail = (o.billing?.email || '').toLowerCase().trim();
+      return orderEmail === verifiedEmail;
+    });
+
+    if (owned.length !== orders.length) {
+      console.warn(`AI context: customer_id ${customerId} email mismatch — ${orders.length - owned.length} orders filtered out`);
+    }
+
+    return owned.map(parseWcOrder);
   } catch (e) {
     console.error('Failed to fetch customer orders from WooCommerce:', e);
     return [];
   }
 }
 
-async function getOrderById(orderId: number, expectedCustomerId?: number | null): Promise<CustomerOrder | null> {
+async function getOrderById(orderId: number, verifiedEmail: string): Promise<CustomerOrder | null> {
   if (!WC_KEY || !WC_SECRET) return null;
   try {
     const url = new URL(`${WC_BASE_URL}/orders/${orderId}`);
@@ -168,8 +180,9 @@ async function getOrderById(orderId: number, expectedCustomerId?: number | null)
     if (!res.ok) return null;
     const order = await res.json();
 
-    if (expectedCustomerId && order.customer_id && order.customer_id !== expectedCustomerId) {
-      console.warn(`AI context: order ${orderId} belongs to customer ${order.customer_id}, not ${expectedCustomerId} — skipping`);
+    const orderEmail = (order.billing?.email || '').toLowerCase().trim();
+    if (orderEmail !== verifiedEmail) {
+      console.warn(`AI context: order ${orderId} billing email ${orderEmail} does not match ticket email — skipping`);
       return null;
     }
 
@@ -319,14 +332,15 @@ function buildUserMessage(ticketContext: TicketContext, userMessage: string, ord
   return lines.join('\n');
 }
 
-export async function buildContext(pool: pg.Pool, customerId: number | null | undefined, orderId: number | null | undefined): Promise<Omit<BuiltContext, 'systemPrompt' | 'userMessage'>> {
+export async function buildContext(pool: pg.Pool, customerId: number | null | undefined, orderId: number | null | undefined, verifiedEmail: string): Promise<Omit<BuiltContext, 'systemPrompt' | 'userMessage'>> {
+  const email = verifiedEmail.toLowerCase().trim();
   const [settings, faq, shippingThreshold, loyaltySettings, orders, referencedOrder] = await Promise.all([
     getAiSettings(pool),
     getFaqItems(pool),
     getShippingThreshold(pool),
     getLoyaltySettings(pool),
-    customerId ? getCustomerOrders(customerId) : Promise.resolve([]),
-    orderId ? getOrderById(orderId, customerId) : Promise.resolve(null),
+    customerId && email ? getCustomerOrders(customerId, email) : Promise.resolve([]),
+    orderId && email ? getOrderById(orderId, email) : Promise.resolve(null),
   ]);
 
   return { settings, faq, shippingThreshold, loyaltySettings, orders, referencedOrder };
@@ -467,7 +481,7 @@ export async function generateTicketReply(
     return null;
   }
 
-  const ctx = await buildContext(pool, ticketContext.customerId, ticketContext.orderId);
+  const ctx = await buildContext(pool, ticketContext.customerId, ticketContext.orderId, ticketContext.customerEmail);
 
   if (!ctx.settings.auto_reply_enabled) {
     console.log('AI auto-reply skipped: disabled in settings');
