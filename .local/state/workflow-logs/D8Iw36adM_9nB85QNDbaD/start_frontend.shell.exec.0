@@ -1,0 +1,311 @@
+[1G[0K⠙[1G[0K[90mStarting project at /home/runner/workspace[39m
+[90mReact Compiler enabled[39m
+[2mStarting Metro Bundler[22m
+[33mSkipping dependency validation in offline mode[39m
+▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+█ ▄▄▄▄▄ █▀██ ▀   ▄▀█▄ █  ▀█ ▄▄▄▄▄ █
+█ █   █ █▄▀▄ ██▀██▄▄█▄█▄ ██ █   █ █
+█ █▄▄▄█ █ ▄▀▄█▄▀  ██▀▄▀▄▄██ █▄▄▄█ █
+█▄▄▄▄▄▄▄█ █ ▀ █ ▀ ▀▄▀▄▀▄█▄█▄▄▄▄▄▄▄█
+█▄▄█ ▀▀▄▄▀▀█▄   █ █▄█▀▄▄▄ █  ▄█  ▀█
+█▀█▀▀ █▄ ▄▀▀▀   █▄█▀ ▀▀ █▀█ ▄▀▄█ ▄█
+█▀█▀██▄▄▄█▀▄▄▄ ███   █ ▀▄▄▀ ▀▀█▀▀▀█
+█ ▀▀ ▄▄▄▄▄▄     ▀ ▀▄▀▄   ▀▄█ ▄██▀██
+█▄ █▄██▄ █▀▀▀▀▀▀█▄▄██▀ ▀▀ ▀▄█▄▀█▄▄█
+█▄▀█ ▀▀▄▀ ▄▄▀█▄ ▀▀ ▀▀▄▀▀█  ▄▀▄ ▄▄▄█
+██▀▀▀▀█▄▄ ▄▀█ ▄▄█▀▀██▀  ▄ █▀ █▀██ █
+█▄  ▀█▄▄▀▄▄ █ ▀▄█▄▄█ ▄▀███▄▄ ████ █
+█▄█▄███▄▄▀▀█▄  ▄▄▄  ▀  ▄▄ ▄▄▄ ▄█▄ █
+█ ▄▄▄▄▄ █▄▀█ ▄ ▄▀ ▀ ▀█▀ ▀ █▄█  ▄ ██
+█ █   █ █▀█▀▀▀▀██  ▀▄▀ ▀█▄  ▄ ▄█▀▀█
+█ █▄▄▄█ █▀█▄▀▀▄▄▀▄▀▄▀▀ █▄ ▀▀█  ▄▄▄█
+█▄▄▄▄▄▄▄█▄▄█▄▄▄▄███▄█▄▄▄▄▄▄█████▄██
+
+› Metro waiting on
+[4mexp://e241918a-55e3-49fe-beb1-c401770db99c-00-2gf3x4tkq4sam.spock.replit.dev[24m
+› Scan the QR code above with Expo Go (Android) or
+the Camera app (iOS)
+
+› Web is waiting on [4mhttp://localhost:8081[24m
+
+› Using [36mExpo Go[39m
+› Press [1ms[22m [2m│[22m switch to development build
+
+› Press [1ma[22m [2m│[22m open Android
+› Press [1mw[22m [2m│[22m open web
+
+› Press [1mj[22m [2m│[22m open debugger
+› Press [1mr[22m [2m│[22m reload app
+› Press [1mm[22m [2m│[22m toggle menu
+› [1mshift+m[22m [2m│[22m more tools
+› Press [1mo[22m [2m│[22m open project code in your editor
+
+› Press [1m?[22m [2m│[22m show all commands
+
+Logs for your project will appear below.[2m Press Ctrl+C to exit.[22m
+[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [47m[37m░░░░░░░░░░░
+░░░░░[39m[49m[1m  0.0% [22m[2m(0/1)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [47m[37m░░░░░░░░░░░
+░░░░░[39m[49m[1m  1.0% [22m[2m(1/1)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓[49m[39m[47m[37m░░░░
+░░░░░[39m[49m[1m 49.0% [22m[2m( 7/10)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓[49m[39m[47m[37m░░░░
+░░░░░[39m[49m[1m 49.0% [22m[2m( 8/12)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m( 9/12)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(12/24)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(20/29)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(21/29)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(30/48)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(35/54)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(36/54)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(38/71)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(41/96)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m( 45/109)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m( 51/167)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m( 62/209)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m( 66/219)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m( 71/229)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m( 72/258)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m( 73/258)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m( 88/267)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m( 98/279)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(114/289)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(131/315)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(144/320)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(153/326)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(170/334)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(188/380)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(208/396)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(229/414)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(231/419)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(232/419)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(233/425)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(234/425)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(234/432)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(235/432)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(236/438)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(237/438)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(239/438)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(240/438)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(243/449)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(245/449)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(246/449)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(247/449)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(248/450)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(249/450)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(251/450)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(252/450)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(253/450)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(254/450)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(255/450)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(260/455)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(273/461)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(303/479)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(324/495)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(345/503)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(360/533)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(376/536)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(394/562)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(417/599)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(425/613)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(428/635)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(429/635)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(430/635)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(432/636)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(434/636)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(440/684)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(441/684)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(447/697)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(453/699)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(467/712)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(480/719)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(495/738)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(515/738)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(539/746)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(561/752)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(588/788)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 56.3% [22m[2m(613/825)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 57.0% [22m[2m(645/854)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 57.0% [22m[2m(670/910)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 57.0% [22m[2m(695/921)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 57.0% [22m[2m(705/965)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 57.0% [22m[2m(722/982)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 57.0% [22m[2m(744/987)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░░
+░░░░░[39m[49m[1m 60.3% [22m[2m(772/994)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░
+░░░░░[39m[49m[1m 66.5% [22m[2m( 822/1008)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░
+░░░░░[39m[49m[1m 66.8% [22m[2m( 833/1019)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░
+░░░░░[39m[49m[1m 67.6% [22m[2m( 838/1019)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░
+░░░░░[39m[49m[1m 68.5% [22m[2m( 844/1020)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░
+░░░░░[39m[49m[1m 68.5% [22m[2m( 861/1059)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░
+░░░░░[39m[49m[1m 68.5% [22m[2m( 868/1067)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░
+░░░░░[39m[49m[1m 68.5% [22m[2m( 868/1081)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░
+░░░░░[39m[49m[1m 68.5% [22m[2m( 869/1081)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░
+░░░░░[39m[49m[1m 68.5% [22m[2m( 884/1095)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓▓[49m[39m[47m[37m░
+░░░░░[39m[49m[1m 68.5% [22m[2m( 904/1101)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓▓▓
+[49m[39m[47m[37m░░░░░[39m[49m[1m 69.1% [22m[2m( 916/1102)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓▓▓
+[49m[39m[47m[37m░░░░░[39m[49m[1m 71.2% [22m[2m( 945/1120)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓▓▓
+[49m[39m[47m[37m░░░░░[39m[49m[1m 72.9% [22m[2m( 981/1149)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓▓▓
+[49m[39m[47m[37m░░░░░[39m[49m[1m 72.9% [22m[2m(1005/1198)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓▓▓
+[49m[39m[47m[37m░░░░░[39m[49m[1m 72.9% [22m[2m(1032/1242)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓▓▓
+[49m[39m[47m[37m░░░░░[39m[49m[1m 72.9% [22m[2m(1044/1248)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓▓▓
+[49m[39m[47m[37m░░░░░[39m[49m[1m 72.9% [22m[2m(1058/1254)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓▓▓
+[49m[39m[47m[37m░░░░░[39m[49m[1m 72.9% [22m[2m(1069/1263)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓▓▓
+[49m[39m[47m[37m░░░░░[39m[49m[1m 72.9% [22m[2m(1081/1269)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓▓▓
+[49m[39m[47m[37m░░░░░[39m[49m[1m 72.9% [22m[2m(1093/1292)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓▓▓
+[49m[39m[47m[37m░░░░░[39m[49m[1m 73.8% [22m[2m(1114/1297)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓▓▓
+▓[49m[39m[47m[37m░░░░[39m[49m[1m 78.1% [22m[2m(1156/1308)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓▓▓
+▓[49m[39m[47m[37m░░░░[39m[49m[1m 81.0% [22m[2m(1187/1319)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓▓▓
+▓[49m[39m[47m[37m░░░░[39m[49m[1m 81.0% [22m[2m(1208/1351)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓▓▓
+▓▓[49m[39m[47m[37m░░░[39m[49m[1m 81.3% [22m[2m(1234/1369)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓▓▓
+▓▓[49m[39m[47m[37m░░░[39m[49m[1m 81.3% [22m[2m(1245/1385)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓▓▓
+▓▓[49m[39m[47m[37m░░░[39m[49m[1m 82.3% [22m[2m(1257/1386)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓▓▓
+▓▓[49m[39m[47m[37m░░░[39m[49m[1m 83.2% [22m[2m(1269/1391)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓▓▓
+▓▓[49m[39m[47m[37m░░░[39m[49m[1m 83.6% [22m[2m(1272/1391)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓▓▓
+▓▓[49m[39m[47m[37m░░░[39m[49m[1m 84.3% [22m[2m(1277/1391)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓▓▓
+▓▓[49m[39m[47m[37m░░░[39m[49m[1m 84.9% [22m[2m(1282/1391)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓▓▓
+▓▓[49m[39m[47m[37m░░░[39m[49m[1m 86.1% [22m[2m(1292/1392)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓▓▓
+▓▓▓[49m[39m[47m[37m░░[39m[49m[1m 88.8% [22m[2m(1321/1402)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓▓▓
+▓▓▓[49m[39m[47m[37m░░[39m[49m[1m 89.7% [22m[2m(1347/1422)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓▓▓
+▓▓▓[49m[39m[47m[37m░░[39m[49m[1m 91.6% [22m[2m(1365/1426)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓▓▓
+▓▓▓[49m[39m[47m[37m░░[39m[49m[1m 93.0% [22m[2m(1380/1431)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓▓▓
+▓▓▓[49m[39m[47m[37m░░[39m[49m[1m 93.0% [22m[2m(1395/1454)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓▓▓
+▓▓▓[49m[39m[47m[37m░░[39m[49m[1m 93.0% [22m[2m(1422/1478)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓▓▓
+▓▓▓▓[49m[39m[47m[37m░[39m[49m[1m 93.8% [22m[2m(1454/1501)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓▓▓
+▓▓▓▓[49m[39m[47m[37m░[39m[49m[1m 96.1% [22m[2m(1483/1513)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓▓▓
+▓▓▓▓[49m[39m[47m[37m░[39m[49m[1m 96.1% [22m[2m(1513/1584)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓▓▓
+▓▓▓▓[49m[39m[47m[37m░[39m[49m[1m 96.1% [22m[2m(1517/1596)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓▓▓
+▓▓▓▓[49m[39m[47m[37m░[39m[49m[1m 96.1% [22m[2m(1518/1596)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓▓▓
+▓▓▓▓[49m[39m[47m[37m░[39m[49m[1m 96.1% [22m[2m(1558/1624)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓▓▓
+▓▓▓▓[49m[39m[47m[37m░[39m[49m[1m 96.1% [22m[2m(1604/1638)[22m
+[49D[2A[0J[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓▓▓
+▓▓▓▓[49m[39m[47m[37m░[39m[49m[1m 99.5% [22m[2m(1649/1653)[22m
+[49D[2A[0J[32m[1mWeb[22m Bundled [39m[2m15686ms[22m[0m[2m node_modules/expo-router/entry.js (1653 modules)[22m[0m
+[1mWeb[22m [0m[2mnode_modules/expo-router/[22m[0m[1mentry.js[22m [32m[42m▓▓▓▓▓▓▓▓▓▓▓
+▓▓▓▓[49m[39m[47m[37m░[39m[49m[1m 99.5% [22m[2m(1649/1653)[22m
+[49D[2A[0J[7m[37m[1m LOG [22m[39m[27m [web] Logs will appear in the browser console
