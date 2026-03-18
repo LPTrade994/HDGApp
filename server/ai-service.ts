@@ -375,7 +375,10 @@ async function callGeminiWithBackoff(
       if (response.status === 429) {
         let retryAfterMs: number | null = null;
         const retryAfterHeader = response.headers.get('Retry-After');
-        if (retryAfterHeader) retryAfterMs = parseInt(retryAfterHeader) * 1000;
+        if (retryAfterHeader) {
+          const parsed = parseInt(retryAfterHeader, 10);
+          if (Number.isFinite(parsed) && parsed > 0) retryAfterMs = parsed * 1000;
+        }
 
         if (attempt < totalAttempts - 1) {
           const backoffMs = retryAfterMs ?? Math.min(baseDelay * Math.pow(2, attempt), maxDelay);

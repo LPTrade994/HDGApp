@@ -1038,9 +1038,18 @@ export function registerAdminRoutes(app: Express) {
       } = req.body;
 
       const retries = parseInt(max_retry_attempts ?? 4);
-      if (isNaN(retries) || retries < 1 || retries > 10) {
-        return res.status(400).json({ error: 'max_retry_attempts deve essere tra 1 e 10' });
+      if (!Number.isFinite(retries) || retries < 1 || retries > 10) {
+        return res.status(400).json({ error: 'max_retry_attempts deve essere un numero intero tra 1 e 10' });
       }
+
+      const autoReply = auto_reply_enabled === true || auto_reply_enabled === 'true' || auto_reply_enabled === 1;
+      if (typeof autoReply !== 'boolean') {
+        return res.status(400).json({ error: 'auto_reply_enabled deve essere un valore booleano' });
+      }
+
+      const MAX_POLICY_LEN = 5000;
+      const MAX_PROMPT_LEN = 2000;
+      const sanitizeText = (val: any, maxLen: number) => String(val || '').trim().slice(0, maxLen);
 
       const result = await pool.query(`
         UPDATE ai_settings SET
@@ -1055,12 +1064,12 @@ export function registerAdminRoutes(app: Express) {
         WHERE id = (SELECT id FROM ai_settings ORDER BY id LIMIT 1)
         RETURNING *
       `, [
-        auto_reply_enabled === true || auto_reply_enabled === 'true',
-        (system_prompt_extra || '').trim(),
-        (policy_shipping || '').trim(),
-        (policy_returns || '').trim(),
-        (policy_payments || '').trim(),
-        (policy_warranty || '').trim(),
+        autoReply,
+        sanitizeText(system_prompt_extra, MAX_PROMPT_LEN),
+        sanitizeText(policy_shipping, MAX_POLICY_LEN),
+        sanitizeText(policy_returns, MAX_POLICY_LEN),
+        sanitizeText(policy_payments, MAX_POLICY_LEN),
+        sanitizeText(policy_warranty, MAX_POLICY_LEN),
         retries,
       ]);
 
