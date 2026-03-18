@@ -22,7 +22,7 @@ async function fetchWithTimeout(url: string, options: RequestInit): Promise<Resp
   }
 }
 
-interface AiSettings {
+export interface AiSettings {
   auto_reply_enabled: boolean;
   system_prompt_extra: string;
   policy_shipping: string;
@@ -47,13 +47,32 @@ interface CustomerOrder {
   shipping_address?: string;
 }
 
-interface TicketContext {
+interface LoyaltySettings {
+  active: boolean;
+  points_per_euro: number;
+  gold_threshold: number;
+  platinum_threshold: number;
+  welcome_bonus: number;
+}
+
+export interface TicketContext {
   subject: string;
   category: string;
   customerName: string;
   orderNumber?: string | null;
   customerId?: number | null;
   orderId?: number | null;
+}
+
+export interface BuiltContext {
+  settings: AiSettings;
+  faq: FaqItem[];
+  shippingThreshold: number;
+  loyaltySettings: LoyaltySettings;
+  orders: CustomerOrder[];
+  referencedOrder: CustomerOrder | null;
+  systemPrompt: string;
+  userMessage: string;
 }
 
 async function getAiSettings(pool: pg.Pool): Promise<AiSettings> {
@@ -97,6 +116,26 @@ async function getShippingThreshold(pool: pg.Pool): Promise<number> {
   return 39.99;
 }
 
+async function getLoyaltySettings(pool: pg.Pool): Promise<LoyaltySettings> {
+  try {
+    const result = await pool.query("SELECT value FROM app_settings WHERE key = 'loyalty_settings'");
+    if (result.rows.length > 0) {
+      const val = result.rows[0].value;
+      const s = typeof val === 'string' ? JSON.parse(val) : val;
+      return {
+        active: s.active !== false,
+        points_per_euro: parseFloat(s.points_per_euro) || 1,
+        gold_threshold: parseInt(s.gold_threshold) || 2000,
+        platinum_threshold: parseInt(s.platinum_threshold) || 5000,
+        welcome_bonus: parseInt(s.welcome_bonus) || 100,
+      };
+    }
+  } catch (e) {
+    console.error('Failed to load loyalty settings:', e);
+  }
+  return { active: true, points_per_euro: 1, gold_threshold: 2000, platinum_threshold: 5000, welcome_bonus: 100 };
+}
+
 async function getCustomerOrders(customerId: number): Promise<CustomerOrder[]> {
   try {
     const url = new URL(`${WC_BASE_URL}/orders`);
@@ -110,44 +149,62 @@ async function getCustomerOrders(customerId: number): Promise<CustomerOrder[]> {
     const res = await fetch(url.toString(), { signal: AbortSignal.timeout(8000) });
     if (!res.ok) return [];
     const orders: any[] = await res.json();
-
-    return orders.map(o => {
-      const lineItems = (o.line_items || []).slice(0, 5).map((li: any) => ({
-        name: li.name,
-        quantity: li.quantity,
-        total: li.total,
-      }));
-
-      const trackingMeta = (o.meta_data || []).find((m: any) =>
-        m.key === '_wc_shipment_tracking_items' || m.key === 'tracking_number'
-      );
-      let tracking: string | null = null;
-      if (trackingMeta?.value) {
-        if (Array.isArray(trackingMeta.value) && trackingMeta.value[0]?.tracking_number) {
-          tracking = trackingMeta.value[0].tracking_number;
-        } else if (typeof trackingMeta.value === 'string') {
-          tracking = trackingMeta.value;
-        }
-      }
-
-      const ship = o.shipping || {};
-      const shippingAddress = [ship.first_name, ship.last_name, ship.address_1, ship.city]
-        .filter(Boolean).join(' ');
-
-      return {
-        number: o.number,
-        status: translateOrderStatus(o.status),
-        date_created: o.date_created ? new Date(o.date_created).toLocaleDateString('it-IT') : '',
-        total: o.total ? `€${o.total}` : '',
-        line_items: lineItems,
-        tracking,
-        shipping_address: shippingAddress || undefined,
-      };
-    });
+    return orders.map(parseWcOrder);
   } catch (e) {
-    console.error('Failed to fetch customer orders:', e);
+    console.error('Failed to fetch customer orders from WooCommerce:', e);
     return [];
   }
+}
+
+async function getOrderById(orderId: number): Promise<CustomerOrder | null> {
+  if (!WC_KEY || !WC_SECRET) return null;
+  try {
+    const url = new URL(`${WC_BASE_URL}/orders/${orderId}`);
+    url.searchParams.set('consumer_key', WC_KEY);
+    url.searchParams.set('consumer_secret', WC_SECRET);
+
+    const res = await fetch(url.toString(), { signal: AbortSignal.timeout(8000) });
+    if (!res.ok) return null;
+    const order = await res.json();
+    return parseWcOrder(order);
+  } catch (e) {
+    console.error('Failed to fetch order by ID from WooCommerce:', e);
+    return null;
+  }
+}
+
+function parseWcOrder(o: any): CustomerOrder {
+  const lineItems = (o.line_items || []).slice(0, 5).map((li: any) => ({
+    name: li.name,
+    quantity: li.quantity,
+    total: li.total,
+  }));
+
+  const trackingMeta = (o.meta_data || []).find((m: any) =>
+    m.key === '_wc_shipment_tracking_items' || m.key === 'tracking_number'
+  );
+  let tracking: string | null = null;
+  if (trackingMeta?.value) {
+    if (Array.isArray(trackingMeta.value) && trackingMeta.value[0]?.tracking_number) {
+      tracking = trackingMeta.value[0].tracking_number;
+    } else if (typeof trackingMeta.value === 'string') {
+      tracking = trackingMeta.value;
+    }
+  }
+
+  const ship = o.shipping || {};
+  const shippingAddress = [ship.first_name, ship.last_name, ship.address_1, ship.city]
+    .filter(Boolean).join(' ');
+
+  return {
+    number: o.number,
+    status: translateOrderStatus(o.status),
+    date_created: o.date_created ? new Date(o.date_created).toLocaleDateString('it-IT') : '',
+    total: o.total ? `€${o.total}` : '',
+    line_items: lineItems,
+    tracking,
+    shipping_address: shippingAddress || undefined,
+  };
 }
 
 function translateOrderStatus(status: string): string {
@@ -164,7 +221,7 @@ function translateOrderStatus(status: string): string {
   return map[status] || status;
 }
 
-async function buildSystemPrompt(pool: pg.Pool, settings: AiSettings, faq: FaqItem[], shippingThreshold: number): Promise<string> {
+function buildSystemPrompt(settings: AiSettings, faq: FaqItem[], shippingThreshold: number, loyalty: LoyaltySettings): string {
   const faqSection = faq.length > 0
     ? `\n\n=== DOMANDE FREQUENTI (FAQ) ===\n${faq.map(f => `D: ${f.question}\nR: ${f.answer}`).join('\n\n')}`
     : '';
@@ -172,6 +229,10 @@ async function buildSystemPrompt(pool: pg.Pool, settings: AiSettings, faq: FaqIt
   const extraSection = settings.system_prompt_extra?.trim()
     ? `\n\n=== ISTRUZIONI AGGIUNTIVE ===\n${settings.system_prompt_extra.trim()}`
     : '';
+
+  const loyaltySection = loyalty.active
+    ? `Carta fedeltà attiva. Guadagno: ${loyalty.points_per_euro} punto per ogni €1 speso. Bonus benvenuto: ${loyalty.welcome_bonus} punti. Livello Oro: da ${loyalty.gold_threshold} punti. Livello Platino: da ${loyalty.platinum_threshold} punti. I punti si riscattano come sconto al checkout dall'app.`
+    : 'Programma fedeltà attualmente non attivo.';
 
   return `Sei un operatore esperto del servizio clienti di HDGaming.it, un e-commerce italiano specializzato in videogiochi, console, accessori gaming, informatica, trading card e merchandising. Hai accesso completo alle policy aziendali, ai dati operativi e al profilo del cliente.
 
@@ -195,7 +256,7 @@ ${settings.policy_warranty}
 HDGaming.it vende: videogiochi per PS5, PS4, Xbox Series X/S, Xbox One, Nintendo Switch, PC; console nuove e usate; controller e accessori gaming; periferiche PC (tastiere, mouse, cuffie, monitor); trading card (Pokémon, Magic, Dragon Ball, One Piece, Yu-Gi-Oh); merchandising gaming (action figure, abbigliamento, gadget); collector's edition e prodotti in edizione limitata; pre-ordini per titoli in uscita. Tutti i prodotti sono originali e garantiti.
 
 === PROGRAMMA FEDELTÀ HDGAMING PLUS ===
-Carta fedeltà gratuita. I clienti guadagnano punti ad ogni acquisto qualificante. I punti si accumulano e si riscattano in sconti al checkout. I livelli VIP (Bronzo, Argento, Oro, Platino) aumentano il moltiplicatore dei punti. Attivazione gratuita dall'app.${faqSection}${extraSection}
+${loyaltySection}${faqSection}${extraSection}
 
 === LINEE GUIDA OPERATIVE ===
 - Rispondi SEMPRE in italiano, con tono professionale e cordiale.
@@ -210,7 +271,7 @@ Carta fedeltà gratuita. I clienti guadagnano punti ad ogni acquisto qualificant
 - Se devi coinvolgere un operatore umano, spiega esattamente PERCHÉ e cosa dovrà fare l'operatore.`;
 }
 
-function buildUserMessage(ticketContext: TicketContext, userMessage: string, orders: CustomerOrder[]): string {
+function buildUserMessage(ticketContext: TicketContext, userMessage: string, orders: CustomerOrder[], referencedOrder: CustomerOrder | null): string {
   const lines: string[] = [
     `Soggetto del ticket: ${ticketContext.subject}`,
     `Categoria: ${ticketContext.category}`,
@@ -221,21 +282,47 @@ function buildUserMessage(ticketContext: TicketContext, userMessage: string, ord
     lines.push(`Numero ordine indicato dal cliente: #${ticketContext.orderNumber}`);
   }
 
-  if (orders.length > 0) {
-    lines.push('\n=== STORICO ORDINI DEL CLIENTE ===');
-    for (const order of orders) {
+  if (referencedOrder) {
+    lines.push('\n=== ORDINE SPECIFICO OGGETTO DEL TICKET ===');
+    const items = referencedOrder.line_items.map(li => `${li.name} x${li.quantity} (${li.total})`).join(', ');
+    lines.push(`Ordine #${referencedOrder.number} — ${referencedOrder.status} — ${referencedOrder.date_created} — ${referencedOrder.total}`);
+    lines.push(`  Prodotti: ${items}`);
+    if (referencedOrder.tracking) lines.push(`  Tracking: ${referencedOrder.tracking}`);
+    if (referencedOrder.shipping_address) lines.push(`  Destinazione: ${referencedOrder.shipping_address}`);
+  }
+
+  const otherOrders = referencedOrder
+    ? orders.filter(o => o.number !== referencedOrder.number)
+    : orders;
+
+  if (otherOrders.length > 0) {
+    lines.push('\n=== ALTRI ORDINI RECENTI DEL CLIENTE ===');
+    for (const order of otherOrders) {
       const items = order.line_items.map(li => `${li.name} x${li.quantity} (${li.total})`).join(', ');
       lines.push(`Ordine #${order.number} — ${order.status} — ${order.date_created} — ${order.total}`);
       lines.push(`  Prodotti: ${items}`);
       if (order.tracking) lines.push(`  Tracking: ${order.tracking}`);
       if (order.shipping_address) lines.push(`  Destinazione: ${order.shipping_address}`);
     }
-  } else if (ticketContext.customerId) {
-    lines.push('\nNota: nessun ordine trovato per questo cliente.');
+  } else if (!referencedOrder && ticketContext.customerId) {
+    lines.push('\nNota: nessun ordine recente trovato per questo cliente.');
   }
 
   lines.push(`\n=== MESSAGGIO DEL CLIENTE ===\n${userMessage}`);
   return lines.join('\n');
+}
+
+export async function buildContext(pool: pg.Pool, customerId: number | null | undefined, orderId: number | null | undefined): Promise<Omit<BuiltContext, 'systemPrompt' | 'userMessage'>> {
+  const [settings, faq, shippingThreshold, loyaltySettings, orders, referencedOrder] = await Promise.all([
+    getAiSettings(pool),
+    getFaqItems(pool),
+    getShippingThreshold(pool),
+    getLoyaltySettings(pool),
+    customerId ? getCustomerOrders(customerId) : Promise.resolve([]),
+    orderId ? getOrderById(orderId) : Promise.resolve(null),
+  ]);
+
+  return { settings, faq, shippingThreshold, loyaltySettings, orders, referencedOrder };
 }
 
 async function callGeminiWithBackoff(
@@ -372,24 +459,19 @@ export async function generateTicketReply(
     return null;
   }
 
-  const [settings, faq, shippingThreshold, customerOrders] = await Promise.all([
-    getAiSettings(pool),
-    getFaqItems(pool),
-    getShippingThreshold(pool),
-    ticketContext.customerId ? getCustomerOrders(ticketContext.customerId) : Promise.resolve([]),
-  ]);
+  const ctx = await buildContext(pool, ticketContext.customerId, ticketContext.orderId);
 
-  if (!settings.auto_reply_enabled) {
+  if (!ctx.settings.auto_reply_enabled) {
     console.log('AI auto-reply skipped: disabled in settings');
     return null;
   }
 
-  const systemPrompt = await buildSystemPrompt(pool, settings, faq, shippingThreshold);
-  const fullUserMessage = buildUserMessage(ticketContext, userMessage, customerOrders);
+  const systemPrompt = buildSystemPrompt(ctx.settings, ctx.faq, ctx.shippingThreshold, ctx.loyaltySettings);
+  const fullUserMessage = buildUserMessage(ticketContext, userMessage, ctx.orders, ctx.referencedOrder);
 
   if (geminiKey) {
     console.log('AI: trying Gemini 2.5 Flash (primary)...');
-    const result = await callGeminiWithBackoff(geminiKey, systemPrompt, fullUserMessage, settings.max_retry_attempts);
+    const result = await callGeminiWithBackoff(geminiKey, systemPrompt, fullUserMessage, ctx.settings.max_retry_attempts);
     if (result) {
       console.log('AI: Gemini responded successfully');
       return result;
@@ -410,6 +492,6 @@ export async function generateTicketReply(
   return null;
 }
 
-export async function getAiSettingsForAdmin(pool: pg.Pool) {
+export async function getAiSettingsForAdmin(pool: pg.Pool): Promise<AiSettings> {
   return getAiSettings(pool);
 }

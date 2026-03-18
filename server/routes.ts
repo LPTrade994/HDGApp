@@ -1327,30 +1327,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       let aiReplyGenerated = false;
       try {
-        const { generateTicketReply } = await import('./ai-service');
-        const aiReply = await generateTicketReply(
-          {
-            subject: subject.trim(),
-            category: cat,
-            customerName: customer_name || "Utente",
-            orderNumber: order_number || null,
-            customerId: customer_id ? parseInt(String(customer_id)) : null,
-            orderId: order_id ? parseInt(String(order_id)) : null,
-          },
-          message.trim(),
-          pool
-        );
-        if (aiReply) {
-          await pool.query(
-            `INSERT INTO ticket_messages (ticket_id, sender_type, sender_name, message)
-             VALUES ($1, 'ai', 'Assistente AI', $2)`,
-            [ticket.id, aiReply]
+        const autoReplyCheck = await pool.query('SELECT auto_reply_enabled FROM ai_settings ORDER BY id LIMIT 1');
+        const autoReplyEnabled = autoReplyCheck.rows.length === 0 || autoReplyCheck.rows[0].auto_reply_enabled !== false;
+        if (!autoReplyEnabled) {
+          console.log('AI auto-reply skipped: disabled in ai_settings');
+        } else {
+          const { generateTicketReply } = await import('./ai-service');
+          const aiReply = await generateTicketReply(
+            {
+              subject: subject.trim(),
+              category: cat,
+              customerName: customer_name || "Utente",
+              orderNumber: order_number || null,
+              customerId: customer_id ? parseInt(String(customer_id)) : null,
+              orderId: order_id ? parseInt(String(order_id)) : null,
+            },
+            message.trim(),
+            pool
           );
-          await pool.query(
-            `UPDATE support_tickets SET status = 'waiting_for_customer', updated_at = NOW() WHERE id = $1`,
-            [ticket.id]
-          );
-          aiReplyGenerated = true;
+          if (aiReply) {
+            await pool.query(
+              `INSERT INTO ticket_messages (ticket_id, sender_type, sender_name, message)
+               VALUES ($1, 'ai', 'Assistente AI', $2)`,
+              [ticket.id, aiReply]
+            );
+            await pool.query(
+              `UPDATE support_tickets SET status = 'waiting_for_customer', updated_at = NOW() WHERE id = $1`,
+              [ticket.id]
+            );
+            aiReplyGenerated = true;
+          }
         }
       } catch (aiError) {
         console.error('AI auto-reply error (non-blocking):', aiError);

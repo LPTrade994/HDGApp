@@ -979,19 +979,32 @@ export function registerAdminRoutes(app: Express) {
 
   app.get("/api/admin/ai/settings", requireAdmin, async (_req: Request, res: Response) => {
     try {
-      const [settingsRes, faqRes, appSettingsRes] = await Promise.all([
+      const [settingsRes, faqRes, shippingRes, loyaltyRes] = await Promise.all([
         pool.query(`SELECT * FROM ai_settings ORDER BY id LIMIT 1`),
         pool.query(`SELECT question, answer FROM faq_items WHERE active = true ORDER BY sort_order ASC`),
         pool.query(`SELECT value FROM app_settings WHERE key = 'free_shipping_threshold'`),
+        pool.query(`SELECT value FROM app_settings WHERE key = 'loyalty_settings'`),
       ]);
 
       const settings = settingsRes.rows[0] || {};
       const faq = faqRes.rows;
 
       let shippingThreshold = 39.99;
-      if (appSettingsRes.rows.length > 0) {
-        const val = appSettingsRes.rows[0].value;
+      if (shippingRes.rows.length > 0) {
+        const val = shippingRes.rows[0].value;
         shippingThreshold = typeof val === 'object' && val.value ? parseFloat(val.value) : parseFloat(val);
+      }
+
+      let loyaltyActive = true;
+      let pointsPerEuro = 1;
+      if (loyaltyRes.rows.length > 0) {
+        try {
+          const ls = typeof loyaltyRes.rows[0].value === 'string'
+            ? JSON.parse(loyaltyRes.rows[0].value)
+            : loyaltyRes.rows[0].value;
+          loyaltyActive = ls.active !== false;
+          pointsPerEuro = parseFloat(ls.points_per_euro) || 1;
+        } catch (_) {}
       }
 
       res.json({
@@ -1000,8 +1013,16 @@ export function registerAdminRoutes(app: Express) {
           faq_count: faq.length,
           faq_items: faq.slice(0, 5),
           shipping_threshold: shippingThreshold,
+          loyalty_active: loyaltyActive,
+          points_per_euro: pointsPerEuro,
           primary_model: 'gemini-2.5-flash',
           fallback_model: 'groq/llama-3.1-8b-instant',
+          active_policies: {
+            shipping: (settings.policy_shipping || '').substring(0, 150),
+            returns: (settings.policy_returns || '').substring(0, 150),
+            payments: (settings.policy_payments || '').substring(0, 150),
+            warranty: (settings.policy_warranty || '').substring(0, 150),
+          },
         },
       });
     } catch (error: any) {
