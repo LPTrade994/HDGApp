@@ -216,6 +216,11 @@ export default function TicketDetailScreen() {
   useEffect(() => {
     if (awaitingAI) {
       setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
+    } else {
+      if (awaitingTimeoutRef.current) {
+        clearTimeout(awaitingTimeoutRef.current);
+        awaitingTimeoutRef.current = null;
+      }
     }
   }, [awaitingAI]);
 

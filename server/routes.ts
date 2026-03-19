@@ -1319,14 +1319,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       );
       const ticket = ticketResult.rows[0];
 
-      await pool.query(
+      const userMsgResult = await pool.query(
         `INSERT INTO ticket_messages (ticket_id, sender_type, sender_name, message)
-         VALUES ($1, 'user', $2, $3)`,
+         VALUES ($1, 'user', $2, $3) RETURNING *`,
         [ticket.id, customer_name || "Utente", message.trim()]
       );
 
       // Respond immediately — AI runs in the background
-      res.json({ success: true, ticket });
+      res.json({ success: true, ticket, message: userMsgResult.rows[0] });
 
       // Background: AI generation + push notification (fire-and-forget)
       (async () => {
