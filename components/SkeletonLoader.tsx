@@ -16,10 +16,10 @@ const SHIMMER_BAND = Math.round(SCREEN_WIDTH * 0.65);
 const SHIMMER_DURATION = 1400;
 
 interface SkeletonProps {
-  width: number | string;
+  width: number | `${number}%`;
   height: number;
   borderRadius?: number;
-  style?: any;
+  style?: object;
 }
 
 export default function SkeletonLoader({ width, height, borderRadius = 8, style }: SkeletonProps) {
@@ -47,7 +47,7 @@ export default function SkeletonLoader({ width, height, borderRadius = 8, style 
     <View
       style={[
         {
-          width: width as any,
+          width: width,
           height,
           borderRadius,
           backgroundColor: colors.skeleton,

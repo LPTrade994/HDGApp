@@ -2,6 +2,7 @@ import { createContext, useContext, useState, useEffect, useMemo, useCallback, R
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import { Platform, LayoutAnimation } from 'react-native';
+import { useMutation } from '@tanstack/react-query';
 import { useAuth } from './AuthContext';
 import { apiRequest } from '@/lib/query-client';
 
@@ -101,7 +102,13 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
         for (const li of prev) {
           if (!seenIds.has(li.id)) {
             merged.push(li);
-            serverAddItem(customerId, li).catch(() => {});
+            apiRequest('POST', '/api/wishlist', {
+              customerId,
+              productId: li.id,
+              productName: li.name,
+              priceAtAdd: parseFloat(li.price || '0'),
+              notifyBackInStock: li.notifyBackInStock || false,
+            }).catch(() => {});
           }
         }
 
@@ -114,19 +121,31 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  async function serverAddItem(customerId: number, item: WishlistItem) {
-    await apiRequest('POST', '/api/wishlist', {
-      customerId,
-      productId: item.id,
-      productName: item.name,
-      priceAtAdd: parseFloat(item.price || '0'),
-      notifyBackInStock: item.notifyBackInStock || false,
-    });
-  }
+  const { mutate: mutateAdd } = useMutation({
+    mutationFn: async ({ customerId, item }: { customerId: number; item: WishlistItem }) => {
+      await apiRequest('POST', '/api/wishlist', {
+        customerId,
+        productId: item.id,
+        productName: item.name,
+        priceAtAdd: parseFloat(item.price || '0'),
+        notifyBackInStock: item.notifyBackInStock || false,
+      });
+    },
+    onError: (_error, { item }) => {
+      setItems(prev => prev.filter(i => i.id !== item.id));
+    },
+  });
 
-  async function serverRemoveItem(customerId: number, productId: number) {
-    await apiRequest('DELETE', `/api/wishlist/${customerId}/${productId}`);
-  }
+  const { mutate: mutateRemove } = useMutation({
+    mutationFn: async ({ customerId, productId }: { customerId: number; productId: number }) => {
+      await apiRequest('DELETE', `/api/wishlist/${customerId}/${productId}`);
+    },
+  });
+
+  const mutateAddRef = useRef(mutateAdd);
+  const mutateRemoveRef = useRef(mutateRemove);
+  mutateAddRef.current = mutateAdd;
+  mutateRemoveRef.current = mutateRemove;
 
   const addItem = useCallback((product: any) => {
     if (Platform.OS !== 'web') {
@@ -149,9 +168,7 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
       return [...prev, newItem];
     });
     if (customer?.id) {
-      serverAddItem(customer.id, newItem).catch(() => {
-        setItems(prev => prev.filter(i => i.id !== newItem.id));
-      });
+      mutateAddRef.current({ customerId: customer.id, item: newItem });
     }
   }, [customer?.id]);
 
@@ -165,9 +182,12 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
       snapshot = prev.find(i => i.id === productId);
       return prev.filter(i => i.id !== productId);
     });
-    if (customer?.id) {
-      serverRemoveItem(customer.id, productId).catch(() => {
-        if (snapshot) setItems(prev => [...prev, snapshot!]);
+    if (customer?.id && snapshot) {
+      const captured = snapshot;
+      mutateRemoveRef.current({ customerId: customer.id, productId }, {
+        onError: () => {
+          setItems(prev => [...prev, captured]);
+        },
       });
     }
   }, [customer?.id]);

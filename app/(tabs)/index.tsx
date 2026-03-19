@@ -8,7 +8,7 @@ import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ThemeColors } from '@/constants/colors';
 import ProductCard from '@/components/ProductCard';
-import SkeletonLoader, { ProductCardSkeleton } from '@/components/SkeletonLoader';
+import SkeletonLoader, { ProductCardSkeleton, HomeBannerSkeleton, HomeCategoryRowSkeleton } from '@/components/SkeletonLoader';
 import { getQueryFn } from '@/lib/query-client';
 import { getCategoryIcon } from '@/lib/utils';
 import { useCart } from '@/contexts/CartContext';
@@ -439,6 +439,10 @@ export default function HomeScreen() {
         </View>
 
         <View style={styles.heroBanner}>
+          {appConfigQuery.isLoading ? (
+            <HomeBannerSkeleton />
+          ) : (
+          <>
           <ScrollView
             ref={bannerScrollRef}
             horizontal
@@ -497,6 +501,8 @@ export default function HomeScreen() {
                 <View key={i} style={[styles.dot, activeBanner === i && styles.dotActive]} />
               ))}
             </View>
+          )}
+          </>
           )}
         </View>
 

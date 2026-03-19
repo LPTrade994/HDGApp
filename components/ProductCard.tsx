@@ -39,7 +39,7 @@ export default function ProductCard({ product, size = 'medium' }: ProductCardPro
   const inCart = cartQty > 0;
 
   const isSmall = size === 'small';
-  const cardWidth = isSmall ? 155 : size === 'large' ? '100%' as any : 175;
+  const cardWidth: number | '100%' = isSmall ? 155 : size === 'large' ? '100%' : 175;
   const imageHeight = isSmall ? 140 : 170;
 
   const cardScale = useRef(new Animated.Value(1)).current;

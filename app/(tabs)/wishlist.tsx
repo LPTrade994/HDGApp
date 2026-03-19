@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View, FlatList, Pressable, Platform, RefreshControl, Animated, ActivityIndicator } from 'react-native';
+import { StyleSheet, Text, View, FlatList, Pressable, Platform, RefreshControl, Animated } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,7 +11,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { apiRequest } from '@/lib/query-client';
 import { decodeHtml } from '@/lib/utils';
 import { useTheme } from '@/contexts/ThemeContext';
-import { WishlistItemSkeleton } from '@/components/SkeletonLoader';
+import SkeletonLoader, { WishlistItemSkeleton } from '@/components/SkeletonLoader';
 
 function useScaleAnimation() {
   const scale = useRef(new Animated.Value(1)).current;
@@ -220,7 +220,7 @@ export default function WishlistScreen() {
           </View>
         )}
         {isSyncing && (
-          <ActivityIndicator size="small" color={colors.accent} style={{ marginLeft: 8 }} />
+          <SkeletonLoader width={32} height={6} borderRadius={3} style={{ marginLeft: 8 }} />
         )}
       </View>
 
