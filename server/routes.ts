@@ -1588,6 +1588,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { id } = req.params;
       const { customer_id, email } = req.body;
+      if (!customer_id && !email) {
+        return res.status(401).json({ error: "Autenticazione richiesta" });
+      }
       const ticketResult = await pool.query(`SELECT * FROM support_tickets WHERE id = $1`, [id]);
       if (ticketResult.rows.length === 0) return res.status(404).json({ error: "Ticket non trovato" });
       const ticket = ticketResult.rows[0];
@@ -1612,6 +1615,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { id } = req.params;
       const { customer_id, email } = req.body;
+      if (!customer_id && !email) {
+        return res.status(401).json({ error: "Autenticazione richiesta" });
+      }
       const ticketResult = await pool.query(`SELECT * FROM support_tickets WHERE id = $1`, [id]);
       if (ticketResult.rows.length === 0) return res.status(404).json({ error: "Ticket non trovato" });
       const ticket = ticketResult.rows[0];
