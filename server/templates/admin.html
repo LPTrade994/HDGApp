@@ -1812,6 +1812,7 @@ async function initTickets() {
         <div class="stat-card"><div class="value" style="color:#3B82F6">${stats.waiting_count || 0}</div><div class="label">In attesa cliente</div></div>
         <div class="stat-card"><div class="value" style="color:#34C759">${stats.closed_count}</div><div class="label">Chiusi</div></div>
         <div class="stat-card"><div class="value">${stats.this_week}</div><div class="label">Questa settimana</div></div>
+        <div class="stat-card" style="cursor:pointer" onclick="document.getElementById('tickets-filter').value='escalated';loadTickets()"><div class="value" style="color:#FF3B30">${stats.escalated_count || 0}</div><div class="label">🔴 Intervento umano</div></div>
       `;
       const badge = document.getElementById('nav-tickets-badge');
       const openCount = parseInt(stats.open_count) || 0;
@@ -1921,7 +1922,7 @@ async function loadTickets() {
               }
             }
             const escalatedBadge = t.escalated_to_human
-              ? '<span style="display:inline-block;font-size:10px;font-weight:700;color:#FF3B30;background:rgba(255,59,48,0.12);border-radius:6px;padding:2px 6px;margin-left:6px">🔴 Intervento umano</span>'
+              ? `<span style="display:inline-block;font-size:10px;font-weight:700;color:#FF3B30;background:rgba(255,59,48,0.12);border-radius:6px;padding:2px 6px;margin-left:6px">🔴 Intervento umano${t.escalation_reason ? ' — ' + esc(t.escalation_reason) : ''}</span>`
               : '';
             return `
               <tr style="${t.escalated_to_human ? 'background:rgba(255,59,48,0.05)' : (hasUnread && t.status !== 'closed' ? 'background:rgba(238,49,36,0.05)' : '')}">
