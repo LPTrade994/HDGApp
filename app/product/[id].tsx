@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
-import { StyleSheet, Text, View, ScrollView, Pressable, ActivityIndicator, Dimensions, Platform, Modal, Animated, FlatList } from 'react-native';
+import { StyleSheet, Text, View, ScrollView, Pressable, Dimensions, Platform, Modal, Animated, FlatList } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
@@ -16,6 +16,7 @@ import { decodeHtml } from '@/lib/utils';
 import { useRecentlyViewed } from '@/contexts/RecentlyViewedContext';
 import ProductCard from '@/components/ProductCard';
 import DeliveryEstimate from '@/components/DeliveryEstimate';
+import { ProductDetailSkeleton } from '@/components/SkeletonLoader';
 
 function useScaleAnimation() {
   const scale = useRef(new Animated.Value(1)).current;
@@ -100,8 +101,13 @@ export default function ProductDetailScreen() {
 
   if (productQuery.isLoading) {
     return (
-      <View style={[styles.container, styles.centered]}>
-        <ActivityIndicator size="large" color={colors.accent} />
+      <View style={styles.container}>
+        <View style={[styles.topBar, { paddingTop: topPadding + 4 }]}>
+          <Pressable style={styles.topBarBtn} onPress={() => router.back()}>
+            <Ionicons name="arrow-back" size={22} color={colors.text} />
+          </Pressable>
+        </View>
+        <ProductDetailSkeleton />
       </View>
     );
   }
@@ -225,7 +231,7 @@ export default function ProductDetailScreen() {
                   source={{ uri: img.src }}
                   style={styles.productImage}
                   contentFit="contain"
-                  transition={200}
+                  transition={300}
                 />
               </View>
             )) : (

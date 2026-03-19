@@ -189,10 +189,8 @@ export default function RootLayout() {
   const [loadProgress, setLoadProgress] = useState(0);
 
   useEffect(() => {
-    if (fontsLoaded) {
-      SplashScreen.hideAsync();
-    }
-  }, [fontsLoaded]);
+    SplashScreen.hideAsync();
+  }, []);
 
   useEffect(() => {
     const prefetchRoutes = [
@@ -238,11 +236,11 @@ export default function RootLayout() {
                     <RecentlyViewedProvider>
                       <GestureHandlerRootView style={{ flex: 1 }}>
                         <KeyboardProvider>
-                          {fontsLoaded && <RootLayoutNav />}
+                          <RootLayoutNav />
                           <CartToast />
                           {showSplash && (
                             <SplashScreenOverlay
-                              progress={loadProgress}
+                              progress={fontsLoaded ? loadProgress : Math.min(loadProgress, 0.9)}
                               onFinish={() => setShowSplash(false)}
                             />
                           )}

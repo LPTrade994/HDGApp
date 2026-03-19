@@ -77,7 +77,8 @@ export default function ProductCard({ product, size = 'medium' }: ProductCardPro
             source={{ uri: imageUrl }}
             style={styles.image}
             contentFit="contain"
-            transition={200}
+            transition={300}
+            recyclingKey={String(product.id)}
           />
         ) : (
           <View style={styles.imagePlaceholder}>

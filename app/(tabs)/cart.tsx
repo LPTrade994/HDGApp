@@ -131,7 +131,7 @@ function CartItemRow({ item }: { item: CartItem }) {
       >
         <View style={styles.itemImageWrap}>
           {item.image ? (
-            <Image source={{ uri: item.image }} style={styles.itemImage} contentFit="contain" transition={200} />
+            <Image source={{ uri: item.image }} style={styles.itemImage} contentFit="contain" transition={300} />
           ) : (
             <View style={styles.itemImagePlaceholder}>
               <Ionicons name="image-outline" size={24} color={colors.textTertiary} />

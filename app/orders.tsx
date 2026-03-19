@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View, FlatList, Pressable, ActivityIndicator, Platform, RefreshControl } from 'react-native';
+import { StyleSheet, Text, View, FlatList, Pressable, Platform, RefreshControl } from 'react-native';
 import { useState, useCallback, useMemo } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
@@ -8,6 +8,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { getQueryFn } from '@/lib/query-client';
 import { useTheme } from '@/contexts/ThemeContext';
 import { ThemeColors } from '@/constants/colors';
+import { OrderCardSkeleton } from '@/components/SkeletonLoader';
 
 const getStatusMap = (colors: ThemeColors): Record<string, { label: string; color: string }> => ({
   pending: { label: 'In attesa', color: colors.warning },
@@ -63,8 +64,12 @@ export default function OrdersScreen() {
           <Text style={styles.emptyText}>Accedi per vedere i tuoi ordini</Text>
         </View>
       ) : ordersQuery.isLoading ? (
-        <View style={styles.loading}>
-          <ActivityIndicator size="large" color={colors.accent} />
+        <View style={styles.listContent}>
+          {Array.from({ length: 4 }).map((_, i) => (
+            <View key={i} style={{ marginBottom: 12 }}>
+              <OrderCardSkeleton />
+            </View>
+          ))}
         </View>
       ) : orders.length === 0 ? (
         <View style={styles.empty}>

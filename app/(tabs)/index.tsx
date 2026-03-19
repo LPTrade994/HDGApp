@@ -8,7 +8,7 @@ import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ThemeColors } from '@/constants/colors';
 import ProductCard from '@/components/ProductCard';
-import { ProductCardSkeleton } from '@/components/SkeletonLoader';
+import SkeletonLoader, { ProductCardSkeleton } from '@/components/SkeletonLoader';
 import { getQueryFn } from '@/lib/query-client';
 import { getCategoryIcon } from '@/lib/utils';
 import { useCart } from '@/contexts/CartContext';
@@ -188,7 +188,7 @@ export default function HomeScreen() {
         onPress={() => router.push({ pathname: '/(tabs)/search', params: { categoryId: String(cat.id), categoryName: cat.name } })}
       >
         {hasImage ? (
-          <Image source={{ uri: cat.customImage }} style={styles.categoryPillImage} contentFit="contain" transition={200} />
+          <Image source={{ uri: cat.customImage }} style={styles.categoryPillImage} contentFit="contain" transition={300} />
         ) : (
           <Ionicons name={iconName as any} size={15} color={colors.accent} />
         )}
@@ -514,7 +514,7 @@ export default function HomeScreen() {
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoriesScroll}>
             {categoriesQuery.isLoading ? (
               Array.from({ length: 7 }).map((_, i) => (
-                <View key={i} style={[styles.categoryPillSkeleton, { width: 70 + (i % 3) * 20 }]} />
+                <SkeletonLoader key={i} width={70 + (i % 3) * 20} height={38} borderRadius={20} />
               ))
             ) : (
               categories.map(renderCategoryItem)

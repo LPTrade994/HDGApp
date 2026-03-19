@@ -15,7 +15,7 @@ const { width, height } = Dimensions.get("window");
 
 const CORNER_SIZE = 22;
 const CORNER_THICKNESS = 2;
-const MIN_DISPLAY_MS = 1500;
+const MIN_DISPLAY_MS = 800;
 
 interface SplashScreenOverlayProps {
   progress: number;

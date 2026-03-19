@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View, FlatList, Pressable, Platform, RefreshControl, ActivityIndicator, Switch, Animated } from 'react-native';
+import { StyleSheet, Text, View, FlatList, Pressable, Platform, RefreshControl, Animated } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,6 +11,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { apiRequest } from '@/lib/query-client';
 import { decodeHtml } from '@/lib/utils';
 import { useTheme } from '@/contexts/ThemeContext';
+import { WishlistItemSkeleton } from '@/components/SkeletonLoader';
 
 function useScaleAnimation() {
   const scale = useRef(new Animated.Value(1)).current;
@@ -92,7 +93,7 @@ function WishlistItemCard({ item }: { item: WishlistItem }) {
     >
       <View style={styles.cardImageWrap}>
         {item.image ? (
-          <Image source={{ uri: item.image }} style={styles.cardImage} contentFit="contain" transition={200} />
+          <Image source={{ uri: item.image }} style={styles.cardImage} contentFit="contain" transition={300} />
         ) : (
           <View style={styles.cardImagePlaceholder}>
             <Ionicons name="image-outline" size={28} color={colors.textTertiary} />
