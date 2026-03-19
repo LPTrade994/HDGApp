@@ -1,5 +1,5 @@
 import { useCallback, useState, useRef, useEffect, useMemo } from 'react';
-import { StyleSheet, Text, View, ScrollView, FlatList, Pressable, RefreshControl, Platform, Dimensions, Modal, Animated, TextInput } from 'react-native';
+import { StyleSheet, Text, View, ScrollView, FlatList, Pressable, RefreshControl, Platform, Dimensions, Modal, Animated, TextInput, Easing } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
@@ -37,6 +37,8 @@ export default function HomeScreen() {
   const [headerSearch, setHeaderSearch] = useState('');
   const searchInputRef = useRef<TextInput>(null);
   const [searchBarVisible, setSearchBarVisible] = useState(false);
+  const marqueeAnim = useRef(new Animated.Value(0)).current;
+  const marqueeContentWidthRef = useRef(0);
 
   const handleSearchSubmit = () => {
     const q = headerSearch.trim();
@@ -159,6 +161,20 @@ export default function HomeScreen() {
     return () => clearInterval(interval);
   }, [banners.length]);
 
+  const startMarquee = useCallback((width: number) => {
+    if (width <= 0) return;
+    marqueeAnim.stopAnimation();
+    marqueeAnim.setValue(0);
+    Animated.loop(
+      Animated.timing(marqueeAnim, {
+        toValue: -width,
+        duration: 20000,
+        easing: Easing.linear,
+        useNativeDriver: true,
+      })
+    ).start();
+  }, [marqueeAnim]);
+
   const handleBannerPress = (banner: any) => {
     if (banner.link_type === 'category') {
       router.push({ pathname: '/(tabs)/search', params: { categoryId: banner.link_value } });
@@ -175,6 +191,87 @@ export default function HomeScreen() {
     { id: 'default', title: 'SPEDIZIONE GRATUITA', subtitle: `Per ordini\noltre ${shippingThreshold} €`, button_text: 'Acquista ora' }
   ];
   const displayBanners = banners.length > 0 ? banners : defaultBanners;
+
+  const MARQUEE_TEXT = 'HDGaming.it  ·  Videogiochi & Console  ·  Spedizione Rapida  ·  Prezzi Competitivi  ·  Pre-ordini Garantiti  ·  Reso Gratuito 30gg  ·  Assistenza Dedicata  ·  ';
+
+  const renderUSPStrip = () => {
+    const items = [
+      { icon: 'flash-outline', color: '#FFB300', title: 'Spedizione Rapida', sub: 'Consegna in 24/48h' },
+      { icon: 'refresh-circle-outline', color: '#34C759', title: 'Reso Gratuito', sub: 'Entro 30 giorni' },
+      { icon: 'shield-checkmark-outline', color: '#4A9EFF', title: 'Pagamenti Sicuri', sub: 'Stripe, PayPal & altro' },
+    ];
+    return (
+      <View style={styles.uspStrip}>
+        {items.map((item, i) => (
+          <View key={i} style={[styles.uspCard, i < items.length - 1 && styles.uspCardBorder]}>
+            <View style={[styles.uspIconWrap, { backgroundColor: `${item.color}18` }]}>
+              <Ionicons name={item.icon as any} size={20} color={item.color} />
+            </View>
+            <View style={styles.uspTextWrap}>
+              <Text style={styles.uspTitle} numberOfLines={1}>{item.title}</Text>
+              <Text style={styles.uspSub} numberOfLines={1}>{item.sub}</Text>
+            </View>
+          </View>
+        ))}
+      </View>
+    );
+  };
+
+  const renderFeaturedCollectionCard = () => (
+    <Pressable
+      style={({ pressed }) => [styles.featuredCard, pressed && { opacity: 0.9 }]}
+      onPress={() => router.push({ pathname: '/(tabs)/search', params: {} })}
+    >
+      <LinearGradient
+        colors={isDark ? ['#1A0000', '#0D0D0D', '#000000'] : ['#2A0000', '#1A0000', '#0D0000']}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={styles.featuredCardGradient}
+      >
+        <View style={styles.featuredCardAccentBar} />
+        <View style={styles.featuredCardContent}>
+          <View style={styles.featuredCardBadge}>
+            <Ionicons name="game-controller-outline" size={11} color={isDark ? '#EE3124' : '#FF4433'} />
+            <Text style={styles.featuredCardBadgeText}>SELEZIONE DEL MESE</Text>
+          </View>
+          <Text style={styles.featuredCardTitle}>{"Gioca al\nMassimo Livello"}</Text>
+          <Text style={styles.featuredCardSub}>Console, accessori e giochi premium</Text>
+          <View style={styles.featuredCardCTA}>
+            <Text style={styles.featuredCardCTAText}>Esplora ora</Text>
+            <Ionicons name="arrow-forward" size={13} color="#000" />
+          </View>
+        </View>
+        <View style={styles.featuredCardDecor}>
+          <View style={styles.featuredCardCircle1} />
+          <View style={styles.featuredCardCircle2} />
+          <Ionicons name="game-controller" size={72} color="rgba(238,49,36,0.10)" style={styles.featuredCardIcon} />
+        </View>
+      </LinearGradient>
+    </Pressable>
+  );
+
+  const renderBrandMarquee = () => (
+    <View style={styles.marqueeContainer}>
+      <View style={styles.marqueeInner}>
+        <Animated.View style={[styles.marqueeTrack, { transform: [{ translateX: marqueeAnim }] }]}>
+          <Text
+            style={styles.marqueeText}
+            onLayout={(e) => {
+              const w = e.nativeEvent.layout.width;
+              if (w > 0 && marqueeContentWidthRef.current !== w) {
+                marqueeContentWidthRef.current = w;
+                startMarquee(w);
+              }
+            }}
+          >
+            {MARQUEE_TEXT}
+          </Text>
+          <Text style={styles.marqueeText}>{MARQUEE_TEXT}</Text>
+          <Text style={styles.marqueeText}>{MARQUEE_TEXT}</Text>
+        </Animated.View>
+      </View>
+    </View>
+  );
 
   const renderCategoryItem = (cat: any) => {
     const hasImage = !!cat.customImage;
@@ -506,6 +603,8 @@ export default function HomeScreen() {
           )}
         </View>
 
+        {renderUSPStrip()}
+
         <View
           style={styles.categoriesSection}
           onLayout={(e) => { categoriesYRef.current = e.nativeEvent.layout.y; }}
@@ -528,10 +627,13 @@ export default function HomeScreen() {
           </ScrollView>
         </View>
 
+        {renderBrandMarquee()}
+
         {homeSections.map((section) =>
           section.visible ? (
             <View key={section.key}>
               {renderSectionByKey(section.key)}
+              {section.key === 'new' && renderFeaturedCollectionCard()}
             </View>
           ) : null
         )}
@@ -1166,5 +1268,171 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: 10,
     fontFamily: 'Inter_500Medium',
     color: colors.textTertiary,
+  },
+  uspStrip: {
+    flexDirection: 'row',
+    marginHorizontal: 16,
+    marginBottom: 28,
+    backgroundColor: colors.card,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.border,
+    overflow: 'hidden',
+  },
+  uspCard: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 14,
+    paddingHorizontal: 8,
+    gap: 8,
+  },
+  uspCardBorder: {
+    borderRightWidth: 1,
+    borderRightColor: colors.border,
+  },
+  uspIconWrap: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  uspTextWrap: {
+    alignItems: 'center',
+    gap: 2,
+  },
+  uspTitle: {
+    fontSize: 11,
+    fontFamily: 'Inter_700Bold',
+    color: colors.text,
+    textAlign: 'center',
+  },
+  uspSub: {
+    fontSize: 10,
+    fontFamily: 'Inter_400Regular',
+    color: colors.textSecondary,
+    textAlign: 'center',
+  },
+  featuredCard: {
+    marginHorizontal: 16,
+    marginBottom: 28,
+    borderRadius: 20,
+    overflow: 'hidden',
+  },
+  featuredCardGradient: {
+    flexDirection: 'row',
+    minHeight: 140,
+    padding: 20,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  featuredCardAccentBar: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    bottom: 0,
+    width: 4,
+    backgroundColor: '#EE3124',
+  },
+  featuredCardContent: {
+    flex: 1,
+    gap: 6,
+    zIndex: 2,
+  },
+  featuredCardBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginBottom: 2,
+  },
+  featuredCardBadgeText: {
+    fontSize: 10,
+    fontFamily: 'Inter_700Bold',
+    color: '#EE3124',
+    letterSpacing: 1.5,
+    textTransform: 'uppercase',
+  },
+  featuredCardTitle: {
+    fontSize: 24,
+    fontFamily: 'Inter_700Bold',
+    color: '#FFFFFF',
+    lineHeight: 30,
+  },
+  featuredCardSub: {
+    fontSize: 12,
+    fontFamily: 'Inter_400Regular',
+    color: 'rgba(255,255,255,0.6)',
+    lineHeight: 17,
+  },
+  featuredCardCTA: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 20,
+    alignSelf: 'flex-start',
+    gap: 5,
+    marginTop: 8,
+  },
+  featuredCardCTAText: {
+    fontSize: 12,
+    fontFamily: 'Inter_700Bold',
+    color: '#000000',
+  },
+  featuredCardDecor: {
+    position: 'absolute',
+    right: 0,
+    top: 0,
+    bottom: 0,
+    width: 130,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  featuredCardCircle1: {
+    position: 'absolute',
+    width: 120,
+    height: 120,
+    borderRadius: 60,
+    backgroundColor: 'rgba(238,49,36,0.08)',
+    right: -30,
+    top: -20,
+  },
+  featuredCardCircle2: {
+    position: 'absolute',
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: 'rgba(238,49,36,0.06)',
+    right: 20,
+    bottom: -10,
+  },
+  featuredCardIcon: {
+    position: 'absolute',
+    right: 10,
+  },
+  marqueeContainer: {
+    marginBottom: 28,
+    overflow: 'hidden',
+  },
+  marqueeInner: {
+    overflow: 'hidden',
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.card,
+    paddingVertical: 10,
+  },
+  marqueeTrack: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  marqueeText: {
+    fontSize: 12,
+    fontFamily: 'Inter_600SemiBold',
+    color: colors.textSecondary,
+    letterSpacing: 0.5,
+    flexShrink: 0,
   },
 });
