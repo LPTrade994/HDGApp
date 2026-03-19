@@ -9,31 +9,42 @@ import * as Haptics from "expo-haptics";
 import { useCart } from "@/contexts/CartContext";
 import { useTheme } from "@/contexts/ThemeContext";
 
+function HapticTrigger({ name, children }: { name: string; children: React.ReactNode }) {
+  return (
+    <NativeTabs.Trigger
+      name={name}
+      onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}
+    >
+      {children}
+    </NativeTabs.Trigger>
+  );
+}
+
 function NativeTabLayout() {
   const { itemCount } = useCart();
   return (
     <NativeTabs>
-      <NativeTabs.Trigger name="index">
+      <HapticTrigger name="index">
         <Icon sf={{ default: "house", selected: "house.fill" }} />
         <Label>Home</Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="search">
+      </HapticTrigger>
+      <HapticTrigger name="search">
         <Icon sf={{ default: "magnifyingglass", selected: "magnifyingglass" }} />
         <Label>Cerca</Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="cart">
+      </HapticTrigger>
+      <HapticTrigger name="cart">
         <Icon sf={{ default: "cart", selected: "cart.fill" }} />
         <Label>Carrello</Label>
         {itemCount > 0 && <Badge>{String(itemCount)}</Badge>}
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="wishlist">
+      </HapticTrigger>
+      <HapticTrigger name="wishlist">
         <Icon sf={{ default: "heart", selected: "heart.fill" }} />
         <Label>Preferiti</Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="profile">
+      </HapticTrigger>
+      <HapticTrigger name="profile">
         <Icon sf={{ default: "person", selected: "person.fill" }} />
         <Label>Profilo</Label>
-      </NativeTabs.Trigger>
+      </HapticTrigger>
     </NativeTabs>
   );
 }
