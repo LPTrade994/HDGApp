@@ -189,8 +189,8 @@ export default function RootLayout() {
   const [loadProgress, setLoadProgress] = useState(0);
 
   useEffect(() => {
-    SplashScreen.hideAsync();
-  }, []);
+    if (fontsLoaded) SplashScreen.hideAsync();
+  }, [fontsLoaded]);
 
   useEffect(() => {
     const prefetchRoutes = [
@@ -219,6 +219,8 @@ export default function RootLayout() {
       .then(data => { if (data.publishableKey) setStripeKey(data.publishableKey); })
       .catch(() => {});
   }, []);
+
+  if (!fontsLoaded) return null;
 
   return (
     <ErrorBoundary>
