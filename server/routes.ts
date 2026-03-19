@@ -1353,16 +1353,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
             );
             if (aiReply) {
               const suggestClose = aiReply.includes('[SUGGEST_CLOSE]');
-              const cleanedReply = aiReply.replace(/\[SUGGEST_CLOSE\]/g, '').trimEnd();
+              const escalateMatch = aiReply.match(/\[ESCALATE:\s*([^\]]{1,80})\]/);
+              const escalationReason = escalateMatch ? escalateMatch[1].trim() : null;
+              const cleanedReply = aiReply
+                .replace(/\[SUGGEST_CLOSE\]/g, '')
+                .replace(/\[ESCALATE:[^\]]*\]/g, '')
+                .trimEnd();
               await pool.query(
                 `INSERT INTO ticket_messages (ticket_id, sender_type, sender_name, message)
                  VALUES ($1, 'ai', 'Assistente AI', $2)`,
                 [ticket.id, cleanedReply]
               );
-              await pool.query(
-                `UPDATE support_tickets SET status = 'waiting_for_customer', updated_at = NOW()${suggestClose ? ', ai_close_suggested = true' : ''} WHERE id = $1`,
-                [ticket.id]
-              );
+              if (escalationReason) {
+                await pool.query(
+                  `UPDATE support_tickets SET status = 'waiting_for_customer', updated_at = NOW()${suggestClose ? ', ai_close_suggested = true' : ''}, escalated_to_human = true, escalation_reason = $2, priority = 'urgent' WHERE id = $1`,
+                  [ticket.id, escalationReason]
+                );
+              } else {
+                await pool.query(
+                  `UPDATE support_tickets SET status = 'waiting_for_customer', updated_at = NOW()${suggestClose ? ', ai_close_suggested = true' : ''} WHERE id = $1`,
+                  [ticket.id]
+                );
+              }
               aiReplyGenerated = true;
             }
           }
@@ -1540,16 +1552,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
           );
           if (aiReply) {
             const suggestClose = aiReply.includes('[SUGGEST_CLOSE]');
-            const cleanedReply = aiReply.replace(/\[SUGGEST_CLOSE\]/g, '').trimEnd();
+            const escalateMatch = aiReply.match(/\[ESCALATE:\s*([^\]]{1,80})\]/);
+            const escalationReason = escalateMatch ? escalateMatch[1].trim() : null;
+            const cleanedReply = aiReply
+              .replace(/\[SUGGEST_CLOSE\]/g, '')
+              .replace(/\[ESCALATE:[^\]]*\]/g, '')
+              .trimEnd();
             await pool.query(
               `INSERT INTO ticket_messages (ticket_id, sender_type, sender_name, message)
                VALUES ($1, 'ai', 'Assistente AI', $2)`,
               [id, cleanedReply]
             );
-            await pool.query(
-              `UPDATE support_tickets SET status = 'waiting_for_customer', updated_at = NOW()${suggestClose ? ', ai_close_suggested = true' : ''} WHERE id = $1`,
-              [id]
-            );
+            if (escalationReason) {
+              await pool.query(
+                `UPDATE support_tickets SET status = 'waiting_for_customer', updated_at = NOW()${suggestClose ? ', ai_close_suggested = true' : ''}, escalated_to_human = true, escalation_reason = $2, priority = 'urgent' WHERE id = $1`,
+                [id, escalationReason]
+              );
+            } else {
+              await pool.query(
+                `UPDATE support_tickets SET status = 'waiting_for_customer', updated_at = NOW()${suggestClose ? ', ai_close_suggested = true' : ''} WHERE id = $1`,
+                [id]
+              );
+            }
             if (ticket.customer_id) {
               const tokensResult = await pool.query(
                 `SELECT token FROM push_tokens WHERE customer_id = $1`,

@@ -750,7 +750,8 @@ export function registerAdminRoutes(app: Express) {
           COUNT(*) FILTER (WHERE status = 'waiting_for_customer') AS waiting_count,
           COUNT(*) FILTER (WHERE status = 'closed') AS closed_count,
           COUNT(*) AS total_count,
-          COUNT(*) FILTER (WHERE created_at >= NOW() - INTERVAL '7 days') AS this_week
+          COUNT(*) FILTER (WHERE created_at >= NOW() - INTERVAL '7 days') AS this_week,
+          COUNT(*) FILTER (WHERE escalated_to_human = true AND status != 'closed') AS escalated_count
         FROM support_tickets
       `);
       res.json(result.rows[0]);
@@ -761,7 +762,7 @@ export function registerAdminRoutes(app: Express) {
 
   app.get('/api/admin/tickets', requireAdmin, async (req: Request, res: Response) => {
     try {
-      const { status } = req.query;
+      const { status, escalated } = req.query;
       let query = `
         SELECT t.*,
           (SELECT COUNT(*) FROM ticket_messages WHERE ticket_id = t.id) AS message_count,
@@ -770,13 +771,42 @@ export function registerAdminRoutes(app: Express) {
         FROM support_tickets t
       `;
       const params: any[] = [];
+      const conditions: string[] = [];
       if (status && status !== 'all') {
-        query += ` WHERE t.status = $1`;
+        conditions.push(`t.status = $${params.length + 1}`);
         params.push(status);
       }
-      query += ` ORDER BY t.updated_at DESC`;
+      if (escalated === 'true') {
+        conditions.push(`t.escalated_to_human = true`);
+      }
+      if (conditions.length > 0) {
+        query += ` WHERE ` + conditions.join(' AND ');
+      }
+      query += ` ORDER BY t.escalated_to_human DESC NULLS LAST, t.updated_at DESC`;
       const result = await pool.query(query, params);
       res.json(result.rows);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.put('/api/admin/tickets/:id/escalation', requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const { id } = req.params;
+      const { escalated, reason } = req.body;
+      const escalatedBool = escalated === true || escalated === 'true';
+      const result = await pool.query(
+        `UPDATE support_tickets
+         SET escalated_to_human = $1,
+             escalation_reason = $2,
+             priority = CASE WHEN $1 THEN 'urgent' ELSE priority END,
+             updated_at = NOW()
+         WHERE id = $3
+         RETURNING *`,
+        [escalatedBool, escalatedBool ? (reason || null) : null, id]
+      );
+      if (result.rows.length === 0) return res.status(404).json({ error: 'Ticket non trovato' });
+      res.json(result.rows[0]);
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }

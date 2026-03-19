@@ -297,7 +297,10 @@ ${loyaltySection}${faqSection}${extraSection}
 - Se devi coinvolgere un operatore umano, spiega esattamente PERCHÉ e cosa dovrà fare l'operatore.
 
 === CHIUSURA TICKET ===
-Quando ritieni che il problema del cliente sia stato completamente risolto (il cliente ha confermato la soluzione, ha espresso soddisfazione o ha detto che va bene), aggiungi il token [SUGGEST_CLOSE] alla fine del tuo messaggio, DOPO la firma. Il token non viene mostrato al cliente. Usalo solo quando sei certo che il problema sia risolto, non alla prima risposta.`;
+Quando ritieni che il problema del cliente sia stato completamente risolto (il cliente ha confermato la soluzione, ha espresso soddisfazione o ha detto che va bene), aggiungi il token [SUGGEST_CLOSE] alla fine del tuo messaggio, DOPO la firma. Il token non viene mostrato al cliente. Usalo solo quando sei certo che il problema sia risolto, non alla prima risposta.
+
+=== ESCALAZIONE A OPERATORE UMANO ===
+Quando non puoi risolvere autonomamente il problema (es. richiesta di rimborso diretto, disputa complessa, accesso a sistemi interni non disponibili, eccezione fuori policy che richiede approvazione manuale), nel tuo messaggio al cliente spiega che un operatore del team seguirà la richiesta a breve, poi aggiungi in fondo DOPO la firma il token [ESCALATE: <motivo breve in italiano>]. Il motivo deve essere conciso (max 80 caratteri) e descrivere l'azione richiesta all'operatore. Il token non viene mostrato al cliente. NON usare [ESCALATE] se puoi rispondere tu stesso con le informazioni disponibili.`;
 }
 
 function buildUserMessage(ticketContext: TicketContext, userMessage: string, orders: CustomerOrder[], referencedOrder: CustomerOrder | null): string {

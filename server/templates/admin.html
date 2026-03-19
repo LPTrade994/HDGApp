@@ -445,6 +445,7 @@ tr:last-child td{border-bottom:none}
               <option value="in_progress">In lavorazione</option>
               <option value="waiting_for_customer">In attesa cliente</option>
               <option value="closed">Chiusi</option>
+              <option value="escalated">🔴 Intervento umano</option>
             </select>
             <button class="btn-secondary btn-sm btn-icon" onclick="loadTickets()">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 11-2.12-9.36L23 10"/></svg>
@@ -477,7 +478,19 @@ tr:last-child td{border-bottom:none}
             <button class="btn-secondary btn-sm" onclick="closeTicketModal()">✕</button>
           </div>
         </div>
-        <div id="tmodal-messages" style="max-height:400px;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px"></div>
+        <div id="tmodal-escalation-banner" style="display:none;margin:0 16px 0;padding:10px 14px;background:rgba(255,59,48,0.1);border:1px solid rgba(255,59,48,0.3);border-radius:8px;margin-top:12px">
+          <div style="display:flex;align-items:flex-start;gap:8px">
+            <span style="font-size:16px;flex-shrink:0">🔴</span>
+            <div style="flex:1">
+              <div style="font-weight:700;font-size:13px;color:#FF3B30">Intervento umano richiesto</div>
+              <div id="tmodal-escalation-reason" style="font-size:12px;color:var(--text2);margin-top:2px"></div>
+            </div>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:flex-end;padding:8px 16px 0">
+          <button id="tmodal-escalation-toggle" class="btn-secondary btn-sm" onclick="toggleEscalation()" style="font-size:12px">Segna: Intervento umano</button>
+        </div>
+        <div id="tmodal-messages" style="max-height:360px;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px"></div>
         <div id="tmodal-reply-area" style="padding:16px;border-top:1px solid var(--border)">
           <textarea id="tmodal-reply-text" placeholder="Scrivi la tua risposta..." style="min-height:80px;margin-bottom:10px"></textarea>
           <div style="display:flex;gap:8px;justify-content:flex-end">
@@ -1835,6 +1848,10 @@ async function loadTicketStats() {
         <div class="value">${stats.this_week}</div>
         <div class="label">Questa settimana</div>
       </div>
+      <div class="stat-card" style="cursor:pointer" onclick="document.getElementById('tickets-filter').value='escalated';loadTickets()">
+        <div class="value" style="color:#FF3B30">${stats.escalated_count || 0}</div>
+        <div class="label">🔴 Intervento umano</div>
+      </div>
     `;
     const badge = document.getElementById('nav-tickets-badge');
     const openCount = parseInt(stats.open_count) || 0;
@@ -1860,7 +1877,11 @@ async function loadTickets() {
       } catch { window._aiExpiryDays = 7; }
     }
     const filter = document.getElementById('tickets-filter').value;
-    const tickets = await api('GET', `/api/admin/tickets?status=${filter}`);
+    const isEscalated = filter === 'escalated';
+    const ticketsUrl = isEscalated
+      ? `/api/admin/tickets?escalated=true`
+      : `/api/admin/tickets?status=${filter}`;
+    const tickets = await api('GET', ticketsUrl);
     if (!tickets || tickets.length === 0) {
       listEl.innerHTML = '<p style="color:var(--text3);padding:8px 0">Nessun ticket trovato</p>';
       return;
@@ -1899,8 +1920,11 @@ async function loadTickets() {
                 expiryBadge = `<span style="display:inline-block;font-size:10px;font-weight:600;color:var(--text3);background:var(--card2);border-radius:6px;padding:2px 6px;margin-left:6px">⏱ Scade in ${daysLeft} gg</span>`;
               }
             }
+            const escalatedBadge = t.escalated_to_human
+              ? '<span style="display:inline-block;font-size:10px;font-weight:700;color:#FF3B30;background:rgba(255,59,48,0.12);border-radius:6px;padding:2px 6px;margin-left:6px">🔴 Intervento umano</span>'
+              : '';
             return `
-              <tr style="${hasUnread && t.status !== 'closed' ? 'background:rgba(238,49,36,0.05)' : ''}">
+              <tr style="${t.escalated_to_human ? 'background:rgba(255,59,48,0.05)' : (hasUnread && t.status !== 'closed' ? 'background:rgba(238,49,36,0.05)' : '')}">
                 <td style="font-weight:600;color:var(--accent)">#${t.id}</td>
                 <td>
                   <div style="font-weight:600;font-size:14px">${esc(t.customer_name)}</div>
@@ -1912,7 +1936,7 @@ async function loadTickets() {
                   ${lastIsAI ? '<div style="font-size:11px;color:#6C5CE7;font-weight:600;margin-top:2px">🤖 Risposta AI inviata</div>' : ''}
                 </td>
                 <td><span style="font-size:12px;color:var(--text2)">${esc(cat)}</span></td>
-                <td><span class="badge ${sc.cls}">${sc.label}</span>${expiryBadge}</td>
+                <td><span class="badge ${sc.cls}">${sc.label}</span>${expiryBadge}${escalatedBadge}</td>
                 <td style="font-size:13px;color:var(--text2)">${date}</td>
                 <td><button class="btn-secondary btn-sm" onclick="openTicketModal(${t.id})">Apri</button></td>
               </tr>
@@ -1953,6 +1977,20 @@ async function openTicketModal(ticketId) {
     statusSelect.value = ticket.status;
     document.getElementById('tmodal-reply-area').style.display = ticket.status === 'closed' ? 'none' : 'block';
 
+    const escalationBanner = document.getElementById('tmodal-escalation-banner');
+    const escalationReason = document.getElementById('tmodal-escalation-reason');
+    const escalationToggle = document.getElementById('tmodal-escalation-toggle');
+    if (ticket.escalated_to_human) {
+      escalationBanner.style.display = 'block';
+      escalationReason.textContent = ticket.escalation_reason || 'Richiede intervento manuale';
+      escalationToggle.textContent = 'Rimuovi escalazione';
+      escalationToggle.className = 'btn-secondary btn-sm';
+    } else {
+      escalationBanner.style.display = 'none';
+      escalationToggle.textContent = 'Segna: Intervento umano';
+      escalationToggle.className = 'btn-secondary btn-sm';
+    }
+
     const messagesEl = document.getElementById('tmodal-messages');
     if (!ticket.messages || ticket.messages.length === 0) {
       messagesEl.innerHTML = '<p style="color:var(--text3);text-align:center">Nessun messaggio</p>';
@@ -1985,6 +2023,33 @@ function closeTicketModal() {
   currentTicketId = null;
   loadTickets();
   loadTicketStats();
+}
+
+async function toggleEscalation() {
+  if (!currentTicketId) return;
+  const banner = document.getElementById('tmodal-escalation-banner');
+  const isCurrentlyEscalated = banner.style.display !== 'none';
+  try {
+    const newEscalated = !isCurrentlyEscalated;
+    let reason = null;
+    if (newEscalated) {
+      reason = prompt('Motivo escalazione (opzionale):') || null;
+    }
+    await api('PUT', `/api/admin/tickets/${currentTicketId}/escalation`, { escalated: newEscalated, reason });
+    const toggle = document.getElementById('tmodal-escalation-toggle');
+    const reasonEl = document.getElementById('tmodal-escalation-reason');
+    if (newEscalated) {
+      banner.style.display = 'block';
+      reasonEl.textContent = reason || 'Richiede intervento manuale';
+      toggle.textContent = 'Rimuovi escalazione';
+    } else {
+      banner.style.display = 'none';
+      toggle.textContent = 'Segna: Intervento umano';
+    }
+    toast(newEscalated ? 'Escalazione impostata' : 'Escalazione rimossa');
+  } catch (e) {
+    toast('Errore: ' + e.message, 'error');
+  }
 }
 
 async function changeTicketStatus() {
