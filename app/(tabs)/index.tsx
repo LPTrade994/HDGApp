@@ -162,18 +162,27 @@ export default function HomeScreen() {
     return () => clearInterval(interval);
   }, [banners.length]);
 
+  const marqueeLoopRef = useRef<ReturnType<typeof Animated.loop> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      marqueeLoopRef.current?.stop();
+    };
+  }, []);
+
   const startMarquee = useCallback((width: number) => {
     if (width <= 0) return;
-    marqueeAnim.stopAnimation();
+    marqueeLoopRef.current?.stop();
     marqueeAnim.setValue(0);
-    Animated.loop(
+    marqueeLoopRef.current = Animated.loop(
       Animated.timing(marqueeAnim, {
         toValue: -width,
         duration: 20000,
         easing: Easing.linear,
         useNativeDriver: true,
       })
-    ).start();
+    );
+    marqueeLoopRef.current.start();
   }, [marqueeAnim]);
 
   const handleBannerPress = (banner: any) => {
