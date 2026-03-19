@@ -232,6 +232,7 @@ export default function ProductDetailScreen() {
                   style={styles.productImage}
                   contentFit="contain"
                   transition={300}
+                  placeholder={{ blurhash: 'LKO2?U%2Tw=w]~RBVZRi};RPxuwH' }}
                 />
               </View>
             )) : (

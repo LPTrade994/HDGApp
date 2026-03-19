@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View, FlatList, Pressable, Platform, RefreshControl, Animated } from 'react-native';
+import { StyleSheet, Text, View, FlatList, Pressable, Platform, RefreshControl, Animated, ActivityIndicator } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -93,7 +93,7 @@ function WishlistItemCard({ item }: { item: WishlistItem }) {
     >
       <View style={styles.cardImageWrap}>
         {item.image ? (
-          <Image source={{ uri: item.image }} style={styles.cardImage} contentFit="contain" transition={300} />
+          <Image source={{ uri: item.image }} style={styles.cardImage} contentFit="contain" transition={300} placeholder={{ blurhash: 'LKO2?U%2Tw=w]~RBVZRi};RPxuwH' }} />
         ) : (
           <View style={styles.cardImagePlaceholder}>
             <Ionicons name="image-outline" size={28} color={colors.textTertiary} />
@@ -232,7 +232,13 @@ export default function WishlistScreen() {
         </Pressable>
       )}
 
-      {items.length === 0 ? (
+      {isSyncing && items.length === 0 ? (
+        <View style={[styles.listContent, { gap: 12 }]}>
+          <WishlistItemSkeleton />
+          <WishlistItemSkeleton />
+          <WishlistItemSkeleton />
+        </View>
+      ) : items.length === 0 ? (
         <View style={styles.empty}>
           <Ionicons name="heart-outline" size={64} color={colors.textTertiary} />
           <Text style={styles.emptyTitle}>Nessun preferito</Text>

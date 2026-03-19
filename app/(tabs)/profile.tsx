@@ -8,12 +8,13 @@ import { ThemeColors } from '@/constants/colors';
 import { useAuth } from '@/contexts/AuthContext';
 import { getQueryFn } from '@/lib/query-client';
 import { useTheme } from '@/contexts/ThemeContext';
+import { ProfileSkeleton } from '@/components/SkeletonLoader';
 
 export default function ProfileScreen() {
   const { colors, isDark, toggleTheme } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
-  const { customer, isLoggedIn, logout } = useAuth();
+  const { customer, isLoggedIn, isLoading: authLoading, logout } = useAuth();
   const topPadding = Platform.OS === 'web' ? 67 : insets.top;
   const bottomPadding = Platform.OS === 'web' ? 34 : insets.bottom;
 
@@ -121,7 +122,9 @@ export default function ProfileScreen() {
           <Text style={styles.headerTitle}>Profilo</Text>
         </View>
 
-        {isLoggedIn ? (
+        {authLoading ? (
+          <ProfileSkeleton />
+        ) : isLoggedIn ? (
           <Pressable style={styles.profileCard} onPress={() => router.push('/edit-profile' as any)}>
             <View style={styles.avatar}>
               <Text style={styles.avatarText}>{initials}</Text>

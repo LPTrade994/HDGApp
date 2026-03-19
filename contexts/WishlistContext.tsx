@@ -101,7 +101,7 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
         for (const li of prev) {
           if (!seenIds.has(li.id)) {
             merged.push(li);
-            serverAddItem(customerId, li);
+            serverAddItem(customerId, li).catch(() => {});
           }
         }
 
@@ -115,25 +115,17 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
   }
 
   async function serverAddItem(customerId: number, item: WishlistItem) {
-    try {
-      await apiRequest('POST', '/api/wishlist', {
-        customerId,
-        productId: item.id,
-        productName: item.name,
-        priceAtAdd: parseFloat(item.price || '0'),
-        notifyBackInStock: item.notifyBackInStock || false,
-      });
-    } catch (e) {
-      console.error('Failed to add item to server wishlist:', e);
-    }
+    await apiRequest('POST', '/api/wishlist', {
+      customerId,
+      productId: item.id,
+      productName: item.name,
+      priceAtAdd: parseFloat(item.price || '0'),
+      notifyBackInStock: item.notifyBackInStock || false,
+    });
   }
 
   async function serverRemoveItem(customerId: number, productId: number) {
-    try {
-      await apiRequest('DELETE', `/api/wishlist/${customerId}/${productId}`);
-    } catch (e) {
-      console.error('Failed to remove item from server wishlist:', e);
-    }
+    await apiRequest('DELETE', `/api/wishlist/${customerId}/${productId}`);
   }
 
   const addItem = useCallback((product: any) => {
@@ -157,7 +149,9 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
       return [...prev, newItem];
     });
     if (customer?.id) {
-      serverAddItem(customer.id, newItem);
+      serverAddItem(customer.id, newItem).catch(() => {
+        setItems(prev => prev.filter(i => i.id !== newItem.id));
+      });
     }
   }, [customer?.id]);
 
@@ -166,9 +160,15 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     }
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    setItems(prev => prev.filter(i => i.id !== productId));
+    let snapshot: WishlistItem | undefined;
+    setItems(prev => {
+      snapshot = prev.find(i => i.id === productId);
+      return prev.filter(i => i.id !== productId);
+    });
     if (customer?.id) {
-      serverRemoveItem(customer.id, productId);
+      serverRemoveItem(customer.id, productId).catch(() => {
+        if (snapshot) setItems(prev => [...prev, snapshot!]);
+      });
     }
   }, [customer?.id]);
 

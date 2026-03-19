@@ -240,7 +240,7 @@ export default function RootLayout() {
                           <CartToast />
                           {showSplash && (
                             <SplashScreenOverlay
-                              progress={fontsLoaded ? loadProgress : Math.min(loadProgress, 0.9)}
+                              progress={loadProgress}
                               onFinish={() => setShowSplash(false)}
                             />
                           )}

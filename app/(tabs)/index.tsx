@@ -188,7 +188,7 @@ export default function HomeScreen() {
         onPress={() => router.push({ pathname: '/(tabs)/search', params: { categoryId: String(cat.id), categoryName: cat.name } })}
       >
         {hasImage ? (
-          <Image source={{ uri: cat.customImage }} style={styles.categoryPillImage} contentFit="contain" transition={300} />
+          <Image source={{ uri: cat.customImage }} style={styles.categoryPillImage} contentFit="contain" transition={300} placeholder={{ blurhash: 'LKO2?U%2Tw=w]~RBVZRi};RPxuwH' }} />
         ) : (
           <Ionicons name={iconName as any} size={15} color={colors.accent} />
         )}
@@ -458,7 +458,7 @@ export default function HomeScreen() {
               >
                 {banner.image_url ? (
                   <View style={styles.heroImageWrap}>
-                    <Image source={{ uri: banner.image_url }} style={styles.heroImage} contentFit="cover" />
+                    <Image source={{ uri: banner.image_url }} style={styles.heroImage} contentFit="cover" placeholder={{ blurhash: 'LKO2?U%2Tw=w]~RBVZRi};RPxuwH' }} />
                     <LinearGradient
                       colors={['transparent', 'rgba(0,0,0,0.85)']}
                       style={styles.heroImageOverlay}
@@ -603,7 +603,7 @@ export default function HomeScreen() {
                     >
                       <View style={[styles.modalCategoryIcon, !!catImage && styles.modalCategoryIconImage]}>
                         {catImage ? (
-                          <Image source={{ uri: catImage }} style={{ width: 28, height: 28 }} contentFit="contain" />
+                          <Image source={{ uri: catImage }} style={{ width: 28, height: 28 }} contentFit="contain" placeholder={{ blurhash: 'LKO2?U%2Tw=w]~RBVZRi};RPxuwH' }} />
                         ) : (
                           <Ionicons name={catIcon as any} size={22} color={colors.accent} />
                         )}

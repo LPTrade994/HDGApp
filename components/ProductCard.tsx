@@ -79,6 +79,7 @@ export default function ProductCard({ product, size = 'medium' }: ProductCardPro
             contentFit="contain"
             transition={300}
             recyclingKey={String(product.id)}
+            placeholder={{ blurhash: 'LKO2?U%2Tw=w]~RBVZRi};RPxuwH' }}
           />
         ) : (
           <View style={styles.imagePlaceholder}>

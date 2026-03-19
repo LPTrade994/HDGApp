@@ -184,6 +184,37 @@ export function WishlistItemSkeleton() {
   );
 }
 
+export function ProfileSkeleton() {
+  const { colors } = useTheme();
+  return (
+    <View style={{ gap: 16, paddingHorizontal: 20 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: colors.card, borderRadius: 16, padding: 16 }}>
+        <SkeletonLoader width={56} height={56} borderRadius={28} />
+        <View style={{ gap: 8, flex: 1 }}>
+          <SkeletonLoader width="60%" height={16} borderRadius={6} />
+          <SkeletonLoader width="80%" height={12} borderRadius={6} />
+        </View>
+        <SkeletonLoader width={24} height={24} borderRadius={12} />
+      </View>
+      {[0, 1].map((section) => (
+        <View key={section} style={{ backgroundColor: colors.card, borderRadius: 14, overflow: 'hidden' }}>
+          <View style={{ padding: 12, paddingBottom: 8 }}>
+            <SkeletonLoader width={90} height={12} borderRadius={4} />
+          </View>
+          {[0, 1, 2, 3].map((row) => (
+            <View key={row} style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 14, gap: 12, borderTopWidth: row > 0 ? 1 : 0, borderTopColor: colors.border }}>
+              <SkeletonLoader width={24} height={24} borderRadius={8} />
+              <SkeletonLoader width="55%" height={14} borderRadius={6} />
+              <View style={{ flex: 1 }} />
+              <SkeletonLoader width={20} height={20} borderRadius={4} />
+            </View>
+          ))}
+        </View>
+      ))}
+    </View>
+  );
+}
+
 const makePCSStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     card: {
