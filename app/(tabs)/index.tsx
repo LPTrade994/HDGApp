@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
+import Svg, { Defs, Pattern, Rect, Circle } from 'react-native-svg';
 import { ThemeColors } from '@/constants/colors';
 import ProductCard from '@/components/ProductCard';
 import SkeletonLoader, { ProductCardSkeleton, HomeBannerSkeleton, HomeCategoryRowSkeleton } from '@/components/SkeletonLoader';
@@ -219,34 +220,46 @@ export default function HomeScreen() {
 
   const renderFeaturedCollectionCard = () => (
     <Pressable
-      style={({ pressed }) => [styles.featuredCard, pressed && { opacity: 0.9 }]}
-      onPress={() => router.push({ pathname: '/(tabs)/search', params: {} })}
+      style={({ pressed }) => [styles.featuredCard, pressed && { opacity: 0.88 }]}
+      onPress={() => router.push({ pathname: '/(tabs)/search', params: { onSale: 'true' } })}
     >
-      <LinearGradient
-        colors={isDark ? ['#1A0000', '#0D0D0D', '#000000'] : ['#2A0000', '#1A0000', '#0D0000']}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.featuredCardGradient}
-      >
+      <View style={styles.featuredCardBg}>
+        <Svg style={StyleSheet.absoluteFillObject as any} width="100%" height="100%">
+          <Defs>
+            <Pattern id="dots" x="0" y="0" width="24" height="24" patternUnits="userSpaceOnUse">
+              <Circle cx="12" cy="12" r="1.2" fill="rgba(238,49,36,0.18)" />
+            </Pattern>
+          </Defs>
+          <Rect width="100%" height="100%" fill="#0A0000" />
+          <Rect width="100%" height="100%" fill="url(#dots)" />
+        </Svg>
+        <LinearGradient
+          colors={['rgba(26,0,0,0.55)', 'rgba(0,0,0,0.92)', 'rgba(0,0,0,0.97)']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={StyleSheet.absoluteFillObject as any}
+        />
         <View style={styles.featuredCardAccentBar} />
-        <View style={styles.featuredCardContent}>
-          <View style={styles.featuredCardBadge}>
-            <Ionicons name="game-controller-outline" size={11} color={isDark ? '#EE3124' : '#FF4433'} />
-            <Text style={styles.featuredCardBadgeText}>SELEZIONE DEL MESE</Text>
+        <View style={styles.featuredCardInner}>
+          <View style={styles.featuredCardContent}>
+            <View style={styles.featuredCardBadge}>
+              <Ionicons name="game-controller-outline" size={11} color="#EE3124" />
+              <Text style={styles.featuredCardBadgeText}>SELEZIONE DEL MESE</Text>
+            </View>
+            <Text style={styles.featuredCardTitle}>{"Gioca al\nMassimo Livello"}</Text>
+            <Text style={styles.featuredCardSub}>Console, accessori e giochi premium</Text>
+            <View style={styles.featuredCardCTA}>
+              <Text style={styles.featuredCardCTAText}>Esplora ora</Text>
+              <Ionicons name="arrow-forward" size={13} color="#000" />
+            </View>
           </View>
-          <Text style={styles.featuredCardTitle}>{"Gioca al\nMassimo Livello"}</Text>
-          <Text style={styles.featuredCardSub}>Console, accessori e giochi premium</Text>
-          <View style={styles.featuredCardCTA}>
-            <Text style={styles.featuredCardCTAText}>Esplora ora</Text>
-            <Ionicons name="arrow-forward" size={13} color="#000" />
+          <View style={styles.featuredCardDecor}>
+            <View style={styles.featuredCardCircle1} />
+            <View style={styles.featuredCardCircle2} />
+            <Ionicons name="game-controller" size={72} color="rgba(238,49,36,0.14)" style={styles.featuredCardIcon} />
           </View>
         </View>
-        <View style={styles.featuredCardDecor}>
-          <View style={styles.featuredCardCircle1} />
-          <View style={styles.featuredCardCircle2} />
-          <Ionicons name="game-controller" size={72} color="rgba(238,49,36,0.10)" style={styles.featuredCardIcon} />
-        </View>
-      </LinearGradient>
+      </View>
     </Pressable>
   );
 
@@ -1319,12 +1332,15 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     borderRadius: 20,
     overflow: 'hidden',
   },
-  featuredCardGradient: {
-    flexDirection: 'row',
+  featuredCardBg: {
     minHeight: 140,
-    padding: 20,
     overflow: 'hidden',
-    position: 'relative',
+    borderRadius: 20,
+  },
+  featuredCardInner: {
+    flexDirection: 'row',
+    padding: 20,
+    minHeight: 140,
   },
   featuredCardAccentBar: {
     position: 'absolute',
