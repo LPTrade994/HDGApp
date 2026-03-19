@@ -491,7 +491,23 @@ export async function generateTicketReply(
     return null;
   }
 
-  const history = ticketContext.conversationHistory ?? [];
+  const fullHistory = ticketContext.conversationHistory ?? [];
+
+  let previousHistory: ConversationTurn[];
+  let currentUserMessage: string;
+
+  if (fullHistory.length > 0) {
+    const lastTurn = fullHistory[fullHistory.length - 1];
+    if (lastTurn.role !== 'user') {
+      console.log(`AI auto-reply skipped: last message is from '${lastTurn.role}', not user`);
+      return null;
+    }
+    currentUserMessage = lastTurn.content;
+    previousHistory = fullHistory.slice(0, -1);
+  } else {
+    currentUserMessage = userMessage;
+    previousHistory = [];
+  }
 
   const ctx = await buildContext(pool, ticketContext.customerId, ticketContext.orderId, ticketContext.customerEmail);
 
@@ -508,8 +524,8 @@ export async function generateTicketReply(
   let geminiContents: GeminiTurn[];
   let groqMessages: GroqTurn[];
 
-  if (history.length === 0) {
-    const fullMsg = buildUserMessage(ticketContext, userMessage, ctx.orders, ctx.referencedOrder);
+  if (previousHistory.length === 0) {
+    const fullMsg = buildUserMessage(ticketContext, currentUserMessage, ctx.orders, ctx.referencedOrder);
     geminiContents = [{ role: 'user', parts: [{ text: fullMsg }] }];
     groqMessages = [{ role: 'user', content: fullMsg }];
   } else {
@@ -517,7 +533,7 @@ export async function generateTicketReply(
     groqMessages = [];
     let firstUserSet = false;
 
-    for (const turn of history) {
+    for (const turn of previousHistory) {
       if (turn.role === 'user') {
         let content: string;
         if (!firstUserSet) {
@@ -535,8 +551,8 @@ export async function generateTicketReply(
     }
 
     const currentContent = firstUserSet
-      ? userMessage
-      : buildUserMessage(ticketContext, userMessage, ctx.orders, ctx.referencedOrder);
+      ? currentUserMessage
+      : buildUserMessage(ticketContext, currentUserMessage, ctx.orders, ctx.referencedOrder);
     geminiContents.push({ role: 'user', parts: [{ text: currentContent }] });
     groqMessages.push({ role: 'user', content: currentContent });
   }

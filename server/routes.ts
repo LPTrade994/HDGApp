@@ -1510,72 +1510,65 @@ export async function registerRoutes(app: Express): Promise<Server> {
             [id]
           );
           const allMessages = historyResult.rows;
-          const previousMessages = allMessages.slice(0, allMessages.length - 1);
+          const { generateTicketReply } = await import('./ai-service');
+          const conversationHistory = allMessages.map((m: any) => ({
+            role: m.sender_type as 'user' | 'ai' | 'operator',
+            content: m.message,
+          }));
 
-          const lastPrevMsg = previousMessages[previousMessages.length - 1];
-          if (lastPrevMsg && lastPrevMsg.sender_type === 'operator') {
-            console.log('AI auto-reply skipped: last message before this user reply was from an operator');
-          } else {
-            const { generateTicketReply } = await import('./ai-service');
-            const conversationHistory = previousMessages.map((m: any) => ({
-              role: m.sender_type as 'user' | 'ai' | 'operator',
-              content: m.message,
-            }));
+          const trustedCustomerId = ticket.customer_id ? parseInt(String(ticket.customer_id)) : null;
+          const trustedOrderId = ticket.order_id ? parseInt(String(ticket.order_id)) : null;
 
-            const trustedCustomerId = ticket.customer_id ? parseInt(String(ticket.customer_id)) : null;
-            const trustedOrderId = ticket.order_id ? parseInt(String(ticket.order_id)) : null;
+          const aiReply = await generateTicketReply(
+            {
+              subject: ticket.subject,
+              category: ticket.category,
+              customerName: ticket.customer_name,
+              customerEmail: ticket.customer_email,
+              orderNumber: ticket.order_number || null,
+              customerId: trustedCustomerId,
+              orderId: trustedOrderId,
+              conversationHistory,
+            },
+            message.trim(),
+            pool
+          );
 
-            const aiReply = await generateTicketReply(
-              {
-                subject: ticket.subject,
-                category: ticket.category,
-                customerName: ticket.customer_name,
-                customerEmail: ticket.customer_email,
-                orderNumber: ticket.order_number || null,
-                customerId: trustedCustomerId,
-                orderId: trustedOrderId,
-                conversationHistory,
-              },
-              message.trim(),
-              pool
+          if (aiReply) {
+            await pool.query(
+              `INSERT INTO ticket_messages (ticket_id, sender_type, sender_name, message)
+               VALUES ($1, 'ai', 'Assistente AI', $2)`,
+              [id, aiReply]
             );
+            await pool.query(
+              `UPDATE support_tickets SET status = 'waiting_for_customer', updated_at = NOW() WHERE id = $1`,
+              [id]
+            );
+            aiReplyGenerated = true;
 
-            if (aiReply) {
-              await pool.query(
-                `INSERT INTO ticket_messages (ticket_id, sender_type, sender_name, message)
-                 VALUES ($1, 'ai', 'Assistente AI', $2)`,
-                [id, aiReply]
-              );
-              await pool.query(
-                `UPDATE support_tickets SET status = 'waiting_for_customer', updated_at = NOW() WHERE id = $1`,
-                [id]
-              );
-              aiReplyGenerated = true;
-
-              if (ticket.customer_id) {
-                try {
-                  const tokensResult = await pool.query(
-                    `SELECT token FROM push_tokens WHERE customer_id = $1`,
-                    [ticket.customer_id]
-                  );
-                  const validTokens = tokensResult.rows
-                    .map((r: any) => r.token)
-                    .filter((t: string) => expoServer.isExpoPushToken(t));
-                  if (validTokens.length > 0) {
-                    const pushMsgs = validTokens.map((token: string) => ({
-                      to: token,
-                      sound: 'default' as const,
-                      title: 'Nuova risposta al tuo ticket',
-                      body: `Il tuo ticket "${ticket.subject}" ha ricevuto una risposta. Controlla nell'app!`,
-                      data: { type: 'ticket_reply', ticketId: String(id) },
-                    }));
-                    const chunks = expoServer.chunkPushNotifications(pushMsgs);
-                    for (const chunk of chunks) {
-                      await expoServer.sendPushNotificationsAsync(chunk).catch(() => {});
-                    }
+            if (ticket.customer_id) {
+              try {
+                const tokensResult = await pool.query(
+                  `SELECT token FROM push_tokens WHERE customer_id = $1`,
+                  [ticket.customer_id]
+                );
+                const validTokens = tokensResult.rows
+                  .map((r: any) => r.token)
+                  .filter((t: string) => expoServer.isExpoPushToken(t));
+                if (validTokens.length > 0) {
+                  const pushMsgs = validTokens.map((token: string) => ({
+                    to: token,
+                    sound: 'default' as const,
+                    title: 'Nuova risposta al tuo ticket',
+                    body: `Il tuo ticket "${ticket.subject}" ha ricevuto una risposta. Controlla nell'app!`,
+                    data: { type: 'ticket_reply', ticketId: String(id) },
+                  }));
+                  const chunks = expoServer.chunkPushNotifications(pushMsgs);
+                  for (const chunk of chunks) {
+                    await expoServer.sendPushNotificationsAsync(chunk).catch(() => {});
                   }
-                } catch {}
-              }
+                }
+              } catch {}
             }
           }
         }
