@@ -1511,8 +1511,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
           );
           const allMessages = historyResult.rows;
           const { generateTicketReply } = await import('./ai-service');
+          const normalizeSenderRole = (senderType: string): 'user' | 'ai' | 'operator' => {
+            if (senderType === 'user') return 'user';
+            if (senderType === 'ai') return 'ai';
+            return 'operator';
+          };
           const conversationHistory = allMessages.map((m: any) => ({
-            role: m.sender_type as 'user' | 'ai' | 'operator',
+            role: normalizeSenderRole(m.sender_type),
             content: m.message,
           }));
 
