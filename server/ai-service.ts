@@ -55,6 +55,11 @@ interface LoyaltySettings {
   welcome_bonus: number;
 }
 
+export interface ConversationTurn {
+  role: 'user' | 'ai' | 'operator';
+  content: string;
+}
+
 export interface TicketContext {
   subject: string;
   category: string;
@@ -63,6 +68,7 @@ export interface TicketContext {
   orderNumber?: string | null;
   customerId?: number | null;
   orderId?: number | null;
+  conversationHistory?: ConversationTurn[];
 }
 
 export interface BuiltContext {
@@ -349,13 +355,13 @@ export async function buildContext(pool: pg.Pool, customerId: number | null | un
 async function callGeminiWithBackoff(
   apiKey: string,
   systemPrompt: string,
-  userMessage: string,
+  contents: Array<{ role: string; parts: Array<{ text: string }> }>,
   maxAttempts: number
 ): Promise<string | null> {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${apiKey}`;
   const body = JSON.stringify({
     system_instruction: { parts: [{ text: systemPrompt }] },
-    contents: [{ parts: [{ text: userMessage }] }],
+    contents,
     generationConfig: { temperature: 0.6, maxOutputTokens: 500 },
   });
   const options: RequestInit = {
@@ -422,16 +428,17 @@ async function callGeminiWithBackoff(
   return null;
 }
 
-async function callGroq(apiKey: string, systemPrompt: string, userMessage: string): Promise<string | null> {
+async function callGroq(
+  apiKey: string,
+  systemPrompt: string,
+  messages: Array<{ role: string; content: string }>
+): Promise<string | null> {
   const options: RequestInit = {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
     body: JSON.stringify({
       model: GROQ_MODEL,
-      messages: [
-        { role: 'system', content: systemPrompt },
-        { role: 'user', content: userMessage },
-      ],
+      messages: [{ role: 'system', content: systemPrompt }, ...messages],
       temperature: 0.6,
       max_tokens: 500,
     }),
@@ -484,6 +491,16 @@ export async function generateTicketReply(
     return null;
   }
 
+  const history = ticketContext.conversationHistory ?? [];
+
+  if (history.length > 0) {
+    const lastTurn = history[history.length - 1];
+    if (lastTurn.role === 'ai' || lastTurn.role === 'operator') {
+      console.log('AI auto-reply skipped: last message was from AI or operator');
+      return null;
+    }
+  }
+
   const ctx = await buildContext(pool, ticketContext.customerId, ticketContext.orderId, ticketContext.customerEmail);
 
   if (!ctx.settings.auto_reply_enabled) {
@@ -492,11 +509,49 @@ export async function generateTicketReply(
   }
 
   const systemPrompt = buildSystemPrompt(ctx.settings, ctx.faq, ctx.shippingThreshold, ctx.loyaltySettings);
-  const fullUserMessage = buildUserMessage(ticketContext, userMessage, ctx.orders, ctx.referencedOrder);
+
+  type GeminiTurn = { role: string; parts: Array<{ text: string }> };
+  type GroqTurn = { role: string; content: string };
+
+  let geminiContents: GeminiTurn[];
+  let groqMessages: GroqTurn[];
+
+  if (history.length === 0) {
+    const fullMsg = buildUserMessage(ticketContext, userMessage, ctx.orders, ctx.referencedOrder);
+    geminiContents = [{ role: 'user', parts: [{ text: fullMsg }] }];
+    groqMessages = [{ role: 'user', content: fullMsg }];
+  } else {
+    geminiContents = [];
+    groqMessages = [];
+    let firstUserSet = false;
+
+    for (const turn of history) {
+      if (turn.role === 'user') {
+        let content: string;
+        if (!firstUserSet) {
+          content = buildUserMessage(ticketContext, turn.content, ctx.orders, ctx.referencedOrder);
+          firstUserSet = true;
+        } else {
+          content = turn.content;
+        }
+        geminiContents.push({ role: 'user', parts: [{ text: content }] });
+        groqMessages.push({ role: 'user', content });
+      } else {
+        geminiContents.push({ role: 'model', parts: [{ text: turn.content }] });
+        groqMessages.push({ role: 'assistant', content: turn.content });
+      }
+    }
+
+    const currentContent = firstUserSet
+      ? userMessage
+      : buildUserMessage(ticketContext, userMessage, ctx.orders, ctx.referencedOrder);
+    geminiContents.push({ role: 'user', parts: [{ text: currentContent }] });
+    groqMessages.push({ role: 'user', content: currentContent });
+  }
 
   if (geminiKey) {
-    console.log('AI: trying Gemini 2.5 Flash (primary)...');
-    const result = await callGeminiWithBackoff(geminiKey, systemPrompt, fullUserMessage, ctx.settings.max_retry_attempts);
+    console.log(`AI: trying Gemini 2.5 Flash (primary, ${geminiContents.length} turn(s))...`);
+    const result = await callGeminiWithBackoff(geminiKey, systemPrompt, geminiContents, ctx.settings.max_retry_attempts);
     if (result) {
       console.log('AI: Gemini responded successfully');
       return result;
@@ -505,8 +560,8 @@ export async function generateTicketReply(
   }
 
   if (groqKey) {
-    console.log('AI: trying Groq (fallback)...');
-    const result = await callGroq(groqKey, systemPrompt, fullUserMessage);
+    console.log(`AI: trying Groq (fallback, ${groqMessages.length} turn(s))...`);
+    const result = await callGroq(groqKey, systemPrompt, groqMessages);
     if (result) {
       console.log('AI: Groq responded successfully');
       return result;
