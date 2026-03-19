@@ -493,14 +493,6 @@ export async function generateTicketReply(
 
   const history = ticketContext.conversationHistory ?? [];
 
-  if (history.length > 0) {
-    const lastTurn = history[history.length - 1];
-    if (lastTurn.role === 'ai' || lastTurn.role === 'operator') {
-      console.log('AI auto-reply skipped: last message was from AI or operator');
-      return null;
-    }
-  }
-
   const ctx = await buildContext(pool, ticketContext.customerId, ticketContext.orderId, ticketContext.customerEmail);
 
   if (!ctx.settings.auto_reply_enabled) {
