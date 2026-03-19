@@ -799,7 +799,7 @@ export function registerAdminRoutes(app: Express) {
         `UPDATE support_tickets
          SET escalated_to_human = $1,
              escalation_reason = $2,
-             priority = CASE WHEN $1 THEN 'urgent' ELSE priority END,
+             priority = CASE WHEN $1 THEN 'urgent' ELSE 'normal' END,
              updated_at = NOW()
          WHERE id = $3
          RETURNING *`,
