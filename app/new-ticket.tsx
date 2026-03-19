@@ -118,17 +118,14 @@ export default function NewTicketScreen() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Errore invio ticket');
 
-      Alert.alert(
-        'Ticket inviato!',
-        'La tua richiesta è stata ricevuta. Ti risponderemo il prima possibile.',
-        [{ text: 'OK', onPress: () => {
-          if (isLoggedIn) {
-            router.replace('/my-tickets' as any);
-          } else {
-            router.back();
-          }
-        }}]
-      );
+      const ticketId = data.ticket?.id;
+      if (ticketId) {
+        router.replace({ pathname: `/ticket/${ticketId}` as any, params: { awaitingAI: '1' } });
+      } else if (isLoggedIn) {
+        router.replace('/my-tickets' as any);
+      } else {
+        router.back();
+      }
     } catch (e: any) {
       Alert.alert('Errore', e.message);
     } finally {
@@ -156,7 +153,7 @@ export default function NewTicketScreen() {
         keyboardShouldPersistTaps="handled"
       >
         <Text style={styles.intro}>
-          Compila il modulo qui sotto e il nostro team ti risponderà il prima possibile.
+          Il nostro assistente AI risponde in pochi secondi — disponibile 24/7. Compila il modulo e riceverai risposta quasi subito.
         </Text>
 
         {!isLoggedIn && (

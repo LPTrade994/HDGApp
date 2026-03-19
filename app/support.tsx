@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react';
 import { StyleSheet, Text, View, ScrollView, Pressable, Linking, Platform, LayoutAnimation } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
@@ -102,6 +103,24 @@ export default function SupportScreen() {
       </View>
 
       <ScrollView style={styles.scroll} contentContainerStyle={{ paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
+        <LinearGradient
+          colors={['#6C5CE7', '#8B7CF6']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.aiBanner}
+        >
+          <View style={styles.aiBannerIconWrap}>
+            <Ionicons name="sparkles" size={28} color="#fff" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.aiBannerTitle}>Assistente AI — Risposta immediata</Text>
+            <Text style={styles.aiBannerSubtitle}>
+              Il nostro assistente AI risponde in pochi secondi, disponibile 24/7.{'\n'}
+              Risolve la maggior parte dei problemi all'istante — il team umano è sempre pronto per i casi complessi.
+            </Text>
+          </View>
+        </LinearGradient>
+
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Assistenza diretta</Text>
           <Text style={styles.sectionSubtitle}>Apri un ticket e ti risponderemo al più presto</Text>
@@ -316,5 +335,36 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     fontFamily: 'Inter_400Regular',
     color: colors.textSecondary,
     lineHeight: 21,
+  },
+  aiBanner: {
+    marginHorizontal: 20,
+    marginTop: 12,
+    marginBottom: 4,
+    borderRadius: 16,
+    padding: 18,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 14,
+  },
+  aiBannerIconWrap: {
+    width: 48,
+    height: 48,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  aiBannerTitle: {
+    fontSize: 15,
+    fontFamily: 'Inter_700Bold',
+    color: '#fff',
+    marginBottom: 6,
+  },
+  aiBannerSubtitle: {
+    fontSize: 13,
+    fontFamily: 'Inter_400Regular',
+    color: 'rgba(255,255,255,0.85)',
+    lineHeight: 19,
   },
 });

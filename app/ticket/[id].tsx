@@ -2,6 +2,7 @@ import { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import {
   StyleSheet, Text, View, ScrollView, Pressable, Platform,
   TextInput, ActivityIndicator, KeyboardAvoidingView, Alert, RefreshControl,
+  Animated,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -33,12 +34,120 @@ function formatTime(dateString: string) {
   return d.toLocaleDateString('it-IT', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 }
 
+function TypingBubble() {
+  const dot1 = useRef(new Animated.Value(0.3)).current;
+  const dot2 = useRef(new Animated.Value(0.3)).current;
+  const dot3 = useRef(new Animated.Value(0.3)).current;
+
+  useEffect(() => {
+    const anim = Animated.loop(
+      Animated.stagger(200, [
+        Animated.sequence([
+          Animated.timing(dot1, { toValue: 1, duration: 300, useNativeDriver: true }),
+          Animated.timing(dot1, { toValue: 0.3, duration: 300, useNativeDriver: true }),
+        ]),
+        Animated.sequence([
+          Animated.timing(dot2, { toValue: 1, duration: 300, useNativeDriver: true }),
+          Animated.timing(dot2, { toValue: 0.3, duration: 300, useNativeDriver: true }),
+        ]),
+        Animated.sequence([
+          Animated.timing(dot3, { toValue: 1, duration: 300, useNativeDriver: true }),
+          Animated.timing(dot3, { toValue: 0.3, duration: 300, useNativeDriver: true }),
+        ]),
+      ])
+    );
+    anim.start();
+    return () => anim.stop();
+  }, []);
+
+  return (
+    <View style={typingStyles.wrapper}>
+      <View style={typingStyles.avatar}>
+        <Ionicons name="sparkles" size={14} color="#fff" />
+      </View>
+      <View style={typingStyles.bubble}>
+        <View style={typingStyles.badgeRow}>
+          <View style={typingStyles.badge}>
+            <Ionicons name="sparkles" size={10} color="#fff" />
+            <Text style={typingStyles.badgeText}>Assistente AI</Text>
+          </View>
+        </View>
+        <View style={typingStyles.dotsRow}>
+          <Animated.View style={[typingStyles.dot, { opacity: dot1 }]} />
+          <Animated.View style={[typingStyles.dot, { opacity: dot2 }]} />
+          <Animated.View style={[typingStyles.dot, { opacity: dot3 }]} />
+        </View>
+        <Text style={typingStyles.label}>sta scrivendo...</Text>
+      </View>
+    </View>
+  );
+}
+
+const typingStyles = StyleSheet.create({
+  wrapper: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: 8,
+    alignSelf: 'flex-start',
+    maxWidth: '85%',
+  },
+  avatar: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: '#6C5CE7',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  bubble: {
+    backgroundColor: '#6C5CE7',
+    borderRadius: 16,
+    borderBottomLeftRadius: 4,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    gap: 6,
+  },
+  badgeRow: { flexDirection: 'row' },
+  badge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 8,
+  },
+  badgeText: {
+    fontSize: 10,
+    fontFamily: 'Inter_700Bold',
+    color: '#fff',
+  },
+  dotsRow: {
+    flexDirection: 'row',
+    gap: 5,
+    alignItems: 'center',
+    paddingVertical: 2,
+  },
+  dot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#fff',
+  },
+  label: {
+    fontSize: 11,
+    fontFamily: 'Inter_400Regular',
+    color: 'rgba(255,255,255,0.7)',
+  },
+});
+
 export default function TicketDetailScreen() {
   const { colors } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const topPadding = Platform.OS === 'web' ? 67 : insets.top;
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, awaitingAI: awaitingAIParam } = useLocalSearchParams<{ id: string; awaitingAI?: string }>();
   const { customer, isLoggedIn } = useAuth();
   const scrollRef = useRef<ScrollView>(null);
   const queryClient = useQueryClient();
@@ -46,6 +155,19 @@ export default function TicketDetailScreen() {
   const [replyText, setReplyText] = useState('');
   const [sending, setSending] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [awaitingAI, setAwaitingAI] = useState(awaitingAIParam === '1');
+
+  const aiMsgCountRef = useRef(0);
+  const awaitingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (awaitingAIParam === '1') {
+      awaitingTimeoutRef.current = setTimeout(() => setAwaitingAI(false), 90000);
+    }
+    return () => {
+      if (awaitingTimeoutRef.current) clearTimeout(awaitingTimeoutRef.current);
+    };
+  }, []);
 
   const queryKey = ['/api/tickets', id];
   const { data: ticket, isLoading, refetch } = useQuery<any>({
@@ -64,7 +186,7 @@ export default function TicketDetailScreen() {
       }
       return res.json();
     },
-    refetchInterval: 5000,
+    refetchInterval: awaitingAI ? 2000 : 10000,
   });
 
   const onRefresh = useCallback(async () => {
@@ -78,6 +200,24 @@ export default function TicketDetailScreen() {
       setTimeout(() => scrollRef.current?.scrollToEnd({ animated: false }), 200);
     }
   }, [ticket?.messages?.length]);
+
+  useEffect(() => {
+    if (!ticket?.messages) return;
+    const aiCount = (ticket.messages as any[]).filter(
+      (m: any) => m.sender_type === 'ai' || m.sender_type === 'admin'
+    ).length;
+    if (awaitingAI && aiCount > aiMsgCountRef.current) {
+      setAwaitingAI(false);
+      if (awaitingTimeoutRef.current) clearTimeout(awaitingTimeoutRef.current);
+    }
+    aiMsgCountRef.current = aiCount;
+  }, [ticket?.messages]);
+
+  useEffect(() => {
+    if (awaitingAI) {
+      setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
+    }
+  }, [awaitingAI]);
 
   async function sendReply() {
     if (!replyText.trim()) return;
@@ -98,6 +238,16 @@ export default function TicketDetailScreen() {
 
       setReplyText('');
       await queryClient.invalidateQueries({ queryKey });
+
+      const currentAiCount = (ticket?.messages as any[] || []).filter(
+        (m: any) => m.sender_type === 'ai' || m.sender_type === 'admin'
+      ).length;
+      aiMsgCountRef.current = currentAiCount;
+      setAwaitingAI(true);
+
+      if (awaitingTimeoutRef.current) clearTimeout(awaitingTimeoutRef.current);
+      awaitingTimeoutRef.current = setTimeout(() => setAwaitingAI(false), 90000);
+
       setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 300);
     } catch (e: any) {
       Alert.alert('Errore', e.message);
@@ -222,6 +372,9 @@ export default function TicketDetailScreen() {
             </View>
           );
         })}
+
+        {awaitingAI && !isClosed && <TypingBubble />}
+
         {isClosed && (
           <View style={styles.closedBanner}>
             <Ionicons name="checkmark-circle-outline" size={18} color="#34C759" />

@@ -1325,78 +1325,74 @@ export async function registerRoutes(app: Express): Promise<Server> {
         [ticket.id, customer_name || "Utente", message.trim()]
       );
 
-      let aiReplyGenerated = false;
-      try {
-        const autoReplyCheck = await pool.query('SELECT auto_reply_enabled FROM ai_settings ORDER BY id LIMIT 1');
-        const autoReplyEnabled = autoReplyCheck.rows.length === 0 || autoReplyCheck.rows[0].auto_reply_enabled !== false;
-        if (!autoReplyEnabled) {
-          console.log('AI auto-reply skipped: disabled in ai_settings');
-        } else {
-          const { generateTicketReply } = await import('./ai-service');
-          const trustedCustomerId = ticket.customer_id ? parseInt(String(ticket.customer_id)) : null;
-          const trustedOrderId = ticket.order_id ? parseInt(String(ticket.order_id)) : null;
-          const aiReply = await generateTicketReply(
-            {
-              subject: subject.trim(),
-              category: cat,
-              customerName: customer_name || "Utente",
-              customerEmail: ticket.customer_email,
-              orderNumber: ticket.order_number || null,
-              customerId: trustedCustomerId,
-              orderId: trustedOrderId,
-            },
-            message.trim(),
-            pool
-          );
-          if (aiReply) {
-            await pool.query(
-              `INSERT INTO ticket_messages (ticket_id, sender_type, sender_name, message)
-               VALUES ($1, 'ai', 'Assistente AI', $2)`,
-              [ticket.id, aiReply]
-            );
-            await pool.query(
-              `UPDATE support_tickets SET status = 'waiting_for_customer', updated_at = NOW() WHERE id = $1`,
-              [ticket.id]
-            );
-            aiReplyGenerated = true;
-          }
-        }
-      } catch (aiError) {
-        console.error('AI auto-reply error (non-blocking):', aiError);
-      }
+      // Respond immediately — AI runs in the background
+      res.json({ success: true, ticket });
 
-      if (customer_id) {
+      // Background: AI generation + push notification (fire-and-forget)
+      (async () => {
         try {
-          const tokensResult = await pool.query(
-            `SELECT token FROM push_tokens WHERE customer_id = $1`,
-            [customer_id]
-          );
-          const validTokens = tokensResult.rows
-            .map((r: any) => r.token)
-            .filter((t: string) => expoServer.isExpoPushToken(t));
-          if (validTokens.length > 0) {
-            const notifBody = aiReplyGenerated
-              ? `Il tuo ticket "${subject.trim()}" ha ricevuto una risposta automatica. Controlla i dettagli nell'app!`
-              : `Il tuo ticket "${subject.trim()}" è stato ricevuto. Ti risponderemo al più presto!`;
-            const messages = validTokens.map((token: string) => ({
-              to: token,
-              sound: 'default' as const,
-              title: 'Ticket ricevuto',
-              body: notifBody,
-              data: { type: 'ticket_created', ticketId: String(ticket.id) },
-            }));
-            const chunks = expoServer.chunkPushNotifications(messages);
-            for (const chunk of chunks) {
-              await expoServer.sendPushNotificationsAsync(chunk).catch(() => {});
+          const autoReplyCheck = await pool.query('SELECT auto_reply_enabled FROM ai_settings ORDER BY id LIMIT 1');
+          const autoReplyEnabled = autoReplyCheck.rows.length === 0 || autoReplyCheck.rows[0].auto_reply_enabled !== false;
+          let aiReplyGenerated = false;
+          if (autoReplyEnabled) {
+            const { generateTicketReply } = await import('./ai-service');
+            const trustedCustomerId = ticket.customer_id ? parseInt(String(ticket.customer_id)) : null;
+            const trustedOrderId = ticket.order_id ? parseInt(String(ticket.order_id)) : null;
+            const aiReply = await generateTicketReply(
+              {
+                subject: subject.trim(),
+                category: cat,
+                customerName: customer_name || "Utente",
+                customerEmail: ticket.customer_email,
+                orderNumber: ticket.order_number || null,
+                customerId: trustedCustomerId,
+                orderId: trustedOrderId,
+              },
+              message.trim(),
+              pool
+            );
+            if (aiReply) {
+              await pool.query(
+                `INSERT INTO ticket_messages (ticket_id, sender_type, sender_name, message)
+                 VALUES ($1, 'ai', 'Assistente AI', $2)`,
+                [ticket.id, aiReply]
+              );
+              await pool.query(
+                `UPDATE support_tickets SET status = 'waiting_for_customer', updated_at = NOW() WHERE id = $1`,
+                [ticket.id]
+              );
+              aiReplyGenerated = true;
             }
           }
-        } catch {}
-      }
-
-      const updatedTicket = aiReplyGenerated
-        ? (await pool.query(`SELECT * FROM support_tickets WHERE id = $1`, [ticket.id])).rows[0]
-        : ticket;
-      res.json({ success: true, ticket: updatedTicket });
+          if (customer_id) {
+            const tokensResult = await pool.query(
+              `SELECT token FROM push_tokens WHERE customer_id = $1`,
+              [customer_id]
+            );
+            const validTokens = tokensResult.rows
+              .map((r: any) => r.token)
+              .filter((t: string) => expoServer.isExpoPushToken(t));
+            if (validTokens.length > 0) {
+              const notifBody = aiReplyGenerated
+                ? `Il tuo ticket "${subject.trim()}" ha ricevuto una risposta automatica. Controlla i dettagli nell'app!`
+                : `Il tuo ticket "${subject.trim()}" è stato ricevuto. Ti risponderemo al più presto!`;
+              const msgs = validTokens.map((token: string) => ({
+                to: token,
+                sound: 'default' as const,
+                title: 'Ticket ricevuto',
+                body: notifBody,
+                data: { type: 'ticket_created', ticketId: String(ticket.id) },
+              }));
+              const chunks = expoServer.chunkPushNotifications(msgs);
+              for (const chunk of chunks) {
+                await expoServer.sendPushNotificationsAsync(chunk).catch(() => {});
+              }
+            }
+          }
+        } catch (bgError) {
+          console.error('Background AI/notification error (ticket creation):', bgError);
+        }
+      })();
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }
@@ -1500,30 +1496,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
         [id]
       );
 
-      let aiReplyGenerated = false;
-      try {
-        const autoReplyCheck = await pool.query('SELECT auto_reply_enabled FROM ai_settings ORDER BY id LIMIT 1');
-        const autoReplyEnabled = autoReplyCheck.rows.length === 0 || autoReplyCheck.rows[0].auto_reply_enabled !== false;
-        if (autoReplyEnabled) {
+      // Respond immediately — AI runs in the background
+      res.json({ success: true, message: msgResult.rows[0] });
+
+      // Background: AI generation + push notification (fire-and-forget)
+      (async () => {
+        try {
+          const autoReplyCheck = await pool.query('SELECT auto_reply_enabled FROM ai_settings ORDER BY id LIMIT 1');
+          const autoReplyEnabled = autoReplyCheck.rows.length === 0 || autoReplyCheck.rows[0].auto_reply_enabled !== false;
+          if (!autoReplyEnabled) return;
+
           const historyResult = await pool.query(
             `SELECT sender_type, message FROM ticket_messages WHERE ticket_id = $1 ORDER BY created_at ASC`,
             [id]
           );
-          const allMessages = historyResult.rows;
-          const { generateTicketReply } = await import('./ai-service');
           const normalizeSenderRole = (senderType: string): 'user' | 'ai' | 'operator' => {
             if (senderType === 'user') return 'user';
             if (senderType === 'ai') return 'ai';
             return 'operator';
           };
-          const conversationHistory = allMessages.map((m: any) => ({
+          const conversationHistory = historyResult.rows.map((m: any) => ({
             role: normalizeSenderRole(m.sender_type),
             content: m.message,
           }));
-
+          const { generateTicketReply } = await import('./ai-service');
           const trustedCustomerId = ticket.customer_id ? parseInt(String(ticket.customer_id)) : null;
           const trustedOrderId = ticket.order_id ? parseInt(String(ticket.order_id)) : null;
-
           const aiReply = await generateTicketReply(
             {
               subject: ticket.subject,
@@ -1538,7 +1536,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
             message.trim(),
             pool
           );
-
           if (aiReply) {
             await pool.query(
               `INSERT INTO ticket_messages (ticket_id, sender_type, sender_name, message)
@@ -1549,39 +1546,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
               `UPDATE support_tickets SET status = 'waiting_for_customer', updated_at = NOW() WHERE id = $1`,
               [id]
             );
-            aiReplyGenerated = true;
-
             if (ticket.customer_id) {
-              try {
-                const tokensResult = await pool.query(
-                  `SELECT token FROM push_tokens WHERE customer_id = $1`,
-                  [ticket.customer_id]
-                );
-                const validTokens = tokensResult.rows
-                  .map((r: any) => r.token)
-                  .filter((t: string) => expoServer.isExpoPushToken(t));
-                if (validTokens.length > 0) {
-                  const pushMsgs = validTokens.map((token: string) => ({
-                    to: token,
-                    sound: 'default' as const,
-                    title: 'Nuova risposta al tuo ticket',
-                    body: `Il tuo ticket "${ticket.subject}" ha ricevuto una risposta. Controlla nell'app!`,
-                    data: { type: 'ticket_reply', ticketId: String(id) },
-                  }));
-                  const chunks = expoServer.chunkPushNotifications(pushMsgs);
-                  for (const chunk of chunks) {
-                    await expoServer.sendPushNotificationsAsync(chunk).catch(() => {});
-                  }
+              const tokensResult = await pool.query(
+                `SELECT token FROM push_tokens WHERE customer_id = $1`,
+                [ticket.customer_id]
+              );
+              const validTokens = tokensResult.rows
+                .map((r: any) => r.token)
+                .filter((t: string) => expoServer.isExpoPushToken(t));
+              if (validTokens.length > 0) {
+                const pushMsgs = validTokens.map((token: string) => ({
+                  to: token,
+                  sound: 'default' as const,
+                  title: 'Nuova risposta al tuo ticket',
+                  body: `Il tuo ticket "${ticket.subject}" ha ricevuto una risposta. Controlla nell'app!`,
+                  data: { type: 'ticket_reply', ticketId: String(id) },
+                }));
+                const chunks = expoServer.chunkPushNotifications(pushMsgs);
+                for (const chunk of chunks) {
+                  await expoServer.sendPushNotificationsAsync(chunk).catch(() => {});
                 }
-              } catch {}
+              }
             }
           }
+        } catch (bgError) {
+          console.error('Background AI/notification error (message reply):', bgError);
         }
-      } catch (aiError) {
-        console.error('AI auto-reply error (non-blocking):', aiError);
-      }
-
-      res.json({ success: true, message: msgResult.rows[0], aiReplyGenerated });
+      })();
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }
