@@ -1352,13 +1352,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
               pool
             );
             if (aiReply) {
+              const suggestClose = aiReply.includes('[SUGGEST_CLOSE]');
+              const cleanedReply = aiReply.replace(/\[SUGGEST_CLOSE\]/g, '').trimEnd();
               await pool.query(
                 `INSERT INTO ticket_messages (ticket_id, sender_type, sender_name, message)
                  VALUES ($1, 'ai', 'Assistente AI', $2)`,
-                [ticket.id, aiReply]
+                [ticket.id, cleanedReply]
               );
               await pool.query(
-                `UPDATE support_tickets SET status = 'waiting_for_customer', updated_at = NOW() WHERE id = $1`,
+                `UPDATE support_tickets SET status = 'waiting_for_customer', updated_at = NOW()${suggestClose ? ', ai_close_suggested = true' : ''} WHERE id = $1`,
                 [ticket.id]
               );
               aiReplyGenerated = true;
@@ -1537,13 +1539,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
             pool
           );
           if (aiReply) {
+            const suggestClose = aiReply.includes('[SUGGEST_CLOSE]');
+            const cleanedReply = aiReply.replace(/\[SUGGEST_CLOSE\]/g, '').trimEnd();
             await pool.query(
               `INSERT INTO ticket_messages (ticket_id, sender_type, sender_name, message)
                VALUES ($1, 'ai', 'Assistente AI', $2)`,
-              [id, aiReply]
+              [id, cleanedReply]
             );
             await pool.query(
-              `UPDATE support_tickets SET status = 'waiting_for_customer', updated_at = NOW() WHERE id = $1`,
+              `UPDATE support_tickets SET status = 'waiting_for_customer', updated_at = NOW()${suggestClose ? ', ai_close_suggested = true' : ''} WHERE id = $1`,
               [id]
             );
             if (ticket.customer_id) {
@@ -1573,6 +1577,55 @@ export async function registerRoutes(app: Express): Promise<Server> {
           console.error('Background AI/notification error (message reply):', bgError);
         }
       })();
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // ─── Ticket close / dismiss-close suggestion ─────────────────────────────────
+
+  app.post("/api/tickets/:id/close", async (req: Request, res: Response) => {
+    try {
+      const { id } = req.params;
+      const { customer_id, email } = req.body;
+      const ticketResult = await pool.query(`SELECT * FROM support_tickets WHERE id = $1`, [id]);
+      if (ticketResult.rows.length === 0) return res.status(404).json({ error: "Ticket non trovato" });
+      const ticket = ticketResult.rows[0];
+      if (ticket.status === 'closed') return res.status(400).json({ error: "Il ticket è già chiuso" });
+      if (customer_id && ticket.customer_id !== parseInt(customer_id as string)) {
+        return res.status(403).json({ error: "Non autorizzato" });
+      }
+      if (email && ticket.customer_email !== (email as string).toLowerCase().trim()) {
+        return res.status(403).json({ error: "Non autorizzato" });
+      }
+      await pool.query(
+        `UPDATE support_tickets SET status = 'closed', ai_close_suggested = false, updated_at = NOW() WHERE id = $1`,
+        [id]
+      );
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/tickets/:id/dismiss-close", async (req: Request, res: Response) => {
+    try {
+      const { id } = req.params;
+      const { customer_id, email } = req.body;
+      const ticketResult = await pool.query(`SELECT * FROM support_tickets WHERE id = $1`, [id]);
+      if (ticketResult.rows.length === 0) return res.status(404).json({ error: "Ticket non trovato" });
+      const ticket = ticketResult.rows[0];
+      if (customer_id && ticket.customer_id !== parseInt(customer_id as string)) {
+        return res.status(403).json({ error: "Non autorizzato" });
+      }
+      if (email && ticket.customer_email !== (email as string).toLowerCase().trim()) {
+        return res.status(403).json({ error: "Non autorizzato" });
+      }
+      await pool.query(
+        `UPDATE support_tickets SET ai_close_suggested = false, updated_at = NOW() WHERE id = $1`,
+        [id]
+      );
+      res.json({ success: true });
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }

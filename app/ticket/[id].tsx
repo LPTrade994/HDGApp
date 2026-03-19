@@ -156,6 +156,7 @@ export default function TicketDetailScreen() {
   const [sending, setSending] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [awaitingAI, setAwaitingAI] = useState(awaitingAIParam === '1');
+  const [closingTicket, setClosingTicket] = useState(false);
 
   const aiMsgCountRef = useRef(0);
   const awaitingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -223,6 +224,33 @@ export default function TicketDetailScreen() {
       }
     }
   }, [awaitingAI]);
+
+  async function handleCloseTicket() {
+    setClosingTicket(true);
+    try {
+      const body: any = {};
+      if (isLoggedIn && customer) body.customer_id = customer.id;
+      else if (ticket?.customer_email) body.email = ticket.customer_email;
+      const res = await apiRequest('POST', `/api/tickets/${id}/close`, body);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Errore chiusura');
+      await queryClient.invalidateQueries({ queryKey });
+    } catch (e: any) {
+      Alert.alert('Errore', e.message);
+    } finally {
+      setClosingTicket(false);
+    }
+  }
+
+  async function handleDismissClose() {
+    try {
+      const body: any = {};
+      if (isLoggedIn && customer) body.customer_id = customer.id;
+      else if (ticket?.customer_email) body.email = ticket.customer_email;
+      await apiRequest('POST', `/api/tickets/${id}/dismiss-close`, body);
+      await queryClient.invalidateQueries({ queryKey });
+    } catch {}
+  }
 
   async function sendReply() {
     if (!replyText.trim()) return;
@@ -379,6 +407,35 @@ export default function TicketDetailScreen() {
         })}
 
         {awaitingAI && !isClosed && <TypingBubble />}
+
+        {ticket.ai_close_suggested && !isClosed && !awaitingAI && (
+          <View style={styles.closeSuggestionBanner}>
+            <View style={styles.closeSuggestionTop}>
+              <View style={styles.closeSuggestionIcon}>
+                <Ionicons name="sparkles" size={16} color="#6C5CE7" />
+              </View>
+              <Text style={styles.closeSuggestionTitle}>Problema risolto?</Text>
+            </View>
+            <Text style={styles.closeSuggestionText}>
+              L'assistente ritiene che il problema sia stato risolto. Vuoi chiudere questo ticket?
+            </Text>
+            <View style={styles.closeSuggestionActions}>
+              <Pressable
+                style={[styles.closeSuggestionBtn, styles.closeSuggestionBtnConfirm, closingTicket && { opacity: 0.6 }]}
+                onPress={handleCloseTicket}
+                disabled={closingTicket}
+              >
+                {closingTicket
+                  ? <ActivityIndicator color="#fff" size="small" />
+                  : <Text style={styles.closeSuggestionBtnConfirmText}>Chiudi ticket</Text>
+                }
+              </Pressable>
+              <Pressable style={styles.closeSuggestionBtnDismiss} onPress={handleDismissClose}>
+                <Text style={styles.closeSuggestionBtnDismissText}>No, continua</Text>
+              </Pressable>
+            </View>
+          </View>
+        )}
 
         {isClosed && (
           <View style={styles.closedBanner}>
@@ -571,6 +628,76 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: 14,
     fontFamily: 'Inter_700Bold',
     color: colors.text,
+  },
+  closeSuggestionBanner: {
+    backgroundColor: 'rgba(108,92,231,0.1)',
+    borderRadius: 14,
+    padding: 14,
+    gap: 10,
+    borderWidth: 1,
+    borderColor: 'rgba(108,92,231,0.3)',
+    marginTop: 4,
+  },
+  closeSuggestionTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  closeSuggestionIcon: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    backgroundColor: 'rgba(108,92,231,0.15)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  closeSuggestionTitle: {
+    fontSize: 14,
+    fontFamily: 'Inter_700Bold',
+    color: '#6C5CE7',
+  },
+  closeSuggestionText: {
+    fontSize: 13,
+    fontFamily: 'Inter_400Regular',
+    color: colors.textSecondary,
+    lineHeight: 19,
+  },
+  closeSuggestionActions: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  closeSuggestionBtn: {
+    borderRadius: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minWidth: 44,
+    minHeight: 40,
+  },
+  closeSuggestionBtnConfirm: {
+    backgroundColor: '#6C5CE7',
+    flex: 1,
+  },
+  closeSuggestionBtnConfirmText: {
+    fontSize: 14,
+    fontFamily: 'Inter_600SemiBold',
+    color: '#fff',
+  },
+  closeSuggestionBtnDismiss: {
+    borderRadius: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flex: 1,
+  },
+  closeSuggestionBtnDismissText: {
+    fontSize: 14,
+    fontFamily: 'Inter_600SemiBold',
+    color: colors.textSecondary,
   },
   closedBanner: {
     flexDirection: 'row',

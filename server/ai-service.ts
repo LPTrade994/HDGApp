@@ -294,7 +294,10 @@ ${loyaltySection}${faqSection}${extraSection}
 - NON usare markdown, HTML o emoji nel testo.
 - Sii conciso ma completo: max 4-5 frasi. Se necessario puoi essere più lungo per spiegazioni tecniche.
 - Firma sempre con "Il team di HDGaming.it".
-- Se devi coinvolgere un operatore umano, spiega esattamente PERCHÉ e cosa dovrà fare l'operatore.`;
+- Se devi coinvolgere un operatore umano, spiega esattamente PERCHÉ e cosa dovrà fare l'operatore.
+
+=== CHIUSURA TICKET ===
+Quando ritieni che il problema del cliente sia stato completamente risolto (il cliente ha confermato la soluzione, ha espresso soddisfazione o ha detto che va bene), aggiungi il token [SUGGEST_CLOSE] alla fine del tuo messaggio, DOPO la firma. Il token non viene mostrato al cliente. Usalo solo quando sei certo che il problema sia risolto, non alla prima risposta.`;
 }
 
 function buildUserMessage(ticketContext: TicketContext, userMessage: string, orders: CustomerOrder[], referencedOrder: CustomerOrder | null): string {

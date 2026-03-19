@@ -281,6 +281,7 @@ export async function initDatabase() {
 
       ALTER TABLE support_tickets ADD COLUMN IF NOT EXISTS order_id INT;
       ALTER TABLE support_tickets ADD COLUMN IF NOT EXISTS order_number TEXT;
+      ALTER TABLE support_tickets ADD COLUMN IF NOT EXISTS ai_close_suggested BOOLEAN DEFAULT false;
 
       -- Support 'ai' sender_type and 'waiting_for_customer' status (no ALTER needed, columns are TEXT)
     `);
