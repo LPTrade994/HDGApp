@@ -296,8 +296,12 @@ export async function initDatabase() {
         policy_payments TEXT NOT NULL DEFAULT 'HDGaming.it accetta pagamenti tramite carta di credito/debito (Visa, Mastercard, American Express), PayPal e altri metodi sicuri gestiti da Stripe. I pagamenti sono protetti da crittografia SSL. Non vengono conservati dati di pagamento sui nostri server.',
         policy_warranty TEXT NOT NULL DEFAULT 'Tutti i prodotti venduti da HDGaming.it sono originali e coperti dalla garanzia legale di 2 anni prevista dalla normativa europea. In caso di prodotto difettoso il cliente deve contattare il supporto entro i termini di garanzia. Per prodotti con garanzia del produttore, HDGaming.it assiste il cliente nel processo di reclamo.',
         max_retry_attempts INT NOT NULL DEFAULT 4,
+        ticket_expiry_days INT NOT NULL DEFAULT 7,
         updated_at TIMESTAMP DEFAULT NOW()
       );
+    `);
+    await client.query(`
+      ALTER TABLE ai_settings ADD COLUMN IF NOT EXISTS ticket_expiry_days INT NOT NULL DEFAULT 7;
     `);
 
     const aiSettingsCheck = await client.query('SELECT COUNT(*) FROM ai_settings');

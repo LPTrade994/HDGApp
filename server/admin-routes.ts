@@ -1035,11 +1035,17 @@ export function registerAdminRoutes(app: Express) {
         policy_payments,
         policy_warranty,
         max_retry_attempts,
+        ticket_expiry_days,
       } = req.body;
 
       const retries = parseInt(max_retry_attempts ?? 4);
       if (!Number.isFinite(retries) || retries < 1 || retries > 10) {
         return res.status(400).json({ error: 'max_retry_attempts deve essere un numero intero tra 1 e 10' });
+      }
+
+      const expiryDays = parseInt(ticket_expiry_days ?? 7);
+      if (!Number.isFinite(expiryDays) || expiryDays < 1 || expiryDays > 365) {
+        return res.status(400).json({ error: 'ticket_expiry_days deve essere un numero intero tra 1 e 365' });
       }
 
       const autoReply = auto_reply_enabled === true || auto_reply_enabled === 'true' || auto_reply_enabled === 1;
@@ -1060,6 +1066,7 @@ export function registerAdminRoutes(app: Express) {
           policy_payments = $5,
           policy_warranty = $6,
           max_retry_attempts = $7,
+          ticket_expiry_days = $8,
           updated_at = NOW()
         WHERE id = (SELECT id FROM ai_settings ORDER BY id LIMIT 1)
         RETURNING *
@@ -1071,6 +1078,7 @@ export function registerAdminRoutes(app: Express) {
         sanitizeText(policy_payments, MAX_POLICY_LEN),
         sanitizeText(policy_warranty, MAX_POLICY_LEN),
         retries,
+        expiryDays,
       ]);
 
       res.json(result.rows[0]);

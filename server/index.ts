@@ -3,6 +3,7 @@ import type { Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { registerAdminRoutes } from "./admin-routes";
 import { initDatabase } from "./db";
+import { startTicketExpiryChecker } from "./ticket-expiry";
 import * as fs from "fs";
 import * as path from "path";
 
@@ -249,6 +250,8 @@ function setupErrorHandler(app: express.Application) {
 
   registerAdminRoutes(app);
   const server = await registerRoutes(app);
+
+  startTicketExpiryChecker();
 
   setupErrorHandler(app);
 

@@ -750,10 +750,16 @@ tr:last-child td{border-bottom:none}
           <small style="color:var(--text3);display:block;margin-top:4px">Vengono aggiunte al system prompt base. Lascia vuoto per usare solo le istruzioni predefinite.</small>
         </div>
 
-        <div class="field" style="margin-bottom:0">
+        <div class="field" style="margin-bottom:16px">
           <label>Tentativi massimi Gemini (exponential backoff)</label>
           <input type="number" id="ai-max-retries" min="1" max="10" value="4" style="width:120px">
           <small style="color:var(--text3);display:block;margin-top:4px">Numero di <em>retry</em> dopo il primo tentativo fallito per rate limit (429). Con 4, le attese sono 1s→2s→4s→8s. Default: 4.</small>
+        </div>
+
+        <div class="field" style="margin-bottom:0">
+          <label>Chiusura automatica ticket (giorni di inattività)</label>
+          <input type="number" id="ai-ticket-expiry-days" min="1" max="365" value="7" style="width:120px">
+          <small style="color:var(--text3);display:block;margin-top:4px">Se un ticket è in attesa di risposta del cliente per più di N giorni, viene chiuso automaticamente con un messaggio di commiato. Default: 7 giorni.</small>
         </div>
       </div>
 
@@ -1847,6 +1853,12 @@ async function loadTickets() {
   const listEl = document.getElementById('tickets-list');
   listEl.innerHTML = '<p style="color:var(--text3)">Caricamento...</p>';
   try {
+    if (!window._aiExpiryDays) {
+      try {
+        const s = await api('GET', '/api/admin/ai/settings');
+        window._aiExpiryDays = parseInt(s.ticket_expiry_days) || 7;
+      } catch { window._aiExpiryDays = 7; }
+    }
     const filter = document.getElementById('tickets-filter').value;
     const tickets = await api('GET', `/api/admin/tickets?status=${filter}`);
     if (!tickets || tickets.length === 0) {
@@ -1873,6 +1885,20 @@ async function loadTickets() {
             const date = new Date(t.created_at).toLocaleDateString('it-IT', {day:'2-digit',month:'short',year:'numeric'});
             const hasUnread = t.last_sender_type === 'user';
             const lastIsAI = t.last_sender_type === 'ai';
+            let expiryBadge = '';
+            if (t.status === 'waiting_for_customer') {
+              const updatedAt = new Date(t.updated_at);
+              const daysSince = Math.floor((Date.now() - updatedAt.getTime()) / 86400000);
+              const expiryDays = window._aiExpiryDays || 7;
+              const daysLeft = expiryDays - daysSince;
+              if (daysLeft <= 0) {
+                expiryBadge = '<span style="display:inline-block;font-size:10px;font-weight:700;color:#FF3B30;background:rgba(255,59,48,0.12);border-radius:6px;padding:2px 6px;margin-left:6px">⏱ Scade oggi</span>';
+              } else if (daysLeft <= 2) {
+                expiryBadge = `<span style="display:inline-block;font-size:10px;font-weight:700;color:var(--warning);background:rgba(255,149,0,0.12);border-radius:6px;padding:2px 6px;margin-left:6px">⏱ Scade in ${daysLeft} gg</span>`;
+              } else {
+                expiryBadge = `<span style="display:inline-block;font-size:10px;font-weight:600;color:var(--text3);background:var(--card2);border-radius:6px;padding:2px 6px;margin-left:6px">⏱ Scade in ${daysLeft} gg</span>`;
+              }
+            }
             return `
               <tr style="${hasUnread && t.status !== 'closed' ? 'background:rgba(238,49,36,0.05)' : ''}">
                 <td style="font-weight:600;color:var(--accent)">#${t.id}</td>
@@ -1886,7 +1912,7 @@ async function loadTickets() {
                   ${lastIsAI ? '<div style="font-size:11px;color:#6C5CE7;font-weight:600;margin-top:2px">🤖 Risposta AI inviata</div>' : ''}
                 </td>
                 <td><span style="font-size:12px;color:var(--text2)">${esc(cat)}</span></td>
-                <td><span class="badge ${sc.cls}">${sc.label}</span></td>
+                <td><span class="badge ${sc.cls}">${sc.label}</span>${expiryBadge}</td>
                 <td style="font-size:13px;color:var(--text2)">${date}</td>
                 <td><button class="btn-secondary btn-sm" onclick="openTicketModal(${t.id})">Apri</button></td>
               </tr>
@@ -2321,6 +2347,7 @@ async function loadAiSettings() {
     document.getElementById('ai-auto-reply').checked = !!data.auto_reply_enabled;
     document.getElementById('ai-extra-prompt').value = data.system_prompt_extra || '';
     document.getElementById('ai-max-retries').value = data.max_retry_attempts || 4;
+    document.getElementById('ai-ticket-expiry-days').value = data.ticket_expiry_days || 7;
     document.getElementById('ai-policy-shipping').value = data.policy_shipping || '';
     document.getElementById('ai-policy-returns').value = data.policy_returns || '';
     document.getElementById('ai-policy-payments').value = data.policy_payments || '';
@@ -2372,11 +2399,13 @@ async function saveAiSettings() {
       auto_reply_enabled: document.getElementById('ai-auto-reply').checked,
       system_prompt_extra: document.getElementById('ai-extra-prompt').value,
       max_retry_attempts: parseInt(document.getElementById('ai-max-retries').value) || 4,
+      ticket_expiry_days: parseInt(document.getElementById('ai-ticket-expiry-days').value) || 7,
       policy_shipping: document.getElementById('ai-policy-shipping').value,
       policy_returns: document.getElementById('ai-policy-returns').value,
       policy_payments: document.getElementById('ai-policy-payments').value,
       policy_warranty: document.getElementById('ai-policy-warranty').value,
     });
+    window._aiExpiryDays = parseInt(document.getElementById('ai-ticket-expiry-days').value) || 7;
     toast('Impostazioni AI salvate');
   } catch (e) {
     toast(e.message, 'error');
