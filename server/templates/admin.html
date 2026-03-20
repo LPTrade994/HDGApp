@@ -200,6 +200,10 @@ tr:last-child td{border-bottom:none}
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
       Impostazioni
     </div>
+    <div class="nav-item" onclick="showPage('backup')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      Backup & Ripristino
+    </div>
     <div style="padding:20px;margin-top:auto">
       <button class="btn-secondary btn-sm" style="width:100%" onclick="doLogout()">Esci</button>
     </div>
@@ -566,6 +570,54 @@ tr:last-child td{border-bottom:none}
       </div>
     </div>
 
+    <!-- BACKUP & RIPRISTINO -->
+    <div class="page" id="page-backup">
+      <h1 class="page-title">Backup & Ripristino</h1>
+      <p class="page-subtitle">Esporta o importa tutti i settaggi del backend in formato JSON</p>
+
+      <div class="card">
+        <div class="card-header">
+          <h3>Esporta settaggi</h3>
+        </div>
+        <p style="font-size:13px;color:var(--text2);margin-bottom:16px">Scarica un file JSON con tutti i settaggi correnti: impostazioni generali, banner, categorie in evidenza, FAQ, programma fedeltà e configurazione AI.</p>
+        <div style="background:var(--card2);border-radius:10px;padding:14px;margin-bottom:16px;font-size:13px;color:var(--text2)">
+          <strong style="color:var(--text)">Cosa viene esportato:</strong>
+          <ul style="margin-top:8px;padding-left:18px;line-height:2">
+            <li>Impostazioni generali (spedizione, contatti, social, testi)</li>
+            <li>Slider / Banner homepage</li>
+            <li>Categorie in evidenza</li>
+            <li>FAQ</li>
+            <li>Impostazioni programma fedeltà</li>
+            <li>Configurazione AI e policy aziendali</li>
+          </ul>
+          <div style="margin-top:8px;color:var(--text3)">Non vengono esportati: dati clienti, ordini, punti fedeltà, ticket, credenziali admin.</div>
+        </div>
+        <button class="btn-primary btn-icon" onclick="exportSettings()" id="btn-export">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Esporta settaggi
+        </button>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3>Importa settaggi</h3>
+        </div>
+        <p style="font-size:13px;color:var(--text2);margin-bottom:16px">Carica un file JSON precedentemente esportato per ripristinare i settaggi. I dati esistenti verranno sovrascritti.</p>
+        <div style="background:rgba(255,59,48,.08);border:1px solid rgba(255,59,48,.3);border-radius:10px;padding:12px 14px;margin-bottom:16px;font-size:13px;color:#FF3B30">
+          <strong>Attenzione:</strong> l'importazione sovrascrive banner, categorie, FAQ e tutte le impostazioni. L'operazione non è reversibile automaticamente — esegui prima un export come backup.
+        </div>
+        <div class="field" style="margin-bottom:16px">
+          <label>Seleziona file JSON</label>
+          <input type="file" id="import-file" accept=".json,application/json" style="padding:8px 12px;cursor:pointer">
+        </div>
+        <div id="import-preview" style="display:none;background:var(--card2);border-radius:10px;padding:14px;margin-bottom:16px;font-size:13px"></div>
+        <button class="btn-danger btn-icon" onclick="importSettings()" id="btn-import" disabled>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          Importa e sovrascrivi
+        </button>
+      </div>
+    </div>
+
     <!-- LOYALTY / CARTA FEDELTÀ -->
     <div class="page" id="page-loyalty">
       <h1 class="page-title">Carta Fedeltà</h1>
@@ -888,6 +940,7 @@ function showPage(page) {
   if (page === 'tickets') initTickets();
   if (page === 'loyalty') loadLoyaltyPage();
   if (page === 'ai-settings') loadAiSettings();
+  if (page === 'backup') initBackup();
 }
 
 function toast(msg, type = 'success') {
@@ -2475,6 +2528,104 @@ async function saveAiSettings() {
     toast('Impostazioni AI salvate');
   } catch (e) {
     toast(e.message, 'error');
+  }
+}
+// ─────────────────────────────────────────────────────────────────────────────
+
+// ── BACKUP & RIPRISTINO ───────────────────────────────────────────────────────
+
+let _importFileData = null;
+
+function initBackup() {
+  _importFileData = null;
+  const fileInput = document.getElementById('import-file');
+  const preview = document.getElementById('import-preview');
+  const btnImport = document.getElementById('btn-import');
+  fileInput.value = '';
+  preview.style.display = 'none';
+  btnImport.disabled = true;
+
+  fileInput.onchange = function() {
+    const file = fileInput.files[0];
+    if (!file) { _importFileData = null; preview.style.display = 'none'; btnImport.disabled = true; return; }
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      try {
+        const parsed = JSON.parse(e.target.result);
+        if (!parsed.version || !parsed.exported_at) throw new Error('File non valido');
+        _importFileData = parsed;
+        const date = new Date(parsed.exported_at).toLocaleString('it-IT');
+        preview.style.display = 'block';
+        preview.innerHTML = `
+          <div style="font-weight:600;color:var(--text);margin-bottom:10px">File riconosciuto</div>
+          <div style="display:grid;gap:6px">
+            <div style="display:flex;justify-content:space-between"><span style="color:var(--text3)">Esportato il</span><span>${esc(date)}</span></div>
+            <div style="display:flex;justify-content:space-between"><span style="color:var(--text3)">Impostazioni app</span><span>${(parsed.app_settings||[]).length} chiavi</span></div>
+            <div style="display:flex;justify-content:space-between"><span style="color:var(--text3)">Banner</span><span>${(parsed.slider_banners||[]).length}</span></div>
+            <div style="display:flex;justify-content:space-between"><span style="color:var(--text3)">Categorie in evidenza</span><span>${(parsed.featured_categories||[]).length}</span></div>
+            <div style="display:flex;justify-content:space-between"><span style="color:var(--text3)">FAQ</span><span>${(parsed.faq_items||[]).length}</span></div>
+            <div style="display:flex;justify-content:space-between"><span style="color:var(--text3)">Fedeltà</span><span>${parsed.loyalty_settings ? 'incluse' : 'non presenti'}</span></div>
+            <div style="display:flex;justify-content:space-between"><span style="color:var(--text3)">Impostazioni AI</span><span>${parsed.ai_settings ? 'incluse' : 'non presenti'}</span></div>
+          </div>`;
+        btnImport.disabled = false;
+      } catch (err) {
+        _importFileData = null;
+        preview.style.display = 'block';
+        preview.innerHTML = `<span style="color:#FF3B30">File non valido: ${esc(err.message)}</span>`;
+        btnImport.disabled = true;
+      }
+    };
+    reader.readAsText(file);
+  };
+}
+
+async function exportSettings() {
+  const btn = document.getElementById('btn-export');
+  btn.disabled = true;
+  btn.textContent = 'Esportazione...';
+  try {
+    const res = await fetch('/api/admin/settings/export', {
+      headers: { 'X-Admin-Session': SESSION || '' }
+    });
+    if (res.status === 401) { doLogout(); return; }
+    if (!res.ok) { const d = await res.json(); throw new Error(d.error || 'Errore'); }
+    const blob = await res.blob();
+    const date = new Date().toISOString().slice(0, 10);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `hdgaming-settings-${date}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    toast('Settaggi esportati con successo');
+  } catch (e) {
+    toast(e.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> Esporta settaggi';
+  }
+}
+
+async function importSettings() {
+  if (!_importFileData) { toast('Nessun file selezionato', 'error'); return; }
+  if (!confirm('Sei sicuro di voler importare i settaggi? I dati correnti verranno sovrascritti.')) return;
+  const btn = document.getElementById('btn-import');
+  btn.disabled = true;
+  btn.textContent = 'Importazione in corso...';
+  try {
+    await api('POST', '/api/admin/settings/import', _importFileData);
+    toast('Settaggi importati con successo! Ricarica le sezioni per vedere le modifiche.');
+    _importFileData = null;
+    document.getElementById('import-file').value = '';
+    document.getElementById('import-preview').style.display = 'none';
+  } catch (e) {
+    toast(e.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg> Importa e sovrascrivi';
+    if (!_importFileData) btn.disabled = true;
   }
 }
 // ─────────────────────────────────────────────────────────────────────────────

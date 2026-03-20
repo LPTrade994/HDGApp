@@ -271,6 +271,160 @@ export function registerAdminRoutes(app: Express) {
     }
   });
 
+  // ---- BACKUP & RESTORE ----
+  app.get('/api/admin/settings/export', requireAdmin, async (_req: Request, res: Response) => {
+    try {
+      const [appSettings, banners, featuredCats, faqItems, loyaltySettings, aiSettings] = await Promise.all([
+        pool.query('SELECT key, value FROM app_settings ORDER BY key'),
+        pool.query('SELECT title, subtitle, image_url, link_type, link_value, button_text, sort_order, active FROM slider_banners ORDER BY sort_order'),
+        pool.query('SELECT wc_category_id, category_name, icon, sort_order, active, image_url FROM featured_categories ORDER BY sort_order'),
+        pool.query('SELECT question, answer, sort_order, active FROM faq_items ORDER BY sort_order'),
+        pool.query('SELECT cashback_percentage, points_per_euro, euro_per_point, min_points_redeem, max_cashback_per_order, program_active, eligible_payment_methods, require_subscription, welcome_bonus, silver_threshold, gold_threshold, platinum_threshold FROM loyalty_settings LIMIT 1'),
+        pool.query('SELECT auto_reply_enabled, system_prompt_extra, policy_shipping, policy_returns, policy_payments, policy_warranty, max_retry_attempts, ticket_expiry_days FROM ai_settings LIMIT 1'),
+      ]);
+
+      const exportData = {
+        version: 1,
+        exported_at: new Date().toISOString(),
+        app_settings: appSettings.rows,
+        slider_banners: banners.rows,
+        featured_categories: featuredCats.rows,
+        faq_items: faqItems.rows,
+        loyalty_settings: loyaltySettings.rows[0] || null,
+        ai_settings: aiSettings.rows[0] || null,
+      };
+
+      const filename = `hdgaming-settings-${new Date().toISOString().slice(0, 10)}.json`;
+      res.setHeader('Content-Type', 'application/json');
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      res.json(exportData);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post('/api/admin/settings/import', requireAdmin, async (req: Request, res: Response) => {
+    try {
+      const data = req.body;
+      if (!data || typeof data !== 'object' || !data.version) {
+        return res.status(400).json({ error: 'File non valido o non riconosciuto' });
+      }
+
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+
+        if (Array.isArray(data.app_settings)) {
+          for (const row of data.app_settings) {
+            if (row.key && row.value !== undefined) {
+              const val = typeof row.value === 'string' ? row.value : JSON.stringify(row.value);
+              await client.query(
+                `INSERT INTO app_settings (key, value, updated_at) VALUES ($1, $2, NOW())
+                 ON CONFLICT (key) DO UPDATE SET value = $2, updated_at = NOW()`,
+                [row.key, val]
+              );
+            }
+          }
+        }
+
+        if (Array.isArray(data.slider_banners)) {
+          await client.query('DELETE FROM slider_banners');
+          for (const row of data.slider_banners) {
+            await client.query(
+              `INSERT INTO slider_banners (title, subtitle, image_url, link_type, link_value, button_text, sort_order, active)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+              [row.title || '', row.subtitle || '', row.image_url || '', row.link_type || 'search', row.link_value || '', row.button_text || 'Scopri', row.sort_order ?? 0, row.active !== false]
+            );
+          }
+        }
+
+        if (Array.isArray(data.featured_categories)) {
+          await client.query('DELETE FROM featured_categories');
+          for (const row of data.featured_categories) {
+            await client.query(
+              `INSERT INTO featured_categories (wc_category_id, category_name, icon, sort_order, active, image_url)
+               VALUES ($1, $2, $3, $4, $5, $6)`,
+              [row.wc_category_id, row.category_name || '', row.icon || 'grid-outline', row.sort_order ?? 0, row.active !== false, row.image_url || '']
+            );
+          }
+        }
+
+        if (Array.isArray(data.faq_items)) {
+          await client.query('DELETE FROM faq_items');
+          for (const row of data.faq_items) {
+            await client.query(
+              `INSERT INTO faq_items (question, answer, sort_order, active) VALUES ($1, $2, $3, $4)`,
+              [row.question, row.answer, row.sort_order ?? 0, row.active !== false]
+            );
+          }
+        }
+
+        if (data.loyalty_settings && typeof data.loyalty_settings === 'object') {
+          const ls = data.loyalty_settings;
+          const cnt = await client.query('SELECT COUNT(*) FROM loyalty_settings');
+          if (parseInt(cnt.rows[0].count) === 0) {
+            await client.query(`INSERT INTO loyalty_settings DEFAULT VALUES`);
+          }
+          await client.query(
+            `UPDATE loyalty_settings SET
+              cashback_percentage=$1, points_per_euro=$2, euro_per_point=$3,
+              min_points_redeem=$4, max_cashback_per_order=$5, program_active=$6,
+              eligible_payment_methods=$7, require_subscription=$8, welcome_bonus=$9,
+              silver_threshold=$10, gold_threshold=$11, platinum_threshold=$12, updated_at=NOW()`,
+            [
+              ls.cashback_percentage ?? 2.00,
+              ls.points_per_euro ?? 10.00,
+              ls.euro_per_point ?? 0.01,
+              ls.min_points_redeem ?? 500,
+              ls.max_cashback_per_order ?? 50.00,
+              ls.program_active !== false,
+              JSON.stringify(ls.eligible_payment_methods ?? ['stripe']),
+              ls.require_subscription !== false,
+              ls.welcome_bonus ?? 100,
+              ls.silver_threshold ?? 500,
+              ls.gold_threshold ?? 2000,
+              ls.platinum_threshold ?? 5000,
+            ]
+          );
+        }
+
+        if (data.ai_settings && typeof data.ai_settings === 'object') {
+          const ai = data.ai_settings;
+          const cnt = await client.query('SELECT COUNT(*) FROM ai_settings');
+          if (parseInt(cnt.rows[0].count) === 0) {
+            await client.query(`INSERT INTO ai_settings DEFAULT VALUES`);
+          }
+          await client.query(
+            `UPDATE ai_settings SET
+              auto_reply_enabled=$1, system_prompt_extra=$2,
+              policy_shipping=$3, policy_returns=$4, policy_payments=$5, policy_warranty=$6,
+              max_retry_attempts=$7, ticket_expiry_days=$8, updated_at=NOW()`,
+            [
+              ai.auto_reply_enabled !== false,
+              ai.system_prompt_extra || '',
+              ai.policy_shipping || '',
+              ai.policy_returns || '',
+              ai.policy_payments || '',
+              ai.policy_warranty || '',
+              ai.max_retry_attempts ?? 4,
+              ai.ticket_expiry_days ?? 7,
+            ]
+          );
+        }
+
+        await client.query('COMMIT');
+        res.json({ success: true, message: 'Settaggi importati con successo' });
+      } catch (e) {
+        await client.query('ROLLBACK');
+        throw e;
+      } finally {
+        client.release();
+      }
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   // ---- SETTINGS ----
   app.get('/api/admin/settings', requireAdmin, async (_req: Request, res: Response) => {
     try {
