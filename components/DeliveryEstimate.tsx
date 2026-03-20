@@ -1,7 +1,9 @@
 import { useMemo } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import { useTheme } from '@/contexts/ThemeContext';
+import { useAuth } from '@/contexts/AuthContext';
 import { ThemeColors } from '@/constants/colors';
 import { useDeliveryEstimate, useCartDeliveryEstimate, CartDeliveryItem } from '@/hooks/useDeliveryEstimate';
 
@@ -17,6 +19,30 @@ interface DeliveryEstimateCompactProps {
 }
 
 type DeliveryEstimateProps = DeliveryEstimateFullProps | DeliveryEstimateCompactProps;
+
+function AddressPrompt({ colors, styles }: { colors: ThemeColors; styles: ReturnType<typeof makeFullStyles> }) {
+  const { isLoggedIn } = useAuth();
+
+  const handlePress = () => {
+    if (isLoggedIn) {
+      router.push('/addresses');
+    } else {
+      router.push('/(auth)/login');
+    }
+  };
+
+  return (
+    <Pressable style={styles.addressPrompt} onPress={handlePress}>
+      <Ionicons name="location-outline" size={13} color={colors.textSecondary} />
+      <Text style={styles.addressPromptText}>
+        {isLoggedIn
+          ? 'Aggiungi indirizzo per una stima precisa'
+          : 'Accedi per stime di consegna personalizzate'}
+      </Text>
+      <Ionicons name="chevron-forward" size={13} color={colors.textSecondary} />
+    </Pressable>
+  );
+}
 
 function DeliveryEstimateFull({ stockStatus, releaseDateIso }: { stockStatus: string; releaseDateIso?: string }) {
   const { colors } = useTheme();
@@ -47,9 +73,16 @@ function DeliveryEstimateFull({ stockStatus, releaseDateIso }: { stockStatus: st
             <Text style={[styles.mainText, { color: estimate.color }]}>
               Pre-ordine {'\u00B7'} Uscita prevista: {estimate.releaseDate}
             </Text>
-            <Text style={styles.deliveryText}>
-              Consegna prevista entro il {estimate.estimatedDeliveryDate}
-            </Text>
+            {estimate.estimatedDeliveryWindow ? (
+              <Text style={styles.deliveryText}>
+                Consegna prevista {estimate.estimatedDeliveryWindow}
+                {estimate.zoneName ? ` (${estimate.zoneName})` : ''}
+              </Text>
+            ) : (
+              <Text style={styles.deliveryText}>
+                Consegna prevista entro il {estimate.estimatedDeliveryDate}
+              </Text>
+            )}
           </View>
         </View>
         <View style={styles.badgeRow}>
@@ -58,6 +91,7 @@ function DeliveryEstimateFull({ stockStatus, releaseDateIso }: { stockStatus: st
             <Text style={[styles.badgeText, { color: estimate.color }]}>Prenota ora e garantisci la tua copia</Text>
           </View>
         </View>
+        {estimate.missingAddress && <AddressPrompt colors={colors} styles={styles} />}
         <Text style={styles.freeShippingHint}>
           Spedizione gratuita per ordini oltre 39,99 €
         </Text>
@@ -75,6 +109,7 @@ function DeliveryEstimateFull({ stockStatus, releaseDateIso }: { stockStatus: st
               {estimate.estimatedDeliveryDate
                 ? `In arrivo \u00B7 Consegna prevista entro il ${estimate.estimatedDeliveryDate}`
                 : 'In arrivo \u00B7 Consegna prevista in 7-10 gg lavorativi'}
+              {estimate.zoneName ? ` (${estimate.zoneName})` : ''}
             </Text>
           </View>
         </View>
@@ -84,6 +119,7 @@ function DeliveryEstimateFull({ stockStatus, releaseDateIso }: { stockStatus: st
             <Text style={[styles.badgeText, { color: estimate.color }]}>Ordina ora per assicurarti la disponibilità</Text>
           </View>
         </View>
+        {estimate.missingAddress && <AddressPrompt colors={colors} styles={styles} />}
         <Text style={styles.freeShippingHint}>
           Spedizione gratuita per ordini oltre 39,99 €
         </Text>
@@ -124,9 +160,10 @@ function DeliveryEstimateFull({ stockStatus, releaseDateIso }: { stockStatus: st
       <View style={styles.badgeRow}>
         <View style={[styles.badge, { backgroundColor: 'rgba(52,199,89,0.1)' }]}>
           <Ionicons name="rocket-outline" size={12} color={estimate.color} />
-          <Text style={[styles.badgeText, { color: estimate.color }]}>Logistica propria {'\u00B7'} Spedizione rapida</Text>
+          <Text style={[styles.badgeText, { color: estimate.color }]}>Logistica propria {'\u00B7'} Consegna rapida</Text>
         </View>
       </View>
+      {estimate.missingAddress && <AddressPrompt colors={colors} styles={styles} />}
       <Text style={styles.freeShippingHint}>
         Spedizione gratuita per ordini oltre 39,99 €
       </Text>
@@ -207,6 +244,18 @@ const makeFullStyles = (colors: ThemeColors) => StyleSheet.create({
   badgeText: {
     fontSize: 11,
     fontFamily: 'Inter_500Medium',
+  },
+  addressPrompt: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingVertical: 2,
+  },
+  addressPromptText: {
+    flex: 1,
+    fontSize: 12,
+    fontFamily: 'Inter_400Regular',
+    color: colors.textSecondary,
   },
   freeShippingHint: {
     fontSize: 11,

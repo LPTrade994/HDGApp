@@ -1,42 +1,12 @@
+import {
+  addWorkdays,
+  isWorkday,
+  getNextWorkday,
+  resolveZone,
+  formatDateShortIT,
+} from '@/utils/deliveryCalc';
+
 type ProductStatus = 'instock' | 'preorder' | 'inarrivo' | 'outofstock';
-
-function getZoneFromCap(cap: string): { zone: string; minDays: number; maxDays: number } {
-  if (!cap || cap.length < 2) return { zone: '', minDays: 1, maxDays: 3 };
-  const num = parseInt(cap.substring(0, 2), 10);
-
-  if (num >= 0 && num <= 6) return { zone: 'Centro Italia', minDays: 2, maxDays: 3 };
-  if (num >= 7 && num <= 9) return { zone: 'Isole', minDays: 4, maxDays: 5 };
-  if (num >= 10 && num <= 49) return { zone: 'Nord Italia', minDays: 1, maxDays: 2 };
-  if (num >= 50 && num <= 67) return { zone: 'Centro Italia', minDays: 2, maxDays: 3 };
-  if ((num >= 70 && num <= 79) || (num >= 80 && num <= 89)) return { zone: 'Sud Italia', minDays: 3, maxDays: 4 };
-  if (num >= 90 && num <= 98) return { zone: 'Isole', minDays: 4, maxDays: 5 };
-
-  return { zone: '', minDays: 1, maxDays: 3 };
-}
-
-function isWeekday(date: Date): boolean {
-  const day = date.getDay();
-  return day >= 1 && day <= 5;
-}
-
-function getNextWorkday(from: Date): Date {
-  const result = new Date(from);
-  result.setDate(result.getDate() + 1);
-  while (!isWeekday(result)) {
-    result.setDate(result.getDate() + 1);
-  }
-  return result;
-}
-
-function addWorkdays(from: Date, days: number): Date {
-  const result = new Date(from);
-  let added = 0;
-  while (added < days) {
-    result.setDate(result.getDate() + 1);
-    if (isWeekday(result)) added++;
-  }
-  return result;
-}
 
 function resolveStatus(stockStatus: string, releaseDateIso: string | null | undefined, referenceDate: Date): ProductStatus {
   if (stockStatus === 'outofstock') return 'outofstock';
@@ -60,9 +30,10 @@ export function computeItemDeliveryDate(
   orderDate: Date,
   cap: string,
   cutoffHour: number = 15,
+  country: string = 'IT',
 ): OrderItemDeliveryResult {
   const status = resolveStatus(stockStatus, releaseDateIso, orderDate);
-  const zone = getZoneFromCap(cap);
+  const { zone } = resolveZone(country, cap);
 
   if (status === 'outofstock') {
     return { deliveryDate: null, label: '' };
@@ -70,18 +41,17 @@ export function computeItemDeliveryDate(
 
   if (status === 'preorder' && releaseDateIso) {
     const release = new Date(releaseDateIso);
-    const deliveryDate = addWorkdays(release, 3);
+    const deliveryDate = addWorkdays(release, zone.zone ? zone.maxDays : 3);
     return { deliveryDate, label: formatDeliveryLabel(deliveryDate) };
   }
 
   if (status === 'inarrivo') {
-    const deliveryDate = addWorkdays(orderDate, 10);
+    const deliveryDate = addWorkdays(orderDate, zone.zone ? zone.maxDays + 2 : 10);
     return { deliveryDate, label: formatDeliveryLabel(deliveryDate) };
   }
 
-  const orderHour = orderDate.getHours();
-  const orderIsWorkday = isWeekday(orderDate);
-  const orderedBeforeCutoff = orderIsWorkday && orderHour < cutoffHour;
+  const orderIsWorkday = isWorkday(orderDate);
+  const orderedBeforeCutoff = orderIsWorkday && orderDate.getHours() < cutoffHour;
 
   let shipDate: Date;
   if (orderedBeforeCutoff) {
@@ -95,7 +65,7 @@ export function computeItemDeliveryDate(
 }
 
 function formatDeliveryLabel(date: Date): string {
-  return date.toLocaleDateString('it-IT', { day: 'numeric', month: 'long' });
+  return formatDateShortIT(date);
 }
 
 export interface OrderDeliveryInfo {
@@ -109,6 +79,7 @@ export function computeOrderDeliveryDates(
   orderDateStr: string,
   cap: string,
   cutoffHour: number = 15,
+  country: string = 'IT',
 ): OrderDeliveryInfo {
   const orderDate = new Date(orderDateStr);
   const itemLabels = new Map<number, string>();
@@ -121,6 +92,7 @@ export function computeOrderDeliveryDates(
       orderDate,
       cap,
       cutoffHour,
+      country,
     );
     if (result.deliveryDate && result.label) {
       itemLabels.set(item.id, result.label);

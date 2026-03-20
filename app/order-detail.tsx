@@ -171,7 +171,8 @@ export default function OrderDetailScreen() {
     const hasTracking = (trackingQuery.data || []).length > 0;
     if (!isActiveStatus || hasTracking || !order.line_items?.length) return null;
     const orderCap = order.shipping?.postcode || order.billing?.postcode || customer?.shipping?.postcode || customer?.billing?.postcode || '';
-    return computeOrderDeliveryDates(order.line_items, order.date_created, orderCap, cutoffHour);
+    const orderCountry = order.shipping?.country || order.billing?.country || customer?.shipping?.country || customer?.billing?.country || 'IT';
+    return computeOrderDeliveryDates(order.line_items, order.date_created, orderCap, cutoffHour, orderCountry);
   }, [order, trackingQuery.data, customer, cutoffHour]);
 
   if (orderQuery.isLoading) {
