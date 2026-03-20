@@ -61,8 +61,9 @@ export default function ProductDetailScreen() {
     queryKey: ['/api/loyalty/public-settings'],
     queryFn: getQueryFn({ on401: 'returnNull' }),
   });
-  const loyaltyPointsPerEuro: number = loyaltyPublicQuery.data?.points_per_euro ?? 10;
-  const loyaltyEuroPerPoint: number = loyaltyPublicQuery.data?.euro_per_point ?? 0.01;
+  const loyaltyProgramActive: boolean = loyaltyPublicQuery.data?.program_active ?? false;
+  const loyaltyPointsPerEuro: number | null = loyaltyPublicQuery.data?.points_per_euro ?? null;
+  const loyaltyEuroPerPoint: number | null = loyaltyPublicQuery.data?.euro_per_point ?? null;
 
   const productQuery = useQuery<any>({
     queryKey: [`/api/products/${id}`],
@@ -298,7 +299,7 @@ export default function ProductDetailScreen() {
             </View>
           </View>
 
-          {price > 0 && (
+          {price > 0 && loyaltyProgramActive && loyaltyPointsPerEuro !== null && loyaltyEuroPerPoint !== null && (
             <Pressable
               style={styles.loyaltyPointsBannerWrap}
               onPress={() => router.push('/loyalty-card')}
