@@ -120,8 +120,9 @@ export function getZoneFromCountry(country: string): DeliveryZone {
   if (['ES', 'PT', 'SE', 'DK', 'FI', 'NO', 'IE', 'GR', 'EL', 'RO', 'BG'].includes(c)) {
     return { zone: name, minDays: 4, maxDays: 6 };
   }
-  if (c === 'GB') {
-    return { zone: name, minDays: 5, maxDays: 7 };
+  if (c === 'GB' || c === 'UK') {
+    const gbName = COUNTRY_NAMES['GB'] || 'Regno Unito';
+    return { zone: gbName, minDays: 5, maxDays: 7 };
   }
   return { zone: 'Internazionale', minDays: 5, maxDays: 8 };
 }
