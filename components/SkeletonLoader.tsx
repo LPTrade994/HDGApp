@@ -91,8 +91,8 @@ export function ProductCardSkeleton({ fullWidth }: { fullWidth?: boolean }) {
 
 export function HomeBannerSkeleton() {
   return (
-    <View style={{ marginHorizontal: 16, borderRadius: 16, overflow: 'hidden' }}>
-      <SkeletonLoader width="100%" height={180} borderRadius={16} />
+    <View style={{ overflow: 'hidden' }}>
+      <SkeletonLoader width="100%" height={260} borderRadius={0} />
     </View>
   );
 }

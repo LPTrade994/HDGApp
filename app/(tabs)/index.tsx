@@ -17,7 +17,7 @@ import { useRecentlyViewed } from '@/contexts/RecentlyViewedContext';
 import { useTheme } from '@/contexts/ThemeContext';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
-const BANNER_WIDTH = SCREEN_WIDTH - 32;
+const BANNER_WIDTH = SCREEN_WIDTH;
 
 export default function HomeScreen() {
   const { colors, isDark } = useTheme();
@@ -550,13 +550,6 @@ export default function HomeScreen() {
           />
         }
       >
-        <View style={styles.shippingStrip}>
-          <Ionicons name="car-outline" size={14} color={colors.accent} />
-          <Text style={styles.shippingStripText}>
-            Spedizione gratuita oltre <Text style={styles.shippingStripBold}>{shippingThreshold} €</Text>
-          </Text>
-        </View>
-
         <View style={styles.heroBanner}>
           {appConfigQuery.isLoading ? (
             <HomeBannerSkeleton />
@@ -583,7 +576,7 @@ export default function HomeScreen() {
                   <View style={styles.heroImageWrap}>
                     <Image source={{ uri: banner.image_url }} style={styles.heroImage} contentFit="cover" placeholder={{ blurhash: 'LKO2?U%2Tw=w]~RBVZRi};RPxuwH' }} />
                     <LinearGradient
-                      colors={['transparent', 'rgba(0,0,0,0.85)']}
+                      colors={['transparent', 'rgba(0,0,0,0.90)']}
                       style={styles.heroImageOverlay}
                     >
                       <Text style={styles.heroTag}>{banner.title}</Text>
@@ -623,6 +616,13 @@ export default function HomeScreen() {
           )}
           </>
           )}
+        </View>
+
+        <View style={styles.shippingStrip}>
+          <Ionicons name="car-outline" size={14} color={colors.accent} />
+          <Text style={styles.shippingStripText}>
+            Spedizione gratuita oltre <Text style={styles.shippingStripBold}>{shippingThreshold} €</Text>
+          </Text>
         </View>
 
         {renderUSPStrip()}
@@ -932,22 +932,20 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     color: colors.text,
   },
   heroBanner: {
-    marginHorizontal: 16,
-    borderRadius: 16,
     overflow: 'hidden',
-    marginBottom: 28,
+    marginBottom: 20,
   },
   heroGradient: {
-    paddingVertical: 32,
+    paddingVertical: 48,
     paddingHorizontal: 24,
-    minHeight: 160,
+    minHeight: 220,
     justifyContent: 'flex-end',
   },
   heroContent: {
-    gap: 6,
+    gap: 8,
   },
   heroImageWrap: {
-    height: 180,
+    height: 260,
     position: 'relative',
   },
   heroImage: {
@@ -959,9 +957,9 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    padding: 20,
-    paddingBottom: 16,
-    gap: 4,
+    padding: 24,
+    paddingBottom: 40,
+    gap: 6,
   },
   heroTag: {
     fontSize: 11,
@@ -999,20 +997,26 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     color: '#000',
   },
   dotsContainer: {
+    position: 'absolute',
+    bottom: 14,
+    left: 0,
+    right: 0,
     flexDirection: 'row',
     justifyContent: 'center',
+    alignItems: 'center',
     gap: 6,
-    marginTop: 10,
   },
   dot: {
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: colors.border,
+    backgroundColor: 'rgba(255,255,255,0.45)',
   },
   dotActive: {
-    width: 16,
-    backgroundColor: colors.accent,
+    width: 20,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#fff',
   },
   section: {
     marginBottom: 28,
