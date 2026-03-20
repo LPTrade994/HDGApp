@@ -1,0 +1,368 @@
+
+/**
+ * Snippet Name: Shipping Times Modern Card (FIXED)
+ * Description: Versione corretta e funzionante per mostrare i tempi di spedizione.
+ */
+
+// 1. LOGICA E CALCOLI
+// --------------------------------------------------
+
+function get_italian_holidays_new($year = null) {
+    if ($year === null) {
+        $year = date('Y');
+    }
+    return array(
+        "$year-01-01", // Capodanno
+        "$year-01-06", // Epifania
+        "$year-04-25", // Festa della Liberazione
+        "$year-05-01", // Festa dei Lavoratori
+        "$year-06-02", // Festa della Repubblica
+        "$year-08-15", // Ferragosto
+        "$year-11-01", // Ognissanti
+        "$year-12-08", // Immacolata Concezione
+        "$year-12-25", // Natale
+        "$year-12-26", // Santo Stefano
+    );
+}
+
+function get_visitor_country_new() {
+    // Se siamo in admin o è una chiamata AJAX non necessaria, usciamo prima
+    if ( is_admin() && ! defined( 'DOING_AJAX' ) ) return 'IT';
+
+    $ip = $_SERVER['REMOTE_ADDR'];
+    $cache_key = 'visitor_country_' . md5($ip);
+    $cached_country = get_transient($cache_key);
+
+    if ($cached_country !== false) {
+        return $cached_country;
+    }
+
+    $access_key = defined('IPINFO_API_KEY') ? IPINFO_API_KEY : 'bda2528e907287'; 
+
+    $response = wp_remote_get("http://ipinfo.io/{$ip}?token={$access_key}");
+    if (is_wp_error($response)) {
+        return 'IT';
+    }
+
+    $body = wp_remote_retrieve_body($response);
+    $data = json_decode($body, true);
+    $country = isset($data['country']) ? $data['country'] : 'IT';
+
+    set_transient($cache_key, $country, DAY_IN_SECONDS);
+    return $country;
+}
+
+function get_shipping_times_options() {
+    return array(
+        'italy_min' => (int) get_option('wc_shipping_times_italy_min', 1),
+        'italy_max' => (int) get_option('wc_shipping_times_italy_max', 2),
+        'europe_min' => (int) get_option('wc_shipping_times_europe_min', 2),
+        'europe_max' => (int) get_option('wc_shipping_times_europe_max', 3),
+        'backorder_min' => (int) get_option('wc_shipping_times_backorder_min', 5),
+        'backorder_max' => (int) get_option('wc_shipping_times_backorder_max', 7)
+    );
+}
+
+function add_working_days_logic($start_time, $days) {
+    $current_time = $start_time;
+    $working_days = 0;
+    $year = date('Y', $start_time);
+    $holidays = get_italian_holidays_new($year);
+
+    while ($working_days < $days) {
+        $current_time = strtotime('+1 day', $current_time);
+        $current_date = date('Y-m-d', $current_time);
+        if (date('N', $current_time) < 6 && !in_array($current_date, $holidays)) {
+            $working_days++;
+        }
+    }
+    // Formato data output (es: Lun 25 Nov)
+    return date_i18n('D j M', $current_time);
+}
+
+function calc_delivery_italy($days) {
+    $current_time = current_time('timestamp');
+    $order_cutoff_time = get_next_cutoff_time_logic($current_time);
+    if ($current_time > $order_cutoff_time) {
+        $days += 1;
+    }
+    return add_working_days_logic($order_cutoff_time, $days);
+}
+
+function calc_delivery_europe($days) {
+    $current_time = current_time('timestamp');
+    $order_cutoff_time = get_next_cutoff_time_logic($current_time);
+    if ($current_time > $order_cutoff_time) {
+        $days += 1;
+    }
+    return add_working_days_logic($order_cutoff_time, $days);
+}
+
+function get_next_cutoff_time_logic($current_time) {
+    $current_date = date('Y-m-d', $current_time);
+    $cutoff_time_today = strtotime($current_date . ' 14:30:00');
+    $year = date('Y', $current_time);
+    $holidays = get_italian_holidays_new($year);
+
+    if (date('N', $current_time) == 5 && $current_time > $cutoff_time_today) {
+        $next_cutoff_time = strtotime('next monday 14:30:00');
+    } elseif (date('N', $current_time) >= 6) {
+        $next_cutoff_time = strtotime('next monday 14:30:00');
+    } else {
+        if ($current_time > $cutoff_time_today) {
+            $next_cutoff_time = strtotime('tomorrow 14:30:00');
+        } else {
+            $next_cutoff_time = $cutoff_time_today;
+        }
+    }
+
+    while (in_array(date('Y-m-d', $next_cutoff_time), $holidays) || date('N', $next_cutoff_time) >= 6) {
+        $next_cutoff_time = strtotime('+1 day', $next_cutoff_time);
+    }
+    return $next_cutoff_time;
+}
+
+function calc_delivery_range($start_date, $start_days, $end_days) {
+    $start_date_formatted = add_working_days_logic(strtotime($start_date), $start_days);
+    $end_date_formatted = add_working_days_logic(strtotime($start_date), $end_days);
+    return array($start_date_formatted, $end_date_formatted);
+}
+
+// 2. GENERAZIONE DEL MESSAGGIO (CARD)
+// --------------------------------------------------
+
+function generate_shipping_card_html($product) {
+    if (!$product instanceof WC_Product) {
+        return '';
+    }
+
+    // Icone SVG
+    $icon_truck = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>';
+    $icon_calendar = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>';
+    $icon_clock = '<svg style="display:inline; vertical-align:middle; margin-right:3px; position:relative; top:-1px;" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>';
+
+    $release_date = get_post_meta($product->get_id(), 'data_di_rilascio', true);
+    $release_date_valid = false;
+
+    if ($release_date) {
+        $release_date_parts = explode('/', $release_date);
+        if (count($release_date_parts) === 3) {
+            $release_date_formatted = $release_date_parts[2] . '-' . $release_date_parts[1] . '-' . $release_date_parts[0];
+            $release_date_valid = true;
+        }
+    }
+
+    $main_text = '';
+    $sub_text = '';
+    $status_class = ''; 
+    $main_icon = $icon_truck;
+
+    if ($release_date_valid) {
+        // PREVENDITA
+        $visitor_country = get_visitor_country_new();
+        $shipping_times = get_shipping_times_options();
+        $release_timestamp = strtotime($release_date_formatted);
+        
+        if ($visitor_country === 'IT') {
+            $delivery_start_date = date_i18n('d M', $release_timestamp);
+            $delivery_end_date = add_working_days_logic($release_timestamp, $shipping_times['italy_max'] - $shipping_times['italy_min']);
+        } else {
+            $delivery_start_date = date_i_18n('d M', $release_timestamp);
+            $delivery_end_date = add_working_days_logic($release_timestamp, $shipping_times['europe_max'] - $shipping_times['europe_min']);
+        }
+
+        $main_icon = $icon_calendar;
+        $main_text = 'Prevendita: Uscita <span class="sh-date">' . date_i18n('d F Y', $release_timestamp) . '</span>';
+        $sub_text = 'Consegna prevista: <span class="sh-range">' . $delivery_start_date . ' - ' . $delivery_end_date . '</span>';
+        $status_class = 'pre-order';
+
+    } else {
+        // STANDARD
+        $stock_quantity = $product->get_stock_quantity();
+        $is_on_backorder = $product->is_on_backorder(1);
+        $visitor_country = get_visitor_country_new();
+        $shipping_times = get_shipping_times_options();
+
+        $current_time = current_time('timestamp');
+        $order_cutoff_time = get_next_cutoff_time_logic($current_time);
+        $time_remaining = $order_cutoff_time - $current_time;
+
+        $countdown = '<span id="countdown-timer" class="sh-timer" data-time-remaining="' . $time_remaining . '"></span>';
+
+        if ($stock_quantity > 0) {
+            if ($visitor_country === 'IT') {
+                $start = calc_delivery_italy($shipping_times['italy_min']);
+                $end = calc_delivery_italy($shipping_times['italy_max']);
+                $status_class = 'in-stock-italy';
+            } else {
+                $start = calc_delivery_europe($shipping_times['europe_min']);
+                $end = calc_delivery_europe($shipping_times['europe_max']);
+                $status_class = 'in-stock-europe';
+            }
+            $main_text = 'Ricevilo tra <span class="sh-date">' . $start . '</span> e <span class="sh-date">' . $end . '</span>';
+            $sub_text = 'Ordina entro ' . $countdown . ' per spedizione immediata';
+
+        } elseif ($is_on_backorder) {
+            $delivery_dates = calc_delivery_range(current_time('Y-m-d'), $shipping_times['backorder_min'], $shipping_times['backorder_max']);
+            $main_text = 'In arrivo: Consegna <span class="sh-date">' . $delivery_dates[0] . ' - ' . $delivery_dates[1] . '</span>';
+            $sub_text = 'Ordina entro ' . $countdown;
+            $status_class = 'backorder';
+        } else {
+            $main_text = 'Attualmente non disponibile';
+            $status_class = 'out-of-stock';
+        }
+    }
+
+    $html = '<div class="shipping-card-container">';
+        $html .= '<div class="sh-icon-col ' . $status_class . '">' . $main_icon . '</div>';
+        $html .= '<div class="sh-text-col">';
+            $html .= '<div class="sh-main">' . $main_text . '</div>';
+            if ($sub_text) {
+                $html .= '<div class="sh-sub">' . $icon_clock . $sub_text . '</div>';
+            }
+        $html .= '</div>';
+    $html .= '</div>';
+
+    return $html;
+}
+
+// 3. STILI CSS E JS
+// --------------------------------------------------
+
+function load_shipping_assets() {
+    $custom_css = "
+        .shipping-times-wrapper { margin: 15px 0 20px 0; width: 100%; }
+        .shipping-card-container {
+            display: flex;
+            align-items: center;
+            background: #ffffff;
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            padding: 12px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+            font-family: inherit;
+            line-height: 1.4;
+            max-width: 100%;
+            box-sizing: border-box;
+        }
+        .sh-icon-col {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            margin-right: 14px;
+            flex-shrink: 0;
+        }
+        .sh-icon-col svg { width: 22px; height: 22px; }
+        
+        /* Colori */
+        .in-stock-italy, .in-stock-europe { background-color: #dcfce7; color: #15803d; } 
+        .backorder { background-color: #ffedd5; color: #c2410c; }
+        .pre-order { background-color: #e0f2fe; color: #0369a1; }
+        .out-of-stock { background-color: #fee2e2; color: #b91c1c; }
+
+        .sh-text-col { display: flex; flex-direction: column; justify-content: center; }
+        .sh-main { font-size: 15px; color: #111827; font-weight: 500; margin-bottom: 3px; }
+        .sh-date { font-weight: 700; color: #000; }
+        .sh-sub { font-size: 13px; color: #6b7280; display: flex; align-items: center; flex-wrap: wrap; }
+        .sh-timer { color: #dc2626; font-weight: 600; margin: 0 4px; font-variant-numeric: tabular-nums; }
+
+        @media (max-width: 480px) {
+            .shipping-card-container { padding: 10px; }
+            .sh-icon-col { width: 38px; height: 38px; margin-right: 10px; }
+            .sh-icon-col svg { width: 18px; height: 18px; }
+            .sh-main { font-size: 14px; }
+            .sh-sub { font-size: 12px; }
+        }
+        
+        .shipping-times-message-cart .shipping-card-container {
+            padding: 8px; border: none; background: transparent; box-shadow: none;
+        }
+        .shipping-times-message-cart .sh-icon-col { width: 32px; height: 32px; }
+        .shipping-times-message-cart .sh-main { font-size: 13px; }
+        .shipping-times-message-cart .sh-sub { display: none; }
+    ";
+    wp_add_inline_style('woocommerce-inline', $custom_css);
+
+    $custom_js = "
+        jQuery(document).ready(function($) {
+            function startShippingCountdown() {
+                var countdownElement = $('#countdown-timer');
+                if (countdownElement.length) {
+                    var timeRemaining = parseInt(countdownElement.data('time-remaining'));
+                    var interval = setInterval(function() {
+                        var hours = Math.floor(timeRemaining / 3600);
+                        var minutes = Math.floor((timeRemaining % 3600) / 60);
+                        var seconds = timeRemaining % 60;
+                        var h = hours < 10 ? '0' + hours : hours;
+                        var m = minutes < 10 ? '0' + minutes : minutes;
+                        var s = seconds < 10 ? '0' + seconds : seconds;
+                        countdownElement.text(h + 'h ' + m + 'm ' + s + 's');
+                        if (timeRemaining <= 0) {
+                            clearInterval(interval);
+                            location.reload(); 
+                        }
+                        timeRemaining--;
+                    }, 1000);
+                }
+            }
+            startShippingCountdown();
+        });
+    ";
+    wp_add_inline_script('jquery', $custom_js);
+}
+add_action('wp_enqueue_scripts', 'load_shipping_assets');
+
+// 4. OUTPUT E SHORTCODE
+// --------------------------------------------------
+
+function print_shipping_card() {
+    global $product;
+    $message = generate_shipping_card_html($product);
+    return '<div class="shipping-times-wrapper">' . $message . '</div>';
+}
+
+// SHORTCODE CORRETTO QUI:
+add_shortcode('shipping_times', 'print_shipping_card'); 
+
+// HOOK AUTOMATICO
+add_action('woocommerce_single_product_summary', 'auto_add_shipping_card', 20);
+function auto_add_shipping_card() {
+    echo print_shipping_card();
+}
+
+// INTEGRAZIONE CARRELLO
+add_filter('woocommerce_cart_item_name', 'add_shipping_to_cart_item', 10, 3);
+function add_shipping_to_cart_item($item_name, $cart_item, $cart_item_key) {
+    $product = $cart_item['data'];
+    $message = generate_shipping_card_html($product);
+    $cart_html = '<div class="shipping-times-message-cart">' . $message . '</div>';
+    return $item_name . $cart_html;
+}
+
+// 5. IMPOSTAZIONI ADMIN (Standard)
+// --------------------------------------------------
+function wc_shipping_settings_init_new() {
+    add_settings_section('wc_shipping_times_section', 'Impostazioni tempi di consegna', 'wc_shipping_sec_callback', 'woocommerce');
+    $settings = array(
+        'wc_shipping_times_italy_min' => 'Giorni minimi Italia',
+        'wc_shipping_times_italy_max' => 'Giorni massimi Italia',
+        'wc_shipping_times_europe_min' => 'Giorni minimi Europa',
+        'wc_shipping_times_europe_max' => 'Giorni massimi Europa',
+        'wc_shipping_times_backorder_min' => 'Giorni minimi Backorder',
+        'wc_shipping_times_backorder_max' => 'Giorni massimi Backorder'
+    );
+    foreach ($settings as $key => $label) {
+        add_settings_field($key, $label, 'wc_shipping_field_callback', 'woocommerce', 'wc_shipping_times_section', array('name' => $key));
+        register_setting('woocommerce', $key);
+    }
+}
+add_action('admin_init', 'wc_shipping_settings_init_new');
+
+function wc_shipping_sec_callback() { echo '<p>Configura i tempi.</p>'; }
+function wc_shipping_field_callback($args) {
+    $val = get_option($args['name']);
+    echo "<input type='number' name='{$args['name']}' value='{$val}' min='1' max='30'>";
+}
