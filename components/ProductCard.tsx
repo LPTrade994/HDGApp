@@ -118,7 +118,7 @@ export default function ProductCard({ product, size = 'medium' }: ProductCardPro
           </Animated.View>
         </Pressable>
       </View>
-      <View style={styles.info}>
+      <View style={[styles.info, size === 'large' && styles.infoLarge]}>
         <Text style={styles.name} numberOfLines={2}>{decodeHtml(product.name)}</Text>
         <View style={styles.bottomRow}>
           <View style={styles.priceBlock}>
@@ -234,6 +234,9 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingTop: 10,
     paddingBottom: 12,
     gap: 6,
+  },
+  infoLarge: {
+    minHeight: 130,
   },
   name: {
     color: colors.text,

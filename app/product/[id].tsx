@@ -56,6 +56,13 @@ export default function ProductDetailScreen() {
   });
   const isLoyaltySubscribed = !!loyaltyCardQuery.data?.subscribed;
 
+  const loyaltyPublicQuery = useQuery<any>({
+    queryKey: ['/api/loyalty/public-settings'],
+    queryFn: getQueryFn({ on401: 'returnNull' }),
+  });
+  const loyaltyPointsPerEuro: number = loyaltyPublicQuery.data?.points_per_euro ?? 10;
+  const loyaltyEuroPerPoint: number = loyaltyPublicQuery.data?.euro_per_point ?? 0.01;
+
   const productQuery = useQuery<any>({
     queryKey: [`/api/products/${id}`],
     queryFn: getQueryFn({ on401: 'throw' }),
@@ -295,20 +302,27 @@ export default function ProductDetailScreen() {
               style={styles.loyaltyPointsBanner}
               onPress={() => router.push('/loyalty-card')}
             >
-              <View style={styles.loyaltyIconWrap}>
-                <Ionicons name="medal-outline" size={18} color={colors.accent} />
+              <View style={styles.loyaltyBannerLeft}>
+                <View style={styles.loyaltyIconWrap}>
+                  <Ionicons name="medal" size={22} color="#B8860B" />
+                </View>
               </View>
               <View style={styles.loyaltyTextBlock}>
-                <Text style={styles.loyaltyPointsText}>
-                  {isLoggedIn && isLoyaltySubscribed
-                    ? `Acquista e guadagna +${Math.floor(price * 10 * quantity)} pt`
-                    : `Attiva HDGaming Plus e guadagna +${Math.floor(price * 10 * quantity)} pt`}
+                <Text style={styles.loyaltyBannerLabel}>
+                  {isLoggedIn && isLoyaltySubscribed ? 'HDGaming Plus attivo' : 'HDGaming Plus'}
                 </Text>
+                <View style={styles.loyaltyPointsPill}>
+                  <Text style={styles.loyaltyPointsPillText}>
+                    +{Math.floor(price * loyaltyPointsPerEuro * quantity)} pt
+                  </Text>
+                </View>
                 <Text style={styles.loyaltyPointsValue}>
-                  vale €{(Math.floor(price * 10 * quantity) * 0.01).toFixed(2)}
+                  {isLoggedIn && isLoyaltySubscribed
+                    ? `vale €${(Math.floor(price * loyaltyPointsPerEuro * quantity) * loyaltyEuroPerPoint).toFixed(2)} di sconto`
+                    : `Attiva e guadagna €${(Math.floor(price * loyaltyPointsPerEuro * quantity) * loyaltyEuroPerPoint).toFixed(2)}`}
                 </Text>
               </View>
-              <Ionicons name="chevron-forward" size={14} color={colors.textTertiary} />
+              <Ionicons name="chevron-forward" size={14} color={isDark ? 'rgba(184,134,11,0.6)' : 'rgba(139,90,0,0.5)'} />
             </Pressable>
           )}
 
@@ -661,34 +675,54 @@ const makeStyles = (colors: ThemeColors, isDark: boolean) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: isDark ? 'rgba(238,49,36,0.08)' : 'rgba(238,49,36,0.05)',
+    backgroundColor: isDark ? 'rgba(184,134,11,0.12)' : 'rgba(255,215,0,0.10)',
     borderWidth: 1,
-    borderColor: isDark ? 'rgba(238,49,36,0.2)' : 'rgba(238,49,36,0.12)',
+    borderColor: isDark ? 'rgba(184,134,11,0.35)' : 'rgba(184,134,11,0.25)',
     borderRadius: 14,
     paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingVertical: 13,
   },
-  loyaltyIconWrap: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: isDark ? 'rgba(238,49,36,0.15)' : 'rgba(238,49,36,0.1)',
+  loyaltyBannerLeft: {
     alignItems: 'center',
     justifyContent: 'center',
   },
+  loyaltyIconWrap: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: isDark ? 'rgba(184,134,11,0.2)' : 'rgba(255,215,0,0.2)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: isDark ? 'rgba(184,134,11,0.35)' : 'rgba(184,134,11,0.3)',
+  },
   loyaltyTextBlock: {
     flex: 1,
-    gap: 2,
+    gap: 3,
   },
-  loyaltyPointsText: {
-    fontSize: 13,
+  loyaltyBannerLabel: {
+    fontSize: 12,
     fontFamily: 'Inter_600SemiBold',
-    color: colors.accent,
+    color: isDark ? '#D4A017' : '#8B6914',
+    letterSpacing: 0.3,
+    textTransform: 'uppercase',
+  },
+  loyaltyPointsPill: {
+    alignSelf: 'flex-start',
+    backgroundColor: isDark ? 'rgba(184,134,11,0.3)' : 'rgba(255,215,0,0.35)',
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+  },
+  loyaltyPointsPillText: {
+    fontSize: 15,
+    fontFamily: 'Inter_700Bold',
+    color: isDark ? '#FFD700' : '#7A5C00',
   },
   loyaltyPointsValue: {
     fontSize: 11,
     fontFamily: 'Inter_500Medium',
-    color: colors.textSecondary,
+    color: isDark ? 'rgba(212,160,23,0.8)' : 'rgba(139,90,0,0.75)',
   },
   brandText: {
     fontSize: 13,

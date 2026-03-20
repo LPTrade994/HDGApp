@@ -59,6 +59,26 @@ async function getLoyaltySettings(client: any) {
 
 export function registerLoyaltyRoutes(app: Express) {
 
+  app.get("/api/loyalty/public-settings", async (req: Request, res: Response) => {
+    try {
+      const client = await pool.connect();
+      try {
+        const settings = await getLoyaltySettings(client);
+        res.json({
+          program_active: !!settings.program_active,
+          points_per_euro: parseFloat(settings.points_per_euro),
+          euro_per_point: parseFloat(settings.euro_per_point),
+          welcome_bonus: settings.welcome_bonus ?? 100,
+        });
+      } finally {
+        client.release();
+      }
+    } catch (error: any) {
+      console.error("loyalty public-settings error:", error.message);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   app.post("/api/loyalty/subscribe", async (req: Request, res: Response) => {
     try {
       const customerId = parseInt(req.body.customer_id);
