@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
 import { StyleSheet, Text, View, ScrollView, Pressable, Dimensions, Platform, Modal, Animated, FlatList } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
@@ -299,30 +300,39 @@ export default function ProductDetailScreen() {
 
           {price > 0 && (
             <Pressable
-              style={styles.loyaltyPointsBanner}
+              style={styles.loyaltyPointsBannerWrap}
               onPress={() => router.push('/loyalty-card')}
             >
-              <View style={styles.loyaltyBannerLeft}>
-                <View style={styles.loyaltyIconWrap}>
-                  <Ionicons name="medal" size={22} color="#B8860B" />
+              <LinearGradient
+                colors={isDark
+                  ? ['rgba(101,77,0,0.55)', 'rgba(70,50,0,0.45)', 'rgba(101,77,0,0.55)']
+                  : ['rgba(255,231,100,0.55)', 'rgba(255,210,50,0.40)', 'rgba(255,231,100,0.55)']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={styles.loyaltyPointsBanner}
+              >
+                <View style={styles.loyaltyBannerLeft}>
+                  <View style={styles.loyaltyIconWrap}>
+                    <Ionicons name="medal" size={22} color="#B8860B" />
+                  </View>
                 </View>
-              </View>
-              <View style={styles.loyaltyTextBlock}>
-                <Text style={styles.loyaltyBannerLabel}>
-                  {isLoggedIn && isLoyaltySubscribed ? 'HDGaming Plus attivo' : 'HDGaming Plus'}
-                </Text>
-                <View style={styles.loyaltyPointsPill}>
-                  <Text style={styles.loyaltyPointsPillText}>
-                    +{Math.floor(price * loyaltyPointsPerEuro * quantity)} pt
+                <View style={styles.loyaltyTextBlock}>
+                  <Text style={styles.loyaltyBannerLabel}>
+                    {isLoggedIn && isLoyaltySubscribed ? 'HDGaming Plus attivo' : 'HDGaming Plus'}
+                  </Text>
+                  <View style={styles.loyaltyPointsPill}>
+                    <Text style={styles.loyaltyPointsPillText}>
+                      +{Math.floor(price * loyaltyPointsPerEuro * quantity)} pt
+                    </Text>
+                  </View>
+                  <Text style={styles.loyaltyPointsValue}>
+                    {isLoggedIn && isLoyaltySubscribed
+                      ? `vale €${(Math.floor(price * loyaltyPointsPerEuro * quantity) * loyaltyEuroPerPoint).toFixed(2)} di sconto`
+                      : `Attiva e guadagna €${(Math.floor(price * loyaltyPointsPerEuro * quantity) * loyaltyEuroPerPoint).toFixed(2)}`}
                   </Text>
                 </View>
-                <Text style={styles.loyaltyPointsValue}>
-                  {isLoggedIn && isLoyaltySubscribed
-                    ? `vale €${(Math.floor(price * loyaltyPointsPerEuro * quantity) * loyaltyEuroPerPoint).toFixed(2)} di sconto`
-                    : `Attiva e guadagna €${(Math.floor(price * loyaltyPointsPerEuro * quantity) * loyaltyEuroPerPoint).toFixed(2)}`}
-                </Text>
-              </View>
-              <Ionicons name="chevron-forward" size={14} color={isDark ? 'rgba(184,134,11,0.6)' : 'rgba(139,90,0,0.5)'} />
+                <Ionicons name="chevron-forward" size={14} color={isDark ? 'rgba(184,134,11,0.6)' : 'rgba(139,90,0,0.5)'} />
+              </LinearGradient>
             </Pressable>
           )}
 
@@ -671,13 +681,16 @@ const makeStyles = (colors: ThemeColors, isDark: boolean) => StyleSheet.create({
     backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',
     marginVertical: 4,
   },
+  loyaltyPointsBannerWrap: {
+    borderWidth: 1,
+    borderColor: isDark ? 'rgba(184,134,11,0.35)' : 'rgba(184,134,11,0.25)',
+    borderRadius: 14,
+    overflow: 'hidden',
+  },
   loyaltyPointsBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: isDark ? 'rgba(184,134,11,0.12)' : 'rgba(255,215,0,0.10)',
-    borderWidth: 1,
-    borderColor: isDark ? 'rgba(184,134,11,0.35)' : 'rgba(184,134,11,0.25)',
     borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 13,

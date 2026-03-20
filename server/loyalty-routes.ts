@@ -68,7 +68,6 @@ export function registerLoyaltyRoutes(app: Express) {
           program_active: !!settings.program_active,
           points_per_euro: parseFloat(settings.points_per_euro),
           euro_per_point: parseFloat(settings.euro_per_point),
-          welcome_bonus: settings.welcome_bonus ?? 100,
         });
       } finally {
         client.release();
