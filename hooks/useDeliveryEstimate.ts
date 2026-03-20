@@ -6,6 +6,7 @@ import {
   isWorkday,
   addWorkdays,
   getNextWorkday,
+  getNextCutoffDate,
   resolveZone,
   formatDateIT,
   formatDateShortIT,
@@ -29,16 +30,22 @@ interface DeliveryEstimate {
   color: string;
   icon: DeliveryIconName;
   missingAddress: boolean;
+  isEU: boolean;
+}
+
+function isSameDay(a: Date, b: Date): boolean {
+  return (
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate()
+  );
 }
 
 function getShipDayLabel(shipDate: Date, now: Date): string {
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const ship = new Date(shipDate.getFullYear(), shipDate.getMonth(), shipDate.getDate());
-  const diffMs = ship.getTime() - today.getTime();
-  const diffDays = Math.round(diffMs / (1000 * 60 * 60 * 24));
-
-  if (diffDays === 0) return 'oggi';
-  if (diffDays === 1) return 'domani';
+  if (isSameDay(shipDate, now)) return 'oggi';
+  const tomorrow = new Date(now);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  if (isSameDay(shipDate, tomorrow)) return 'domani';
   return formatDateIT(shipDate);
 }
 
@@ -76,8 +83,9 @@ export function useDeliveryEstimate(
   }, [needsCountdown]);
 
   return useMemo(() => {
-    const { zone } = resolveZone(country, cap);
+    const { zone, isItalian } = resolveZone(country, cap);
     const missingAddress = !hasAddress;
+    const isEU = !isItalian && !!country;
 
     if (productStatus === 'outofstock') {
       return {
@@ -94,6 +102,7 @@ export function useDeliveryEstimate(
         color: '#8E8E93',
         icon: 'close-circle',
         missingAddress: false,
+        isEU: false,
       };
     }
 
@@ -117,6 +126,7 @@ export function useDeliveryEstimate(
           color: '#FF9500',
           icon: 'time-outline',
           missingAddress,
+          isEU,
         };
       }
 
@@ -127,12 +137,9 @@ export function useDeliveryEstimate(
         ? `${zone.minDays} giorni lavorativi dall'uscita`
         : `${zone.minDays}-${zone.maxDays} giorni lavorativi dall'uscita`;
 
-      let estimatedDeliveryWindow: string;
-      if (zone.minDays === zone.maxDays) {
-        estimatedDeliveryWindow = formatDateShortIT(deliveryMin);
-      } else {
-        estimatedDeliveryWindow = `tra ${formatDateShortIT(deliveryMin)} e ${formatDateShortIT(deliveryMax)}`;
-      }
+      const estimatedDeliveryWindow = zone.minDays === zone.maxDays
+        ? formatDateShortIT(deliveryMin)
+        : `tra ${formatDateShortIT(deliveryMin)} e ${formatDateShortIT(deliveryMax)}`;
 
       return {
         status: 'preorder',
@@ -148,6 +155,7 @@ export function useDeliveryEstimate(
         color: '#FF9500',
         icon: 'time-outline',
         missingAddress: false,
+        isEU,
       };
     }
 
@@ -172,18 +180,17 @@ export function useDeliveryEstimate(
         color: '#4A9EFF',
         icon: 'cube-outline',
         missingAddress,
+        isEU,
       };
     }
 
-    const todayIsWorkday = isWorkday(now);
-    const beforeCutoff = now.getHours() < cutoffHour;
-    const canShipToday = todayIsWorkday && beforeCutoff;
+    // instock — use getNextCutoffDate for all cutoff/countdown/shipDate logic
+    const nextCutoff = getNextCutoffDate(now, cutoffHour);
+    const canShipToday = isSameDay(nextCutoff, now);
 
     let countdown: { hours: number; minutes: number; seconds: number } | null = null;
     if (canShipToday) {
-      const cutoffTime = new Date(now);
-      cutoffTime.setHours(cutoffHour, 0, 0, 0);
-      const totalSecondsLeft = Math.max(0, Math.floor((cutoffTime.getTime() - now.getTime()) / 1000));
+      const totalSecondsLeft = Math.max(0, Math.floor((nextCutoff.getTime() - now.getTime()) / 1000));
       countdown = {
         hours: Math.floor(totalSecondsLeft / 3600),
         minutes: Math.floor((totalSecondsLeft % 3600) / 60),
@@ -191,13 +198,7 @@ export function useDeliveryEstimate(
       };
     }
 
-    let shipDate: Date;
-    if (canShipToday) {
-      shipDate = new Date(now);
-    } else {
-      shipDate = getNextWorkday(now);
-    }
-
+    const shipDate = canShipToday ? new Date(now) : new Date(nextCutoff);
     const shipLabel = getShipDayLabel(shipDate, now);
 
     const deliveryMin = addWorkdays(shipDate, zone.minDays);
@@ -235,8 +236,7 @@ export function useDeliveryEstimate(
       }
     } else {
       if (estimatedDeliveryDate) {
-        const nextShipDate = canShipToday ? shipDate : getNextWorkday(now);
-        const nextDeliveryMin = addWorkdays(nextShipDate, zone.minDays);
+        const nextDeliveryMin = addWorkdays(shipDate, zone.minDays);
         urgencyMessage = `Ordina entro le ${String(cutoffHour).padStart(2, '0')}:00 \u2192 Ricevi ${formatDateIT(nextDeliveryMin)}`;
       } else {
         urgencyMessage = `Ordina entro le ${String(cutoffHour).padStart(2, '0')}:00 \u2192 Consegna ${shipLabel}`;
@@ -257,6 +257,7 @@ export function useDeliveryEstimate(
       color: '#34C759',
       icon: 'checkmark-circle',
       missingAddress,
+      isEU,
     };
   }, [productStatus, releaseDateIso, now, country, cap, hasAddress, cutoffHour]);
 }
@@ -363,17 +364,20 @@ export function useCartDeliveryEstimate(items: CartDeliveryItem[]): {
     if (allInstock) {
       const { zone } = resolveZone(country, cap);
       const hasZone = !!zone.zone;
-      const todayIsWorkday = isWorkday(now);
-      const beforeCutoff = now.getHours() < cutoffHour;
-      const canShipToday = todayIsWorkday && beforeCutoff;
 
-      const shipDate = canShipToday ? new Date(now) : getNextWorkday(now);
+      // Use getNextCutoffDate for holiday-aware cutoff determination
+      const nextCutoff = getNextCutoffDate(now, cutoffHour);
+      const canShipToday = (
+        nextCutoff.getFullYear() === now.getFullYear() &&
+        nextCutoff.getMonth() === now.getMonth() &&
+        nextCutoff.getDate() === now.getDate()
+      );
+
+      const shipDate = canShipToday ? new Date(now) : new Date(nextCutoff);
       const deliveryMin = addWorkdays(shipDate, zone.minDays);
 
       if (canShipToday) {
-        const cutoffTime = new Date(now);
-        cutoffTime.setHours(cutoffHour, 0, 0, 0);
-        const totalSecondsLeft = Math.max(0, Math.floor((cutoffTime.getTime() - now.getTime()) / 1000));
+        const totalSecondsLeft = Math.max(0, Math.floor((nextCutoff.getTime() - now.getTime()) / 1000));
         const h = Math.floor(totalSecondsLeft / 3600);
         const m = Math.floor((totalSecondsLeft % 3600) / 60);
         const pad = (n: number) => String(n).padStart(2, '0');

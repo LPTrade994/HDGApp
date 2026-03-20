@@ -90,10 +90,18 @@ function DeliveryEstimateFull({ stockStatus, releaseDateIso }: { stockStatus: st
             <Ionicons name="lock-closed-outline" size={12} color={estimate.color} />
             <Text style={[styles.badgeText, { color: estimate.color }]}>Prenota ora e garantisci la tua copia</Text>
           </View>
+          {estimate.isEU && estimate.zoneName ? (
+            <View style={[styles.badge, { backgroundColor: 'rgba(74,158,255,0.1)' }]}>
+              <Ionicons name="earth-outline" size={12} color="#4A9EFF" />
+              <Text style={[styles.badgeText, { color: '#4A9EFF' }]}>
+                {estimate.zoneName} {'\u00B7'} {estimate.deliveryWindow}
+              </Text>
+            </View>
+          ) : null}
         </View>
         {estimate.missingAddress && <AddressPrompt colors={colors} styles={styles} />}
         <Text style={styles.freeShippingHint}>
-          Spedizione gratuita per ordini oltre 39,99 €
+          Consegna gratuita per ordini oltre 39,99 €
         </Text>
       </View>
     );
@@ -118,10 +126,18 @@ function DeliveryEstimateFull({ stockStatus, releaseDateIso }: { stockStatus: st
             <Ionicons name="cart-outline" size={12} color={estimate.color} />
             <Text style={[styles.badgeText, { color: estimate.color }]}>Ordina ora per assicurarti la disponibilità</Text>
           </View>
+          {estimate.isEU && estimate.zoneName ? (
+            <View style={[styles.badge, { backgroundColor: 'rgba(74,158,255,0.08)' }]}>
+              <Ionicons name="earth-outline" size={12} color="#4A9EFF" />
+              <Text style={[styles.badgeText, { color: '#4A9EFF' }]}>
+                {estimate.zoneName} {'\u00B7'} {estimate.deliveryWindow}
+              </Text>
+            </View>
+          ) : null}
         </View>
         {estimate.missingAddress && <AddressPrompt colors={colors} styles={styles} />}
         <Text style={styles.freeShippingHint}>
-          Spedizione gratuita per ordini oltre 39,99 €
+          Consegna gratuita per ordini oltre 39,99 €
         </Text>
       </View>
     );
@@ -136,7 +152,7 @@ function DeliveryEstimateFull({ stockStatus, releaseDateIso }: { stockStatus: st
             <>
               <Text style={[styles.mainText, { color: estimate.color }]}>
                 Consegna prevista: {estimate.estimatedDeliveryWindow}
-                {estimate.zoneName ? ` (${estimate.zoneName})` : ''}
+                {estimate.zoneName && !estimate.isEU ? ` (${estimate.zoneName})` : ''}
               </Text>
               <Text style={styles.deliveryText}>
                 {estimate.urgencyMessage}
@@ -150,7 +166,7 @@ function DeliveryEstimateFull({ stockStatus, releaseDateIso }: { stockStatus: st
               {estimate.deliveryWindow ? (
                 <Text style={styles.deliveryText}>
                   Consegna prevista: {estimate.deliveryWindow}
-                  {estimate.zoneName ? ` (${estimate.zoneName})` : ''}
+                  {estimate.zoneName && !estimate.isEU ? ` (${estimate.zoneName})` : ''}
                 </Text>
               ) : null}
             </>
@@ -158,14 +174,23 @@ function DeliveryEstimateFull({ stockStatus, releaseDateIso }: { stockStatus: st
         </View>
       </View>
       <View style={styles.badgeRow}>
-        <View style={[styles.badge, { backgroundColor: 'rgba(52,199,89,0.1)' }]}>
-          <Ionicons name="rocket-outline" size={12} color={estimate.color} />
-          <Text style={[styles.badgeText, { color: estimate.color }]}>Logistica propria {'\u00B7'} Consegna rapida</Text>
-        </View>
+        {estimate.isEU && estimate.zoneName ? (
+          <View style={[styles.badge, { backgroundColor: 'rgba(74,158,255,0.1)' }]}>
+            <Ionicons name="earth-outline" size={12} color="#4A9EFF" />
+            <Text style={[styles.badgeText, { color: '#4A9EFF' }]}>
+              {estimate.zoneName} {'\u00B7'} {estimate.deliveryWindow}
+            </Text>
+          </View>
+        ) : (
+          <View style={[styles.badge, { backgroundColor: 'rgba(52,199,89,0.1)' }]}>
+            <Ionicons name="rocket-outline" size={12} color={estimate.color} />
+            <Text style={[styles.badgeText, { color: estimate.color }]}>Logistica propria {'\u00B7'} Consegna rapida</Text>
+          </View>
+        )}
       </View>
       {estimate.missingAddress && <AddressPrompt colors={colors} styles={styles} />}
       <Text style={styles.freeShippingHint}>
-        Spedizione gratuita per ordini oltre 39,99 €
+        Consegna gratuita per ordini oltre 39,99 €
       </Text>
     </View>
   );
