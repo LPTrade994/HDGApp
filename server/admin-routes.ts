@@ -309,6 +309,36 @@ export function registerAdminRoutes(app: Express) {
       if (!data || typeof data !== 'object' || !data.version) {
         return res.status(400).json({ error: 'File non valido o non riconosciuto' });
       }
+      if (typeof data.version !== 'number' || data.version > 1) {
+        return res.status(400).json({ error: `Versione file non supportata (${data.version}). Usa un file esportato da questa versione dell'app.` });
+      }
+      if (!data.exported_at || typeof data.exported_at !== 'string') {
+        return res.status(400).json({ error: 'Campo exported_at mancante o non valido' });
+      }
+      if (data.app_settings !== undefined && !Array.isArray(data.app_settings)) {
+        return res.status(400).json({ error: 'Campo app_settings deve essere un array' });
+      }
+      if (data.slider_banners !== undefined && !Array.isArray(data.slider_banners)) {
+        return res.status(400).json({ error: 'Campo slider_banners deve essere un array' });
+      }
+      if (data.featured_categories !== undefined && !Array.isArray(data.featured_categories)) {
+        return res.status(400).json({ error: 'Campo featured_categories deve essere un array' });
+      }
+      if (data.faq_items !== undefined && !Array.isArray(data.faq_items)) {
+        return res.status(400).json({ error: 'Campo faq_items deve essere un array' });
+      }
+      if (data.loyalty_settings !== undefined && data.loyalty_settings !== null && typeof data.loyalty_settings !== 'object') {
+        return res.status(400).json({ error: 'Campo loyalty_settings deve essere un oggetto' });
+      }
+      if (data.ai_settings !== undefined && data.ai_settings !== null && typeof data.ai_settings !== 'object') {
+        return res.status(400).json({ error: 'Campo ai_settings deve essere un oggetto' });
+      }
+      const hasContent = (data.app_settings?.length > 0) || (data.slider_banners?.length > 0) ||
+        (data.featured_categories?.length > 0) || (data.faq_items?.length > 0) ||
+        data.loyalty_settings || data.ai_settings;
+      if (!hasContent) {
+        return res.status(400).json({ error: 'Il file non contiene dati da importare' });
+      }
 
       const client = await pool.connect();
       try {
