@@ -38,13 +38,22 @@ export default function HomeScreen() {
   const [headerSearch, setHeaderSearch] = useState('');
 
   const recentCategoryId = useMemo(() => {
+    const catCounts = new Map<number, number>();
     for (const p of recentProducts.slice(0, 5)) {
       const cats = (p as any).categories;
-      if (Array.isArray(cats) && cats.length > 0) {
-        return (cats[0].id as number);
+      if (Array.isArray(cats)) {
+        cats.forEach((c: any) => {
+          if (c?.id) catCounts.set(c.id, (catCounts.get(c.id) || 0) + 1);
+        });
       }
     }
-    return null;
+    if (catCounts.size === 0) return null;
+    let bestId: number | null = null;
+    let bestCount = 0;
+    catCounts.forEach((count, id) => {
+      if (count > bestCount) { bestCount = count; bestId = id; }
+    });
+    return bestId;
   }, [recentProducts]);
   const searchInputRef = useRef<TextInput>(null);
   const [searchBarVisible, setSearchBarVisible] = useState(false);
@@ -433,37 +442,55 @@ export default function HomeScreen() {
     );
   };
 
-  const renderFlashOfferBanner = () => (
-    <Pressable
-      style={({ pressed }) => [styles.flashBanner, pressed && { opacity: 0.88 }]}
-      onPress={() => router.push({ pathname: '/(tabs)/search', params: { onSale: 'true' } })}
-    >
-      <LinearGradient
-        colors={['#FF8C00', '#FF5E00', '#CC3A00']}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.flashBannerGradient}
+  const renderFlashOfferBanner = () => {
+    const cfg = appConfigQuery.data?.settings?.flash_offer_section;
+    if (cfg?.enabled === false) return null;
+    const title = cfg?.title || 'Sconti Esclusivi';
+    const subtitle = cfg?.subtitle || 'Prezzi tagliati su centinaia di titoli';
+    const ctaText = cfg?.cta_text || 'Vedi tutte le offerte';
+    const linkType: string = cfg?.link_type || 'sale';
+    const linkValue: string = cfg?.link_value || '';
+    const handlePress = () => {
+      if (linkType === 'category' && linkValue) {
+        router.push({ pathname: '/(tabs)/search', params: { categoryId: linkValue } });
+      } else if (linkType === 'url' && linkValue) {
+        router.push({ pathname: '/(tabs)/search', params: { q: linkValue } });
+      } else {
+        router.push({ pathname: '/(tabs)/search', params: { onSale: 'true' } });
+      }
+    };
+    return (
+      <Pressable
+        style={({ pressed }) => [styles.flashBanner, pressed && { opacity: 0.88 }]}
+        onPress={handlePress}
       >
-        <View style={styles.flashBannerLeft}>
-          <View style={styles.flashBannerBadge}>
-            <Ionicons name="flash" size={12} color="#FF5E00" />
-            <Text style={styles.flashBannerBadgeText}>OFFERTA FLASH</Text>
+        <LinearGradient
+          colors={['#FF8C00', '#FF5E00', '#CC3A00']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.flashBannerGradient}
+        >
+          <View style={styles.flashBannerLeft}>
+            <View style={styles.flashBannerBadge}>
+              <Ionicons name="flash" size={12} color="#FF5E00" />
+              <Text style={styles.flashBannerBadgeText}>OFFERTA FLASH</Text>
+            </View>
+            <Text style={styles.flashBannerTitle}>{title}</Text>
+            <Text style={styles.flashBannerSub}>{subtitle}</Text>
+            <View style={styles.flashBannerCTA}>
+              <Text style={styles.flashBannerCTAText}>{ctaText}</Text>
+              <Ionicons name="arrow-forward" size={12} color="#FF5E00" />
+            </View>
           </View>
-          <Text style={styles.flashBannerTitle}>Sconti Esclusivi</Text>
-          <Text style={styles.flashBannerSub}>Prezzi tagliati su centinaia di titoli</Text>
-          <View style={styles.flashBannerCTA}>
-            <Text style={styles.flashBannerCTAText}>Vedi tutte le offerte</Text>
-            <Ionicons name="arrow-forward" size={12} color="#FF5E00" />
+          <View style={styles.flashBannerDecor}>
+            <View style={styles.flashBannerCircle1} />
+            <View style={styles.flashBannerCircle2} />
+            <Ionicons name="pricetag" size={64} color="rgba(255,255,255,0.12)" style={{ position: 'absolute', right: 8 }} />
           </View>
-        </View>
-        <View style={styles.flashBannerDecor}>
-          <View style={styles.flashBannerCircle1} />
-          <View style={styles.flashBannerCircle2} />
-          <Ionicons name="pricetag" size={64} color="rgba(255,255,255,0.12)" style={{ position: 'absolute', right: 8 }} />
-        </View>
-      </LinearGradient>
-    </Pressable>
-  );
+        </LinearGradient>
+      </Pressable>
+    );
+  };
 
   const renderMiniProductGrid = () => {
     if (!miniGridProducts || miniGridProducts.length === 0) return null;
@@ -815,6 +842,16 @@ export default function HomeScreen() {
               </Pressable>
             ))}
           </ScrollView>
+          {displayBanners.length === 1 && (
+            <View pointerEvents="none" style={styles.heroBadgeOverlay}>
+              <View style={styles.heroBadge}>
+                <Ionicons name={displayBanners[0]?.link_type === 'sale' ? 'flash' : 'star'} size={11} color="#fff" />
+                <Text style={styles.heroBadgeText}>
+                  {displayBanners[0]?.badge_text || (displayBanners[0]?.link_type === 'sale' ? 'Promo Flash' : 'Release del giorno')}
+                </Text>
+              </View>
+            </View>
+          )}
           {displayBanners.length > 1 && (
             <View style={styles.dotsContainer}>
               {displayBanners.map((_: any, i: number) => (
@@ -1229,6 +1266,29 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     height: 6,
     borderRadius: 3,
     backgroundColor: '#fff',
+  },
+  heroBadgeOverlay: {
+    position: 'absolute',
+    top: 14,
+    left: 14,
+    zIndex: 10,
+  },
+  heroBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    borderRadius: 20,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.18)',
+  },
+  heroBadgeText: {
+    color: '#fff',
+    fontSize: 11,
+    fontFamily: 'Inter_600SemiBold',
+    letterSpacing: 0.3,
   },
   section: {
     marginBottom: 28,

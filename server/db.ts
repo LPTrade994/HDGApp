@@ -117,6 +117,14 @@ export async function initDatabase() {
         text: '',
         link: '',
       },
+      flash_offer_section: {
+        enabled: true,
+        title: 'Sconti Esclusivi',
+        subtitle: 'Prezzi tagliati su centinaia di titoli',
+        cta_text: 'Vedi tutte le offerte',
+        link_type: 'sale',
+        link_value: '',
+      },
     };
 
     for (const [key, value] of Object.entries(settingsDefaults)) {
