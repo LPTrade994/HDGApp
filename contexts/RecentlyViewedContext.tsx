@@ -15,6 +15,7 @@ interface RecentProduct {
   stock_status: string;
   images: any[];
   meta_data: any[];
+  categories?: { id: number; name: string; slug: string }[];
 }
 
 interface RecentlyViewedContextValue {
@@ -50,6 +51,7 @@ export function RecentlyViewedProvider({ children }: { children: ReactNode }) {
       stock_status: product.stock_status || 'instock',
       images: product.images || [],
       meta_data: product.meta_data || [],
+      categories: product.categories || [],
     };
 
     setRecentProducts((prev) => {

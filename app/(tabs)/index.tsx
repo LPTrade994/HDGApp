@@ -36,6 +36,16 @@ export default function HomeScreen() {
   const { itemCount } = useCart();
   const { recentProducts } = useRecentlyViewed();
   const [headerSearch, setHeaderSearch] = useState('');
+
+  const recentCategoryId = useMemo(() => {
+    for (const p of recentProducts.slice(0, 5)) {
+      const cats = (p as any).categories;
+      if (Array.isArray(cats) && cats.length > 0) {
+        return (cats[0].id as number);
+      }
+    }
+    return null;
+  }, [recentProducts]);
   const searchInputRef = useRef<TextInput>(null);
   const [searchBarVisible, setSearchBarVisible] = useState(false);
   const marqueeAnim = useRef(new Animated.Value(0)).current;
@@ -92,6 +102,12 @@ export default function HomeScreen() {
     queryFn: getQueryFn({ on401: 'throw' }),
   });
 
+  const recommendedQuery = useQuery<any>({
+    queryKey: [`/api/products?per_page=10&category=${recentCategoryId || 0}&orderby=popularity&order=desc`],
+    queryFn: getQueryFn({ on401: 'throw' }),
+    enabled: !!recentCategoryId,
+  });
+
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     await Promise.all([
@@ -101,9 +117,10 @@ export default function HomeScreen() {
       saleProductsQuery.refetch(),
       popularQuery.refetch(),
       backorderQuery.refetch(),
+      ...(recentCategoryId ? [recommendedQuery.refetch()] : []),
     ]);
     setRefreshing(false);
-  }, []);
+  }, [recentCategoryId]);
 
   const DEFAULT_HOME_SECTIONS = [
     { key: 'new', label: 'Novità', visible: true },
@@ -111,6 +128,7 @@ export default function HomeScreen() {
     { key: 'preorder', label: 'Pre-ordini', visible: true },
     { key: 'incoming', label: 'In arrivo', visible: true },
     { key: 'popular', label: 'Più venduti', visible: true },
+    { key: 'recommended', label: 'Consigliati per te', visible: true },
     { key: 'recent', label: 'Visti di recente', visible: true },
   ];
 
@@ -147,6 +165,63 @@ export default function HomeScreen() {
     });
     return { preorderProducts: preorder, inArrivoProducts: inArrivo };
   }, [allBackorderProducts]);
+
+  const recommendedRaw = recommendedQuery.data?.products || [];
+
+  const { dedupedNew, dedupedSale, dedupedPreorder, dedupedInArrivo, dedupedPopular, dedupedRecommended, miniGridProducts } = useMemo(() => {
+    const seenIds = new Set<number>();
+
+    const popInStock = popularProducts.filter((p: any) => p.stock_status !== 'outofstock');
+    const miniGrid = popInStock.slice(0, 4);
+    const miniGridIds = new Set(miniGrid.map((p: any) => p.id));
+
+    let dNew = [...newProducts];
+    let dSale = [...saleProducts];
+    let dPreorder = [...preorderProducts];
+    let dInArrivo = [...inArrivoProducts];
+    let dPop = popInStock.filter((p: any) => !miniGridIds.has(p.id));
+    let dRec = [...recommendedRaw];
+
+    for (const section of homeSections) {
+      if (!section.visible) continue;
+      switch (section.key) {
+        case 'new':
+          dNew = dNew.filter((p: any) => !seenIds.has(p.id));
+          dNew.forEach((p: any) => seenIds.add(p.id));
+          break;
+        case 'offers':
+          dSale = dSale.filter((p: any) => !seenIds.has(p.id));
+          dSale.forEach((p: any) => seenIds.add(p.id));
+          break;
+        case 'preorder':
+          dPreorder = dPreorder.filter((p: any) => !seenIds.has(p.id));
+          dPreorder.forEach((p: any) => seenIds.add(p.id));
+          break;
+        case 'incoming':
+          dInArrivo = dInArrivo.filter((p: any) => !seenIds.has(p.id));
+          dInArrivo.forEach((p: any) => seenIds.add(p.id));
+          break;
+        case 'popular':
+          dPop = dPop.filter((p: any) => !seenIds.has(p.id));
+          dPop.forEach((p: any) => seenIds.add(p.id));
+          break;
+        case 'recommended':
+          dRec = dRec.filter((p: any) => !seenIds.has(p.id));
+          dRec.forEach((p: any) => seenIds.add(p.id));
+          break;
+      }
+    }
+
+    return {
+      dedupedNew: dNew,
+      dedupedSale: dSale,
+      dedupedPreorder: dPreorder,
+      dedupedInArrivo: dInArrivo,
+      dedupedPopular: dPop,
+      dedupedRecommended: dRec,
+      miniGridProducts: miniGrid,
+    };
+  }, [newProducts, saleProducts, preorderProducts, inArrivoProducts, popularProducts, recommendedRaw, homeSections]);
 
   const shippingThreshold = appConfigQuery.data?.settings?.free_shipping_threshold?.value || 39.99;
 
@@ -316,6 +391,132 @@ export default function HomeScreen() {
     );
   };
 
+  const MACRO_GRID_ITEMS = [
+    { key: 'console', label: 'Console', icon: 'game-controller-outline', color: '#EE3124', bg: isDark ? 'rgba(238,49,36,0.14)' : 'rgba(238,49,36,0.10)' },
+    { key: 'accessori', label: 'Accessori', icon: 'headset-outline', color: '#4A9EFF', bg: isDark ? 'rgba(74,158,255,0.14)' : 'rgba(74,158,255,0.10)' },
+    { key: 'merchandising', label: 'Merch', icon: 'gift-outline', color: '#34C759', bg: isDark ? 'rgba(52,199,89,0.14)' : 'rgba(52,199,89,0.10)' },
+    { key: 'usato', label: 'Usato', icon: 'swap-horizontal-outline', color: '#FFB300', bg: isDark ? 'rgba(255,179,0,0.14)' : 'rgba(255,179,0,0.10)' },
+  ];
+
+  const renderMacroGrid = () => {
+    const tileW = (SCREEN_WIDTH - 16 * 2 - 10) / 2;
+    return (
+      <View style={styles.macroGridSection}>
+        <View style={styles.macroGridRow}>
+          {MACRO_GRID_ITEMS.map((item) => {
+            const found = allCategoriesRaw.find((c: any) =>
+              c.slug?.toLowerCase().includes(item.key) ||
+              c.name?.toLowerCase().includes(item.key === 'usato' ? 'usato' : item.key === 'merchandising' ? 'merch' : item.key)
+            );
+            return (
+              <Pressable
+                key={item.key}
+                style={({ pressed }) => [styles.macroTile, { width: tileW, backgroundColor: item.bg }, pressed && { opacity: 0.78 }]}
+                onPress={() => {
+                  if (found) {
+                    router.push({ pathname: '/(tabs)/search', params: { categoryId: String(found.id), categoryName: found.name } });
+                  } else {
+                    router.push({ pathname: '/(tabs)/search', params: { q: item.label } });
+                  }
+                }}
+              >
+                <View style={[styles.macroTileIconWrap, { backgroundColor: `${item.color}22` }]}>
+                  <Ionicons name={item.icon as any} size={26} color={item.color} />
+                </View>
+                <Text style={styles.macroTileLabel}>{item.label}</Text>
+                <Ionicons name="chevron-forward" size={14} color={colors.textTertiary} style={{ alignSelf: 'flex-end' }} />
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+    );
+  };
+
+  const renderFlashOfferBanner = () => (
+    <Pressable
+      style={({ pressed }) => [styles.flashBanner, pressed && { opacity: 0.88 }]}
+      onPress={() => router.push({ pathname: '/(tabs)/search', params: { onSale: 'true' } })}
+    >
+      <LinearGradient
+        colors={['#FF8C00', '#FF5E00', '#CC3A00']}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={styles.flashBannerGradient}
+      >
+        <View style={styles.flashBannerLeft}>
+          <View style={styles.flashBannerBadge}>
+            <Ionicons name="flash" size={12} color="#FF5E00" />
+            <Text style={styles.flashBannerBadgeText}>OFFERTA FLASH</Text>
+          </View>
+          <Text style={styles.flashBannerTitle}>Sconti Esclusivi</Text>
+          <Text style={styles.flashBannerSub}>Prezzi tagliati su centinaia di titoli</Text>
+          <View style={styles.flashBannerCTA}>
+            <Text style={styles.flashBannerCTAText}>Vedi tutte le offerte</Text>
+            <Ionicons name="arrow-forward" size={12} color="#FF5E00" />
+          </View>
+        </View>
+        <View style={styles.flashBannerDecor}>
+          <View style={styles.flashBannerCircle1} />
+          <View style={styles.flashBannerCircle2} />
+          <Ionicons name="pricetag" size={64} color="rgba(255,255,255,0.12)" style={{ position: 'absolute', right: 8 }} />
+        </View>
+      </LinearGradient>
+    </Pressable>
+  );
+
+  const renderMiniProductGrid = () => {
+    if (!miniGridProducts || miniGridProducts.length === 0) return null;
+    const products = miniGridProducts.slice(0, 4);
+    const tileW = (SCREEN_WIDTH - 16 * 2 - 10) / 2;
+    return (
+      <View style={styles.miniGridSection}>
+        <View style={styles.miniGridHeader}>
+          <View style={styles.sectionTitleRow}>
+            <Ionicons name="trophy-outline" size={20} color="#FFB300" />
+            <Text style={styles.sectionTitle}>I Più Venduti</Text>
+          </View>
+          <Pressable onPress={() => router.push({ pathname: '/(tabs)/search', params: { sort: 'popularity' } })} style={styles.seeAllBtn}>
+            <Text style={styles.seeAll}>Mostra tutto</Text>
+            <Ionicons name="chevron-forward" size={14} color={colors.textSecondary} />
+          </Pressable>
+        </View>
+        <View style={styles.miniGridContainer}>
+          {products.map((p: any) => {
+            const imageUrl = p.images?.[0]?.src || '';
+            const price = parseFloat(p.sale_price || p.price || '0');
+            const regularPrice = parseFloat(p.regular_price || '0');
+            const discount = regularPrice > 0 && p.on_sale ? Math.round((1 - price / regularPrice) * 100) : 0;
+            return (
+              <Pressable
+                key={p.id}
+                style={({ pressed }) => [styles.miniGridTile, { width: tileW }, pressed && { opacity: 0.82 }]}
+                onPress={() => router.push({ pathname: '/product/[id]', params: { id: String(p.id) } })}
+              >
+                <View style={styles.miniGridImageWrap}>
+                  {imageUrl ? (
+                    <Image source={{ uri: imageUrl }} style={styles.miniGridImage} contentFit="contain" transition={250} placeholder={{ blurhash: 'LKO2?U%2Tw=w]~RBVZRi};RPxuwH' }} />
+                  ) : (
+                    <Ionicons name="image-outline" size={28} color={colors.textTertiary} />
+                  )}
+                  {discount > 0 && (
+                    <View style={styles.miniGridBadge}>
+                      <Text style={styles.miniGridBadgeText}>-{discount}%</Text>
+                    </View>
+                  )}
+                </View>
+                <View style={styles.miniGridInfo}>
+                  <Text style={styles.miniGridName} numberOfLines={2}>{p.name}</Text>
+                  <Text style={[styles.miniGridPrice, p.on_sale && { color: colors.accent }]}>{price.toFixed(2)} €</Text>
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+    );
+  };
+
   const renderProductSection = (
     title: string,
     products: any[],
@@ -390,33 +591,40 @@ export default function HomeScreen() {
     switch (key) {
       case 'new':
         return renderProductSection(
-          'Novità', newProducts, newProductsQuery.isLoading || refreshing,
+          'Novità', dedupedNew, newProductsQuery.isLoading || refreshing,
           () => router.push({ pathname: '/(tabs)/search', params: { sort: 'date' } }),
           { badge: 'NEW', badgeColor: colors.accent, gradientColors: isDark ? ['rgba(238,49,36,0.22)', 'rgba(238,49,36,0.05)'] : ['rgba(204,0,0,0.12)', 'rgba(204,0,0,0.03)'], borderAccent: isDark ? 'rgba(238,49,36,0.35)' : 'rgba(204,0,0,0.25)' }
         );
       case 'offers':
         return renderProductSection(
-          'Offerte', saleProducts, saleProductsQuery.isLoading || refreshing,
+          'Offerte', dedupedSale, saleProductsQuery.isLoading || refreshing,
           () => router.push({ pathname: '/(tabs)/search', params: { onSale: 'true' } }),
           { icon: 'flash', iconColor: '#FFB300', gradientColors: ['rgba(255,179,0,0.22)', 'rgba(255,152,0,0.05)'], borderAccent: 'rgba(255,179,0,0.35)' }
         );
       case 'preorder':
         return renderProductSection(
-          'Pre-ordini', preorderProducts, backorderQuery.isLoading || refreshing,
+          'Pre-ordini', dedupedPreorder, backorderQuery.isLoading || refreshing,
           () => router.push({ pathname: '/(tabs)/search', params: { stockStatus: 'onbackorder' } }),
           { icon: 'calendar-outline', iconColor: '#B388FF', subtitle: 'Prenota ora, ricevi al lancio', gradientColors: ['rgba(149,117,255,0.22)', 'rgba(149,117,255,0.05)'], borderAccent: 'rgba(149,117,255,0.35)' }
         );
       case 'incoming':
         return renderProductSection(
-          'In arrivo', inArrivoProducts, backorderQuery.isLoading || refreshing,
+          'In arrivo', dedupedInArrivo, backorderQuery.isLoading || refreshing,
           () => router.push({ pathname: '/(tabs)/search', params: { stockStatus: 'onbackorder' } }),
           { icon: 'rocket-outline', iconColor: '#4A9EFF', subtitle: 'Prezzi speciali su ordini anticipati', gradientColors: ['rgba(74,158,255,0.22)', 'rgba(74,158,255,0.05)'], borderAccent: 'rgba(74,158,255,0.35)' }
         );
       case 'popular':
         return renderProductSection(
-          'Più venduti', popularProducts, popularQuery.isLoading || refreshing,
+          'Più venduti', dedupedPopular, popularQuery.isLoading || refreshing,
           () => router.push({ pathname: '/(tabs)/search', params: { sort: 'popularity' } }),
           { icon: 'trending-up', iconColor: '#34C759', gradientColors: ['rgba(52,199,89,0.22)', 'rgba(52,199,89,0.05)'], borderAccent: 'rgba(52,199,89,0.35)' }
+        );
+      case 'recommended':
+        if (!recentCategoryId || (!recommendedQuery.isLoading && dedupedRecommended.length === 0)) return null;
+        return renderProductSection(
+          'Consigliati per te', dedupedRecommended, recommendedQuery.isLoading || refreshing,
+          () => router.push({ pathname: '/(tabs)/search', params: { sort: 'popularity' } }),
+          { icon: 'sparkles-outline', iconColor: '#A78BFF', subtitle: 'Basato sui tuoi interessi', gradientColors: ['rgba(167,139,255,0.22)', 'rgba(167,139,255,0.05)'], borderAccent: 'rgba(167,139,255,0.35)' }
         );
       case 'recent':
         if (recentProducts.length === 0) return null;
@@ -649,6 +857,8 @@ export default function HomeScreen() {
           </ScrollView>
         </View>
 
+        {renderMacroGrid()}
+
         {renderBrandMarquee()}
 
         {homeSections.map((section) =>
@@ -656,6 +866,8 @@ export default function HomeScreen() {
             <View key={section.key}>
               {renderSectionByKey(section.key)}
               {section.key === 'new' && renderFeaturedCollectionCard()}
+              {section.key === 'offers' && renderFlashOfferBanner()}
+              {section.key === 'incoming' && renderMiniProductGrid()}
             </View>
           ) : null
         )}
@@ -1463,5 +1675,195 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     color: colors.textSecondary,
     letterSpacing: 0.5,
     flexShrink: 0,
+  },
+  macroGridSection: {
+    marginHorizontal: 16,
+    marginBottom: 28,
+  },
+  macroGridRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  macroTile: {
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
+    overflow: 'hidden',
+  },
+  macroTileIconWrap: {
+    width: 46,
+    height: 46,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  macroTileLabel: {
+    flex: 1,
+    fontSize: 14,
+    fontFamily: 'Inter_600SemiBold',
+    color: colors.text,
+  },
+  flashBanner: {
+    marginHorizontal: 16,
+    marginBottom: 28,
+    borderRadius: 20,
+    overflow: 'hidden',
+  },
+  flashBannerGradient: {
+    flexDirection: 'row',
+    paddingHorizontal: 20,
+    paddingVertical: 18,
+    minHeight: 110,
+    borderRadius: 20,
+    overflow: 'hidden',
+  },
+  flashBannerLeft: {
+    flex: 1,
+    gap: 5,
+    zIndex: 2,
+  },
+  flashBannerBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255,255,255,0.95)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+    alignSelf: 'flex-start',
+    gap: 4,
+    marginBottom: 2,
+  },
+  flashBannerBadgeText: {
+    fontSize: 9,
+    fontFamily: 'Inter_700Bold',
+    color: '#FF5E00',
+    letterSpacing: 1.2,
+    textTransform: 'uppercase',
+  },
+  flashBannerTitle: {
+    fontSize: 22,
+    fontFamily: 'Inter_700Bold',
+    color: '#FFFFFF',
+    lineHeight: 26,
+  },
+  flashBannerSub: {
+    fontSize: 12,
+    fontFamily: 'Inter_400Regular',
+    color: 'rgba(255,255,255,0.75)',
+  },
+  flashBannerCTA: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+    alignSelf: 'flex-start',
+    gap: 4,
+    marginTop: 6,
+  },
+  flashBannerCTAText: {
+    fontSize: 12,
+    fontFamily: 'Inter_700Bold',
+    color: '#FF5E00',
+  },
+  flashBannerDecor: {
+    position: 'absolute',
+    right: 0,
+    top: 0,
+    bottom: 0,
+    width: 110,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  flashBannerCircle1: {
+    position: 'absolute',
+    width: 110,
+    height: 110,
+    borderRadius: 55,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    right: -30,
+    top: -20,
+  },
+  flashBannerCircle2: {
+    position: 'absolute',
+    width: 70,
+    height: 70,
+    borderRadius: 35,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    right: 20,
+    bottom: -10,
+  },
+  miniGridSection: {
+    marginHorizontal: 16,
+    marginBottom: 28,
+  },
+  miniGridHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  miniGridContainer: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  miniGridTile: {
+    backgroundColor: colors.card,
+    borderRadius: 16,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: colors.borderLight,
+  },
+  miniGridImageWrap: {
+    height: 110,
+    backgroundColor: colors.inputBg,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  miniGridImage: {
+    width: '100%',
+    height: '100%',
+  },
+  miniGridBadge: {
+    position: 'absolute',
+    top: 8,
+    left: 8,
+    backgroundColor: colors.accent,
+    paddingHorizontal: 6,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  miniGridBadgeText: {
+    color: '#fff',
+    fontSize: 10,
+    fontFamily: 'Inter_700Bold',
+  },
+  miniGridInfo: {
+    paddingHorizontal: 10,
+    paddingTop: 8,
+    paddingBottom: 10,
+    gap: 4,
+  },
+  miniGridName: {
+    fontSize: 12,
+    fontFamily: 'Inter_500Medium',
+    color: colors.text,
+    lineHeight: 16,
+  },
+  miniGridPrice: {
+    fontSize: 15,
+    fontFamily: 'Inter_700Bold',
+    color: colors.text,
   },
 });
