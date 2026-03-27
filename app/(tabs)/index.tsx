@@ -37,23 +37,22 @@ export default function HomeScreen() {
   const { recentProducts } = useRecentlyViewed();
   const [headerSearch, setHeaderSearch] = useState('');
 
-  const recentCategoryId = useMemo(() => {
+  const recentCategoryIds = useMemo(() => {
     const catCounts = new Map<number, number>();
     for (const p of recentProducts.slice(0, 5)) {
-      const cats = (p as any).categories;
+      const cats = (p as any).categories as Array<{ id: number; name: string }> | undefined;
       if (Array.isArray(cats)) {
-        cats.forEach((c: any) => {
+        cats.forEach((c) => {
           if (c?.id) catCounts.set(c.id, (catCounts.get(c.id) || 0) + 1);
         });
       }
     }
     if (catCounts.size === 0) return null;
-    let bestId: number | null = null;
-    let bestCount = 0;
-    catCounts.forEach((count, id) => {
-      if (count > bestCount) { bestCount = count; bestId = id; }
-    });
-    return bestId;
+    const sorted = Array.from(catCounts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 3)
+      .map(([id]) => id);
+    return sorted;
   }, [recentProducts]);
   const searchInputRef = useRef<TextInput>(null);
   const [searchBarVisible, setSearchBarVisible] = useState(false);
@@ -112,9 +111,9 @@ export default function HomeScreen() {
   });
 
   const recommendedQuery = useQuery<any>({
-    queryKey: [`/api/products?per_page=10&category=${recentCategoryId || 0}&orderby=popularity&order=desc`],
+    queryKey: [`/api/products?per_page=12&categories=${recentCategoryIds ? recentCategoryIds.join(',') : '0'}&orderby=popularity&order=desc`],
     queryFn: getQueryFn({ on401: 'throw' }),
-    enabled: !!recentCategoryId,
+    enabled: !!recentCategoryIds && recentCategoryIds.length > 0,
   });
 
   const onRefresh = useCallback(async () => {
@@ -126,10 +125,10 @@ export default function HomeScreen() {
       saleProductsQuery.refetch(),
       popularQuery.refetch(),
       backorderQuery.refetch(),
-      ...(recentCategoryId ? [recommendedQuery.refetch()] : []),
+      ...(recentCategoryIds ? [recommendedQuery.refetch()] : []),
     ]);
     setRefreshing(false);
-  }, [recentCategoryId]);
+  }, [recentCategoryIds]);
 
   const DEFAULT_HOME_SECTIONS = [
     { key: 'new', label: 'Novità', visible: true },
@@ -647,7 +646,7 @@ export default function HomeScreen() {
           { icon: 'trending-up', iconColor: '#34C759', gradientColors: ['rgba(52,199,89,0.22)', 'rgba(52,199,89,0.05)'], borderAccent: 'rgba(52,199,89,0.35)' }
         );
       case 'recommended':
-        if (!recentCategoryId || (!recommendedQuery.isLoading && dedupedRecommended.length === 0)) return null;
+        if (!recentCategoryIds || (!recommendedQuery.isLoading && dedupedRecommended.length === 0)) return null;
         return renderProductSection(
           'Consigliati per te', dedupedRecommended, recommendedQuery.isLoading || refreshing,
           () => router.push({ pathname: '/(tabs)/search', params: { sort: 'popularity' } }),

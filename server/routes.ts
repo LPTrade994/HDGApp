@@ -94,6 +94,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (stockFilter && !stockFilter.includes(',')) {
         params.stock_status = stockFilter;
       }
+      const categoriesParam = req.query.categories as string | undefined;
+      if (categoriesParam) {
+        const catIds = categoriesParam.split(',').map(s => s.trim()).filter(Boolean).slice(0, 3);
+        const perCat = Math.ceil(parseInt(params.per_page) / catIds.length);
+        const results = await Promise.all(
+          catIds.map(catId => wcFetch("/products", { ...params, category: catId, per_page: String(perCat) }))
+        );
+        const seen = new Set<number>();
+        const merged: any[] = [];
+        for (const r of results) {
+          for (const p of r.data) {
+            if (!seen.has(p.id)) { seen.add(p.id); merged.push(p); }
+          }
+        }
+        if (stockFilter && stockFilter.includes(',')) {
+          const allowedStatuses = stockFilter.split(',');
+          return res.json({ products: merged.filter((p: any) => allowedStatuses.includes(p.stock_status)), totalPages: 1, total: merged.length });
+        }
+        return res.json({ products: merged, totalPages: 1, total: merged.length });
+      }
       const result = await wcFetch("/products", params);
       let products = result.data;
       if (stockFilter && stockFilter.includes(',')) {
