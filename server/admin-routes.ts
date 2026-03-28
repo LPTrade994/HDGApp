@@ -828,19 +828,8 @@ export function registerAdminRoutes(app: Express) {
     }
   });
 
-  app.put('/api/admin/home-sections', requireAdmin, async (req: Request, res: Response) => {
-    try {
-      const sections = req.body;
-      if (!Array.isArray(sections)) return res.status(400).json({ error: 'Array richiesto' });
-      await pool.query(
-        `INSERT INTO app_settings (key, value, updated_at) VALUES ('home_sections', $1, NOW())
-         ON CONFLICT (key) DO UPDATE SET value = $1, updated_at = NOW()`,
-        [JSON.stringify(sections)]
-      );
-      res.json({ success: true });
-    } catch (error: any) {
-      res.status(500).json({ error: error.message });
-    }
+  app.put('/api/admin/home-sections', requireAdmin, (_req: Request, res: Response) => {
+    res.status(410).json({ error: 'Deprecato: usa PUT /api/admin/home-blocks per gestire la homepage.' });
   });
 
   // ---- HOME BLOCKS ----
