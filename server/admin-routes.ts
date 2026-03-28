@@ -567,15 +567,6 @@ export function registerAdminRoutes(app: Express) {
   });
 
   // ---- PUBLIC APP CONFIG ENDPOINTS ----
-  const DEFAULT_HOME_SECTIONS_CONFIG = [
-    { key: 'new', label: 'Novità', visible: true },
-    { key: 'offers', label: 'Offerte', visible: true },
-    { key: 'preorder', label: 'Pre-ordini', visible: true },
-    { key: 'incoming', label: 'In arrivo', visible: true },
-    { key: 'popular', label: 'Più venduti', visible: true },
-    { key: 'recent', label: 'Visti di recente', visible: true },
-  ];
-
   app.get('/api/app-config', async (_req: Request, res: Response) => {
     try {
       const [banners, settings, faq, featuredCats] = await Promise.all([
@@ -798,15 +789,10 @@ export function registerAdminRoutes(app: Express) {
     }
   });
 
-  // ---- HOME SECTIONS ----
-  const DEFAULT_HOME_SECTIONS = [
-    { key: 'new', label: 'Novità', visible: true },
-    { key: 'offers', label: 'Offerte', visible: true },
-    { key: 'preorder', label: 'Pre-ordini', visible: true },
-    { key: 'incoming', label: 'In arrivo', visible: true },
-    { key: 'popular', label: 'Più venduti', visible: true },
-    { key: 'recent', label: 'Visti di recente', visible: true },
-  ];
+  // ---- HOME SECTIONS (derived from home_blocks) ----
+  const DEFAULT_HOME_SECTIONS = DEFAULT_HOME_BLOCKS_CONFIG
+    .filter((b: any) => b.type === 'product_carousel')
+    .map((b: any) => ({ key: b.key, label: b.label, visible: b.visible }));
 
   app.get('/api/admin/home-sections', requireAdmin, async (_req: Request, res: Response) => {
     try {
