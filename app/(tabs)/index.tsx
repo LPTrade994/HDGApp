@@ -130,19 +130,67 @@ export default function HomeScreen() {
     setRefreshing(false);
   }, [recentCategoryIds]);
 
-  const DEFAULT_HOME_SECTIONS = [
-    { key: 'new', label: 'Novità', visible: true },
-    { key: 'offers', label: 'Offerte', visible: true },
-    { key: 'preorder', label: 'Pre-ordini', visible: true },
-    { key: 'incoming', label: 'In arrivo', visible: true },
-    { key: 'popular', label: 'Più venduti', visible: true },
-    { key: 'recommended', label: 'Consigliati per te', visible: true },
-    { key: 'recent', label: 'Visti di recente', visible: true },
+  const DEFAULT_HOME_BLOCKS: any[] = [
+    { key: 'hero', type: 'hero', label: 'Hero Banner', visible: true, core: true, config: {} },
+    { key: 'shipping_strip', type: 'shipping_strip', label: 'Barra Spedizione', visible: true, core: true, config: {} },
+    { key: 'usp_strip', type: 'usp_strip', label: 'Proposte di Valore', visible: true, core: true, config: {
+      items: [
+        { icon: 'flash-outline', color: '#FFB300', title: 'Spedizione Rapida', sub: 'Consegna in 24/48h' },
+        { icon: 'refresh-circle-outline', color: '#34C759', title: 'Reso Gratuito', sub: 'Entro 30 giorni' },
+        { icon: 'shield-checkmark-outline', color: '#4A9EFF', title: 'Pagamenti Sicuri', sub: 'Stripe, PayPal & altro' },
+      ]
+    }},
+    { key: 'category_pills', type: 'category_pills', label: 'Categorie', visible: true, core: true, config: {} },
+    { key: 'macro_grid', type: 'macro_grid', label: 'Griglia Macro-Categorie', visible: true, core: true, config: {
+      tiles: [
+        { key: 'console', label: 'Console', icon: 'game-controller-outline', color: '#EE3124', category_key: 'console' },
+        { key: 'accessori', label: 'Accessori', icon: 'headset-outline', color: '#4A9EFF', category_key: 'accessori' },
+        { key: 'merchandising', label: 'Merch', icon: 'gift-outline', color: '#34C759', category_key: 'merchandising' },
+        { key: 'usato', label: 'Usato', icon: 'swap-horizontal-outline', color: '#FFB300', category_key: 'usato' },
+      ]
+    }},
+    { key: 'brand_marquee', type: 'brand_marquee', label: 'Brand Marquee', visible: true, core: true, config: {} },
+    { key: 'new', type: 'product_carousel', label: 'Novità', visible: true, core: true, config: { carousel_key: 'new' } },
+    { key: 'featured_collection', type: 'featured_collection', label: 'Collezione in Evidenza', visible: true, core: true, config: {
+      badge: 'SELEZIONE DEL MESE',
+      title: 'Gioca al Massimo Livello',
+      subtitle: 'Console, accessori e giochi premium',
+      cta_text: 'Esplora ora',
+      link_type: 'sale',
+      link_value: '',
+    }},
+    { key: 'offers', type: 'product_carousel', label: 'Offerte', visible: true, core: true, config: { carousel_key: 'offers' } },
+    { key: 'flash_offer', type: 'flash_offer', label: 'Banner Offerta Flash', visible: true, core: true, config: {
+      title: 'Sconti Esclusivi',
+      subtitle: 'Prezzi tagliati su centinaia di titoli',
+      cta_text: 'Vedi tutte le offerte',
+      link_type: 'sale',
+      link_value: '',
+    }},
+    { key: 'preorder', type: 'product_carousel', label: 'Pre-ordini', visible: true, core: true, config: { carousel_key: 'preorder' } },
+    { key: 'incoming', type: 'product_carousel', label: 'In arrivo', visible: true, core: true, config: { carousel_key: 'incoming' } },
+    { key: 'mini_product_grid', type: 'mini_product_grid', label: 'Mini Griglia Prodotti', visible: true, core: true, config: {} },
+    { key: 'popular', type: 'product_carousel', label: 'Più Venduti', visible: true, core: true, config: { carousel_key: 'popular' } },
+    { key: 'recommended', type: 'product_carousel', label: 'Consigliati per te', visible: true, core: true, config: { carousel_key: 'recommended' } },
+    { key: 'recent', type: 'product_carousel', label: 'Visti di Recente', visible: true, core: true, config: { carousel_key: 'recent' } },
   ];
 
+  const homeBlocks: any[] = useMemo(() => {
+    const hb = appConfigQuery.data?.home_blocks;
+    if (Array.isArray(hb) && hb.length > 0) return hb;
+    const hs = appConfigQuery.data?.home_sections;
+    if (Array.isArray(hs) && hs.length > 0) {
+      const sectionMap = new Map(hs.map((s: any) => [s.key, s]));
+      return DEFAULT_HOME_BLOCKS.map((block: any) => {
+        if (block.type !== 'product_carousel') return block;
+        const section = sectionMap.get(block.key);
+        return section ? { ...block, visible: section.visible } : block;
+      });
+    }
+    return DEFAULT_HOME_BLOCKS;
+  }, [appConfigQuery.data]);
+
   const banners = appConfigQuery.data?.banners || [];
-  const homeSections: { key: string; label: string; visible: boolean }[] =
-    appConfigQuery.data?.home_sections || DEFAULT_HOME_SECTIONS;
   const featuredCategories = appConfigQuery.data?.featured_categories || [];
   const allCategoriesRaw = categoriesQuery.data || [];
   const allCategories = allCategoriesRaw.filter((c: any) => c.parent === 0);
@@ -190,9 +238,10 @@ export default function HomeScreen() {
     let dPop = popInStock.filter((p: any) => !miniGridIds.has(p.id));
     let dRec = [...recommendedRaw];
 
-    for (const section of homeSections) {
-      if (!section.visible) continue;
-      switch (section.key) {
+    for (const block of homeBlocks) {
+      if (!block.visible) continue;
+      if (block.type !== 'product_carousel') continue;
+      switch (block.key) {
         case 'new':
           dNew = dNew.filter((p: any) => !seenIds.has(p.id));
           dNew.forEach((p: any) => seenIds.add(p.id));
@@ -229,7 +278,7 @@ export default function HomeScreen() {
       dedupedRecommended: dRec,
       miniGridProducts: miniGrid,
     };
-  }, [newProducts, saleProducts, preorderProducts, inArrivoProducts, popularProducts, recommendedRaw, homeSections]);
+  }, [newProducts, saleProducts, preorderProducts, inArrivoProducts, popularProducts, recommendedRaw, homeBlocks]);
 
   const shippingThreshold = appConfigQuery.data?.settings?.free_shipping_threshold?.value || 39.99;
 
@@ -287,15 +336,15 @@ export default function HomeScreen() {
 
   const MARQUEE_TEXT = 'HDGaming.it  ·  Videogiochi & Console  ·  Spedizione Rapida  ·  Prezzi Competitivi  ·  Pre-ordini Garantiti  ·  Reso Gratuito 30gg  ·  Assistenza Dedicata  ·  ';
 
-  const renderUSPStrip = () => {
-    const items = [
+  const renderUSPStrip = (cfg?: any) => {
+    const items = (cfg?.items && Array.isArray(cfg.items) && cfg.items.length > 0) ? cfg.items : [
       { icon: 'flash-outline', color: '#FFB300', title: 'Spedizione Rapida', sub: 'Consegna in 24/48h' },
       { icon: 'refresh-circle-outline', color: '#34C759', title: 'Reso Gratuito', sub: 'Entro 30 giorni' },
       { icon: 'shield-checkmark-outline', color: '#4A9EFF', title: 'Pagamenti Sicuri', sub: 'Stripe, PayPal & altro' },
     ];
     return (
       <View style={styles.uspStrip}>
-        {items.map((item, i) => (
+        {(items as any[]).map((item: any, i: number) => (
           <View key={i} style={[styles.uspCard, i < items.length - 1 && styles.uspCardBorder]}>
             <View style={[styles.uspIconWrap, { backgroundColor: `${item.color}18` }]}>
               <Ionicons name={item.icon as any} size={20} color={item.color} />
@@ -310,10 +359,26 @@ export default function HomeScreen() {
     );
   };
 
-  const renderFeaturedCollectionCard = () => (
+  const renderFeaturedCollectionCard = (cfg?: any) => {
+    const badge = cfg?.badge || 'SELEZIONE DEL MESE';
+    const title = cfg?.title || 'Gioca al\nMassimo Livello';
+    const subtitle = cfg?.subtitle || 'Console, accessori e giochi premium';
+    const ctaText = cfg?.cta_text || 'Esplora ora';
+    const linkType = cfg?.link_type || 'sale';
+    const linkValue = cfg?.link_value || '';
+    const handlePress = () => {
+      if (linkType === 'category' && linkValue) {
+        router.push({ pathname: '/(tabs)/search', params: { categoryId: linkValue } });
+      } else if (linkType === 'product' && linkValue) {
+        router.push({ pathname: '/product/[id]', params: { id: linkValue } });
+      } else {
+        router.push({ pathname: '/(tabs)/search', params: { onSale: 'true' } });
+      }
+    };
+    return (
     <Pressable
       style={({ pressed }) => [styles.featuredCard, pressed && { opacity: 0.88 }]}
-      onPress={() => router.push({ pathname: '/(tabs)/search', params: { onSale: 'true' } })}
+      onPress={handlePress}
     >
       <View style={styles.featuredCardBg}>
         <Svg style={StyleSheet.absoluteFillObject as any} width="100%" height="100%">
@@ -336,12 +401,12 @@ export default function HomeScreen() {
           <View style={styles.featuredCardContent}>
             <View style={styles.featuredCardBadge}>
               <Ionicons name="game-controller-outline" size={11} color="#EE3124" />
-              <Text style={styles.featuredCardBadgeText}>SELEZIONE DEL MESE</Text>
+              <Text style={styles.featuredCardBadgeText}>{badge}</Text>
             </View>
-            <Text style={styles.featuredCardTitle}>{"Gioca al\nMassimo Livello"}</Text>
-            <Text style={styles.featuredCardSub}>Console, accessori e giochi premium</Text>
+            <Text style={styles.featuredCardTitle}>{title}</Text>
+            <Text style={styles.featuredCardSub}>{subtitle}</Text>
             <View style={styles.featuredCardCTA}>
-              <Text style={styles.featuredCardCTAText}>Esplora ora</Text>
+              <Text style={styles.featuredCardCTAText}>{ctaText}</Text>
               <Ionicons name="arrow-forward" size={13} color="#000" />
             </View>
           </View>
@@ -353,7 +418,8 @@ export default function HomeScreen() {
         </View>
       </View>
     </Pressable>
-  );
+    );
+  };
 
   const renderBrandMarquee = () => (
     <View style={styles.marqueeContainer}>
@@ -399,27 +465,30 @@ export default function HomeScreen() {
     );
   };
 
-  const MACRO_GRID_ITEMS = [
-    { key: 'console', label: 'Console', icon: 'game-controller-outline', color: '#EE3124', bg: isDark ? 'rgba(238,49,36,0.14)' : 'rgba(238,49,36,0.10)' },
-    { key: 'accessori', label: 'Accessori', icon: 'headset-outline', color: '#4A9EFF', bg: isDark ? 'rgba(74,158,255,0.14)' : 'rgba(74,158,255,0.10)' },
-    { key: 'merchandising', label: 'Merch', icon: 'gift-outline', color: '#34C759', bg: isDark ? 'rgba(52,199,89,0.14)' : 'rgba(52,199,89,0.10)' },
-    { key: 'usato', label: 'Usato', icon: 'swap-horizontal-outline', color: '#FFB300', bg: isDark ? 'rgba(255,179,0,0.14)' : 'rgba(255,179,0,0.10)' },
-  ];
-
-  const renderMacroGrid = () => {
+  const renderMacroGrid = (cfg?: any) => {
     const tileW = (SCREEN_WIDTH - 16 * 2 - 10) / 2;
+    const DEFAULT_TILES = [
+      { key: 'console', label: 'Console', icon: 'game-controller-outline', color: '#EE3124', category_key: 'console' },
+      { key: 'accessori', label: 'Accessori', icon: 'headset-outline', color: '#4A9EFF', category_key: 'accessori' },
+      { key: 'merchandising', label: 'Merch', icon: 'gift-outline', color: '#34C759', category_key: 'merchandising' },
+      { key: 'usato', label: 'Usato', icon: 'swap-horizontal-outline', color: '#FFB300', category_key: 'usato' },
+    ];
+    const tiles = (cfg?.tiles && Array.isArray(cfg.tiles) && cfg.tiles.length > 0) ? cfg.tiles : DEFAULT_TILES;
     return (
       <View style={styles.macroGridSection}>
         <View style={styles.macroGridRow}>
-          {MACRO_GRID_ITEMS.map((item) => {
+          {tiles.map((item: any) => {
+            const itemColor: string = item.color || '#EE3124';
+            const bgColor = isDark ? `${itemColor}24` : `${itemColor}1A`;
+            const searchKey = item.category_key || item.key;
             const found = allCategoriesRaw.find((c: any) =>
-              c.slug?.toLowerCase().includes(item.key) ||
-              c.name?.toLowerCase().includes(item.key === 'usato' ? 'usato' : item.key === 'merchandising' ? 'merch' : item.key)
+              c.slug?.toLowerCase().includes(searchKey) ||
+              c.name?.toLowerCase().includes(searchKey === 'usato' ? 'usato' : searchKey === 'merchandising' ? 'merch' : searchKey)
             );
             return (
               <Pressable
                 key={item.key}
-                style={({ pressed }) => [styles.macroTile, { width: tileW, backgroundColor: item.bg }, pressed && { opacity: 0.78 }]}
+                style={({ pressed }) => [styles.macroTile, { width: tileW, backgroundColor: bgColor }, pressed && { opacity: 0.78 }]}
                 onPress={() => {
                   if (found) {
                     router.push({ pathname: '/(tabs)/search', params: { categoryId: String(found.id), categoryName: found.name } });
@@ -428,8 +497,8 @@ export default function HomeScreen() {
                   }
                 }}
               >
-                <View style={[styles.macroTileIconWrap, { backgroundColor: `${item.color}22` }]}>
-                  <Ionicons name={item.icon as any} size={26} color={item.color} />
+                <View style={[styles.macroTileIconWrap, { backgroundColor: `${itemColor}22` }]}>
+                  <Ionicons name={item.icon as any} size={26} color={itemColor} />
                 </View>
                 <Text style={styles.macroTileLabel}>{item.label}</Text>
                 <Ionicons name="chevron-forward" size={14} color={colors.textTertiary} style={{ alignSelf: 'flex-end' }} />
@@ -441,14 +510,14 @@ export default function HomeScreen() {
     );
   };
 
-  const renderFlashOfferBanner = () => {
-    const cfg = appConfigQuery.data?.settings?.flash_offer_section;
-    if (cfg?.enabled === false) return null;
-    const title = cfg?.title || 'Sconti Esclusivi';
-    const subtitle = cfg?.subtitle || 'Prezzi tagliati su centinaia di titoli';
-    const ctaText = cfg?.cta_text || 'Vedi tutte le offerte';
-    const linkType: string = cfg?.link_type || 'sale';
-    const linkValue: string = cfg?.link_value || '';
+  const renderFlashOfferBanner = (cfg?: any) => {
+    const resolvedCfg = cfg || appConfigQuery.data?.settings?.flash_offer_section;
+    if (resolvedCfg?.enabled === false) return null;
+    const title = resolvedCfg?.title || 'Sconti Esclusivi';
+    const subtitle = resolvedCfg?.subtitle || 'Prezzi tagliati su centinaia di titoli';
+    const ctaText = resolvedCfg?.cta_text || 'Vedi tutte le offerte';
+    const linkType: string = resolvedCfg?.link_type || 'sale';
+    const linkValue: string = resolvedCfg?.link_value || '';
     const handlePress = () => {
       if (linkType === 'category' && linkValue) {
         router.push({ pathname: '/(tabs)/search', params: { categoryId: linkValue } });
@@ -688,6 +757,183 @@ export default function HomeScreen() {
     }
   };
 
+  const renderCustomPromoCard = (cfg: any) => {
+    if (!cfg) return null;
+    const promoTitle = cfg.title || 'Promo Speciale';
+    const promoSubtitle = cfg.subtitle || '';
+    const promoCta = cfg.cta_text || 'Scopri';
+    const promoLinkType: string = cfg.link_type || 'sale';
+    const promoLinkValue: string = cfg.link_value || '';
+    const gradStart: string = cfg.gradient_start || '#EE3124';
+    const gradEnd: string = cfg.gradient_end || '#CC0000';
+    const handlePromoPress = () => {
+      if (promoLinkType === 'category' && promoLinkValue) {
+        router.push({ pathname: '/(tabs)/search', params: { categoryId: promoLinkValue } });
+      } else if (promoLinkType === 'product' && promoLinkValue) {
+        router.push({ pathname: '/product/[id]', params: { id: promoLinkValue } });
+      } else {
+        router.push({ pathname: '/(tabs)/search', params: { onSale: 'true' } });
+      }
+    };
+    return (
+      <Pressable
+        style={({ pressed }) => [styles.flashBanner, pressed && { opacity: 0.88 }]}
+        onPress={handlePromoPress}
+      >
+        <LinearGradient
+          colors={[gradStart, gradEnd]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.flashBannerGradient}
+        >
+          <View style={styles.flashBannerLeft}>
+            <Text style={styles.flashBannerTitle}>{promoTitle}</Text>
+            {!!promoSubtitle && <Text style={styles.flashBannerSub}>{promoSubtitle}</Text>}
+            <View style={styles.flashBannerCTA}>
+              <Text style={styles.flashBannerCTAText}>{promoCta}</Text>
+              <Ionicons name="arrow-forward" size={12} color="rgba(255,255,255,0.7)" />
+            </View>
+          </View>
+          <View style={styles.flashBannerDecor}>
+            <View style={styles.flashBannerCircle1} />
+            <View style={styles.flashBannerCircle2} />
+            <Ionicons name="star" size={64} color="rgba(255,255,255,0.10)" style={{ position: 'absolute', right: 8 }} />
+          </View>
+        </LinearGradient>
+      </Pressable>
+    );
+  };
+
+  const renderHeroSection = () => (
+    <View style={styles.heroBanner}>
+      {appConfigQuery.isLoading ? (
+        <HomeBannerSkeleton />
+      ) : (
+        <>
+          <ScrollView
+            ref={bannerScrollRef}
+            horizontal
+            pagingEnabled
+            showsHorizontalScrollIndicator={false}
+            onMomentumScrollEnd={(e) => {
+              const index = Math.round(e.nativeEvent.contentOffset.x / BANNER_WIDTH);
+              setActiveBanner(index);
+            }}
+            scrollEventThrottle={16}
+          >
+            {displayBanners.map((banner: any, i: number) => (
+              <Pressable
+                key={banner.id || i}
+                style={{ width: BANNER_WIDTH }}
+                onPress={() => banner.id !== 'default' ? handleBannerPress(banner) : router.push('/(tabs)/search')}
+              >
+                {banner.image_url ? (
+                  <View style={styles.heroImageWrap}>
+                    <Image source={{ uri: banner.image_url }} style={styles.heroImage} contentFit="cover" placeholder={{ blurhash: 'LKO2?U%2Tw=w]~RBVZRi};RPxuwH' }} />
+                    <LinearGradient
+                      colors={['transparent', 'rgba(0,0,0,0.90)']}
+                      style={styles.heroImageOverlay}
+                    >
+                      <Text style={styles.heroTag}>{banner.title}</Text>
+                      {banner.subtitle ? <Text style={styles.heroSubtitle}>{banner.subtitle}</Text> : null}
+                      <View style={styles.heroBtn}>
+                        <Text style={styles.heroBtnText}>{banner.button_text || 'Scopri'}</Text>
+                        <Ionicons name="arrow-forward" size={14} color="#000" />
+                      </View>
+                    </LinearGradient>
+                  </View>
+                ) : (
+                  <LinearGradient
+                    colors={[colors.accent, colors.accentDark, '#000']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={styles.heroGradient}
+                  >
+                    <View style={styles.heroContent}>
+                      <Text style={styles.heroTag}>{banner.title}</Text>
+                      <Text style={styles.heroTitle}>{banner.subtitle}</Text>
+                      <View style={styles.heroBtn}>
+                        <Text style={styles.heroBtnText}>{banner.button_text || 'Scopri'}</Text>
+                        <Ionicons name="arrow-forward" size={14} color="#000" />
+                      </View>
+                    </View>
+                  </LinearGradient>
+                )}
+              </Pressable>
+            ))}
+          </ScrollView>
+          {displayBanners.length === 1 && (
+            <View pointerEvents="none" style={styles.heroBadgeOverlay}>
+              <View style={styles.heroBadge}>
+                <Ionicons name={displayBanners[0]?.link_type === 'sale' ? 'flash' : 'star'} size={11} color="#fff" />
+                <Text style={styles.heroBadgeText}>
+                  {displayBanners[0]?.badge_text || (displayBanners[0]?.link_type === 'sale' ? 'Promo Flash' : 'Release del giorno')}
+                </Text>
+              </View>
+            </View>
+          )}
+          {displayBanners.length > 1 && (
+            <View style={styles.dotsContainer}>
+              {displayBanners.map((_: any, i: number) => (
+                <View key={i} style={[styles.dot, activeBanner === i && styles.dotActive]} />
+              ))}
+            </View>
+          )}
+        </>
+      )}
+    </View>
+  );
+
+  const renderShippingStrip = () => (
+    <View style={styles.shippingStrip}>
+      <Ionicons name="car-outline" size={14} color={colors.accent} />
+      <Text style={styles.shippingStripText}>
+        Spedizione gratuita oltre <Text style={styles.shippingStripBold}>{shippingThreshold} €</Text>
+      </Text>
+    </View>
+  );
+
+  const renderCategoryPills = () => (
+    <View
+      style={styles.categoriesSection}
+      onLayout={(e) => { categoriesYRef.current = e.nativeEvent.layout.y; }}
+    >
+      <View style={styles.categoriesSectionHeader}>
+        <Text style={styles.sectionTitle}>Categorie</Text>
+        <Pressable onPress={() => { setExpandedCategory(null); setShowCategoriesModal(true); }} style={styles.seeAllBtn}>
+          <Text style={styles.seeAll}>Mostra tutto</Text>
+          <Ionicons name="chevron-forward" size={14} color={colors.textSecondary} />
+        </Pressable>
+      </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoriesScroll}>
+        {categoriesQuery.isLoading ? (
+          Array.from({ length: 7 }).map((_, i) => (
+            <SkeletonLoader key={i} width={70 + (i % 3) * 20} height={38} borderRadius={20} />
+          ))
+        ) : (
+          categories.map(renderCategoryItem)
+        )}
+      </ScrollView>
+    </View>
+  );
+
+  const renderHomeBlock = (block: any) => {
+    switch (block.type) {
+      case 'hero': return renderHeroSection();
+      case 'shipping_strip': return renderShippingStrip();
+      case 'usp_strip': return renderUSPStrip(block.config);
+      case 'category_pills': return renderCategoryPills();
+      case 'macro_grid': return renderMacroGrid(block.config);
+      case 'brand_marquee': return renderBrandMarquee();
+      case 'product_carousel': return renderSectionByKey(block.key);
+      case 'flash_offer': return renderFlashOfferBanner(block.config);
+      case 'mini_product_grid': return renderMiniProductGrid();
+      case 'featured_collection': return renderFeaturedCollectionCard(block.config);
+      case 'custom_promo': return renderCustomPromoCard(block.config);
+      default: return null;
+    }
+  };
+
   return (
     <View style={styles.container}>
       <View style={[styles.stickyHeader, { paddingTop: topPadding + 8 }]}>
@@ -784,126 +1030,10 @@ export default function HomeScreen() {
           />
         }
       >
-        <View style={styles.heroBanner}>
-          {appConfigQuery.isLoading ? (
-            <HomeBannerSkeleton />
-          ) : (
-          <>
-          <ScrollView
-            ref={bannerScrollRef}
-            horizontal
-            pagingEnabled
-            showsHorizontalScrollIndicator={false}
-            onMomentumScrollEnd={(e) => {
-              const index = Math.round(e.nativeEvent.contentOffset.x / BANNER_WIDTH);
-              setActiveBanner(index);
-            }}
-            scrollEventThrottle={16}
-          >
-            {displayBanners.map((banner: any, i: number) => (
-              <Pressable
-                key={banner.id || i}
-                style={{ width: BANNER_WIDTH }}
-                onPress={() => banner.id !== 'default' ? handleBannerPress(banner) : router.push('/(tabs)/search')}
-              >
-                {banner.image_url ? (
-                  <View style={styles.heroImageWrap}>
-                    <Image source={{ uri: banner.image_url }} style={styles.heroImage} contentFit="cover" placeholder={{ blurhash: 'LKO2?U%2Tw=w]~RBVZRi};RPxuwH' }} />
-                    <LinearGradient
-                      colors={['transparent', 'rgba(0,0,0,0.90)']}
-                      style={styles.heroImageOverlay}
-                    >
-                      <Text style={styles.heroTag}>{banner.title}</Text>
-                      {banner.subtitle ? <Text style={styles.heroSubtitle}>{banner.subtitle}</Text> : null}
-                      <View style={styles.heroBtn}>
-                        <Text style={styles.heroBtnText}>{banner.button_text || 'Scopri'}</Text>
-                        <Ionicons name="arrow-forward" size={14} color="#000" />
-                      </View>
-                    </LinearGradient>
-                  </View>
-                ) : (
-                  <LinearGradient
-                    colors={[colors.accent, colors.accentDark, '#000']}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                    style={styles.heroGradient}
-                  >
-                    <View style={styles.heroContent}>
-                      <Text style={styles.heroTag}>{banner.title}</Text>
-                      <Text style={styles.heroTitle}>{banner.subtitle}</Text>
-                      <View style={styles.heroBtn}>
-                        <Text style={styles.heroBtnText}>{banner.button_text || 'Scopri'}</Text>
-                        <Ionicons name="arrow-forward" size={14} color="#000" />
-                      </View>
-                    </View>
-                  </LinearGradient>
-                )}
-              </Pressable>
-            ))}
-          </ScrollView>
-          {displayBanners.length === 1 && (
-            <View pointerEvents="none" style={styles.heroBadgeOverlay}>
-              <View style={styles.heroBadge}>
-                <Ionicons name={displayBanners[0]?.link_type === 'sale' ? 'flash' : 'star'} size={11} color="#fff" />
-                <Text style={styles.heroBadgeText}>
-                  {displayBanners[0]?.badge_text || (displayBanners[0]?.link_type === 'sale' ? 'Promo Flash' : 'Release del giorno')}
-                </Text>
-              </View>
-            </View>
-          )}
-          {displayBanners.length > 1 && (
-            <View style={styles.dotsContainer}>
-              {displayBanners.map((_: any, i: number) => (
-                <View key={i} style={[styles.dot, activeBanner === i && styles.dotActive]} />
-              ))}
-            </View>
-          )}
-          </>
-          )}
-        </View>
-
-        <View style={styles.shippingStrip}>
-          <Ionicons name="car-outline" size={14} color={colors.accent} />
-          <Text style={styles.shippingStripText}>
-            Spedizione gratuita oltre <Text style={styles.shippingStripBold}>{shippingThreshold} €</Text>
-          </Text>
-        </View>
-
-        {renderUSPStrip()}
-
-        <View
-          style={styles.categoriesSection}
-          onLayout={(e) => { categoriesYRef.current = e.nativeEvent.layout.y; }}
-        >
-          <View style={styles.categoriesSectionHeader}>
-            <Text style={styles.sectionTitle}>Categorie</Text>
-            <Pressable onPress={() => { setExpandedCategory(null); setShowCategoriesModal(true); }} style={styles.seeAllBtn}>
-              <Text style={styles.seeAll}>Mostra tutto</Text>
-              <Ionicons name="chevron-forward" size={14} color={colors.textSecondary} />
-            </Pressable>
-          </View>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoriesScroll}>
-            {categoriesQuery.isLoading ? (
-              Array.from({ length: 7 }).map((_, i) => (
-                <SkeletonLoader key={i} width={70 + (i % 3) * 20} height={38} borderRadius={20} />
-              ))
-            ) : (
-              categories.map(renderCategoryItem)
-            )}
-          </ScrollView>
-        </View>
-
-        {renderMacroGrid()}
-
-        {renderBrandMarquee()}
-
-        {homeSections.map((section) =>
-          section.visible ? (
-            <View key={section.key}>
-              {renderSectionByKey(section.key)}
-              {section.key === 'new' && renderFeaturedCollectionCard()}
-              {section.key === 'offers' && renderFlashOfferBanner()}
-              {section.key === 'incoming' && renderMiniProductGrid()}
+        {homeBlocks.map((block: any) =>
+          block.visible ? (
+            <View key={block.key}>
+              {renderHomeBlock(block)}
             </View>
           ) : null
         )}

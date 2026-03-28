@@ -150,7 +150,7 @@ tr:last-child td{border-bottom:none}
     </div>
     <div class="nav-item" onclick="showPage('home')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
-      Sezioni Home
+      Homepage Builder
     </div>
     <div class="nav-section">Contenuti</div>
     <div class="nav-item" onclick="showPage('banners')">
@@ -221,20 +221,41 @@ tr:last-child td{border-bottom:none}
       </div>
     </div>
 
-    <!-- HOME SECTIONS -->
+    <!-- HOMEPAGE BUILDER -->
     <div class="page" id="page-home">
-      <h1 class="page-title">Sezioni Homepage</h1>
-      <p class="page-subtitle">Scegli quali sezioni mostrare e il loro ordine nella homepage dell'app</p>
+      <h1 class="page-title">Homepage Builder</h1>
+      <p class="page-subtitle">Gestisci tutti i blocchi della homepage: visibilità, ordine e configurazione</p>
       <div class="card">
         <div class="card-header">
-          <h3>Ordine e visibilità</h3>
-          <button class="btn-primary btn-sm btn-icon" onclick="saveHomeSections()">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-            Salva
-          </button>
+          <h3>Blocchi Homepage</h3>
+          <div style="display:flex;gap:8px">
+            <button class="btn-secondary btn-sm btn-icon" onclick="addCustomPromo()">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              Aggiungi promo custom
+            </button>
+            <button class="btn-primary btn-sm btn-icon" onclick="saveHomeBlocks()">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+              Salva
+            </button>
+          </div>
         </div>
-        <p style="font-size:13px;color:var(--text2);margin-bottom:16px">Usa le frecce per cambiare l'ordine delle sezioni. Disattiva il toggle per nasconderle dall'app.</p>
-        <div id="home-sections-list"></div>
+        <p style="font-size:13px;color:var(--text2);margin-bottom:16px">Usa le frecce per cambiare l'ordine. Disattiva il toggle per nascondere un blocco. Clicca <b>Configura</b> per personalizzare il contenuto.</p>
+        <div id="home-blocks-list"></div>
+      </div>
+    </div>
+
+    <!-- HOMEPAGE BUILDER CONFIG MODAL -->
+    <div class="modal-overlay" id="hb-config-modal" style="display:none" onclick="if(event.target===this)closeBlockConfig()">
+      <div class="modal-box" style="max-width:560px;max-height:80vh;overflow-y:auto">
+        <div class="modal-header">
+          <h3 id="hb-config-modal-title">Configura blocco</h3>
+          <button class="modal-close" onclick="closeBlockConfig()">✕</button>
+        </div>
+        <div id="hb-config-modal-body" style="padding:20px 24px"></div>
+        <div style="padding:0 24px 20px;display:flex;justify-content:flex-end;gap:10px">
+          <button class="btn-secondary btn-sm" onclick="closeBlockConfig()">Annulla</button>
+          <button class="btn-primary btn-sm" onclick="saveBlockConfig()">Applica</button>
+        </div>
       </div>
     </div>
 
@@ -936,7 +957,7 @@ function showPage(page) {
   if (page === 'wishlist') loadWishlist();
   if (page === 'notifications') loadNotifications();
   if (page === 'settings') loadSettings();
-  if (page === 'home') loadHomeSections();
+  if (page === 'home') loadHomeBlocks();
   if (page === 'tickets') initTickets();
   if (page === 'loyalty') loadLoyaltyPage();
   if (page === 'ai-settings') loadAiSettings();
@@ -1361,70 +1382,304 @@ async function saveHiddenCategories() {
   } catch (e) { toast(e.message, 'error'); }
 }
 
-// ============ HOME SECTIONS ============
-let homeSectionsData = [];
+// ============ HOMEPAGE BUILDER ============
+let homeBlocksData = [];
+let hbEditingIndex = -1;
 
-async function loadHomeSections() {
+const HB_TYPE_META = {
+  hero:               { label: 'Hero Banner',            color: '#EE3124', configurable: false, info: 'Gestisci i banner dalla sezione "Slider / Banner".' },
+  shipping_strip:     { label: 'Barra Spedizione',       color: '#34C759', configurable: false, info: 'La soglia viene configurata in Impostazioni → Spedizione.' },
+  usp_strip:          { label: 'Proposte di Valore',     color: '#4A9EFF', configurable: true  },
+  category_pills:     { label: 'Categorie',              color: '#9B59B6', configurable: false, info: 'Gestisci le categorie dalla sezione "Categorie in evidenza".' },
+  macro_grid:         { label: 'Griglia Macro-Categorie',color: '#FF9500', configurable: true  },
+  brand_marquee:      { label: 'Brand Marquee',          color: '#FF2D55', configurable: false, info: 'Testo scorrevole fisso con il branding HDGaming.' },
+  product_carousel:   { label: 'Carosello Prodotti',     color: '#EE3124', configurable: false, info: 'Il contenuto viene caricato automaticamente da WooCommerce.' },
+  flash_offer:        { label: 'Banner Offerta Flash',   color: '#FF9500', configurable: true  },
+  mini_product_grid:  { label: 'Mini Griglia Prodotti',  color: '#34C759', configurable: false, info: 'Mostra i 4 prodotti più venduti in stock in una griglia 2×2.' },
+  featured_collection:{ label: 'Collezione in Evidenza', color: '#A78BFF', configurable: true  },
+  custom_promo:       { label: 'Promo Custom',           color: '#FF2D55', configurable: true  },
+};
+
+const HB_CAROUSEL_LABELS = {
+  new: 'Novità', offers: 'Offerte', preorder: 'Pre-ordini',
+  incoming: 'In arrivo', popular: 'Più Venduti', recommended: 'Consigliati per te', recent: 'Visti di Recente'
+};
+
+async function loadHomeBlocks() {
   try {
-    homeSectionsData = await api('GET', '/api/admin/home-sections');
-    renderHomeSections();
+    homeBlocksData = await api('GET', '/api/admin/home-blocks');
+    renderHomeBlocks();
   } catch (e) { console.error(e); }
 }
 
-function renderHomeSections() {
-  const container = document.getElementById('home-sections-list');
+function renderHomeBlocks() {
+  const container = document.getElementById('home-blocks-list');
   if (!container) return;
-  if (!homeSectionsData.length) {
-    container.innerHTML = '<p style="color:var(--text3)">Nessuna sezione trovata</p>';
+  if (!homeBlocksData.length) {
+    container.innerHTML = '<p style="color:var(--text3)">Nessun blocco trovato</p>';
     return;
   }
-  const sectionIcons = {
-    new: 'star-outline', offers: 'flash-outline', preorder: 'calendar-outline',
-    incoming: 'rocket-outline', popular: 'trending-up-outline', recent: 'time-outline'
+  container.innerHTML = homeBlocksData.map((b, i) => {
+    const meta = HB_TYPE_META[b.type] || { label: b.type, color: '#888', configurable: false };
+    const blockLabel = b.type === 'product_carousel'
+      ? (HB_CAROUSEL_LABELS[b.key] || b.label)
+      : b.label;
+    const typeDisplay = b.type === 'product_carousel' ? 'Carosello' : meta.label;
+    const upDis = i === 0 ? 'disabled style="opacity:.3;cursor:default"' : '';
+    const downDis = i === homeBlocksData.length - 1 ? 'disabled style="opacity:.3;cursor:default"' : '';
+    const canDelete = !b.core;
+    return `
+      <div style="display:flex;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid var(--border);${!b.visible ? 'opacity:0.5' : ''}">
+        <div style="display:flex;flex-direction:column;gap:2px;flex-shrink:0">
+          <button class="btn-secondary btn-sm" style="padding:3px 9px;line-height:1;font-size:11px" onclick="moveHomeBlock(${i}, -1)" ${upDis}>▲</button>
+          <button class="btn-secondary btn-sm" style="padding:3px 9px;line-height:1;font-size:11px" onclick="moveHomeBlock(${i}, 1)" ${downDis}>▼</button>
+        </div>
+        <div style="width:34px;height:34px;border-radius:10px;background:${meta.color}22;display:flex;align-items:center;justify-content:center;flex-shrink:0">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="${meta.color}" stroke-width="2">${getHBBlockIcon(b.type)}</svg>
+        </div>
+        <div style="flex:1;min-width:0">
+          <div style="font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(blockLabel)}</div>
+          <div style="font-size:11px;color:var(--text3)">${esc(typeDisplay)} · Posizione ${i + 1}</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
+          ${meta.configurable ? `<button class="btn-secondary btn-sm" style="font-size:12px;padding:4px 10px" onclick="openBlockConfig(${i})">Configura</button>` : ''}
+          <label class="toggle" style="margin:0">
+            <input type="checkbox" ${b.visible ? 'checked' : ''} onchange="toggleHomeBlockVisible(${i}, this.checked)">
+            <span class="slider"></span>
+          </label>
+          ${canDelete ? `<button class="btn-secondary btn-sm" style="color:var(--accent);padding:4px 8px;font-size:12px" onclick="deleteHomeBlock(${i})">✕</button>` : ''}
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function getHBBlockIcon(type) {
+  const icons = {
+    hero: '<path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
+    shipping_strip: '<rect x="1" y="3" width="15" height="13" rx="2"/><path d="M16 8h4l3 3v5h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/>',
+    usp_strip: '<polyline points="20 6 9 17 4 12"/>',
+    category_pills: '<path d="M20.59 13.41l-7.17 7.17a2 2 0 01-2.83 0L2 12V2h10l8.59 8.59a2 2 0 010 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/>',
+    macro_grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+    brand_marquee: '<circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z"/>',
+    product_carousel: '<path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 01-8 0"/>',
+    flash_offer: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
+    mini_product_grid: '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>',
+    featured_collection: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
+    custom_promo: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
   };
-  container.innerHTML = homeSectionsData.map((s, i) => `
-    <div style="display:flex;align-items:center;gap:14px;padding:14px 0;border-bottom:1px solid var(--border);${!s.visible ? 'opacity:0.5' : ''}">
-      <div style="display:flex;flex-direction:column;gap:2px">
-        <button class="btn-secondary btn-sm" style="padding:4px 10px;line-height:1" onclick="moveSection(${i}, -1)" ${i === 0 ? 'disabled style="opacity:.3;cursor:default"' : ''}>▲</button>
-        <button class="btn-secondary btn-sm" style="padding:4px 10px;line-height:1" onclick="moveSection(${i}, 1)" ${i === homeSectionsData.length - 1 ? 'disabled style="opacity:.3;cursor:default"' : ''}>▼</button>
-      </div>
-      <div style="width:36px;height:36px;border-radius:10px;background:var(--accent-light);display:flex;align-items:center;justify-content:center">
-        <ion-icon name="${sectionIcons[s.key] || 'grid-outline'}" style="font-size:18px;color:var(--accent)"></ion-icon>
-      </div>
-      <div style="flex:1">
-        <div style="font-size:15px;font-weight:600">${esc(s.label)}</div>
-        <div style="font-size:12px;color:var(--text3)">Posizione ${i + 1}</div>
-      </div>
-      <div style="display:flex;align-items:center;gap:10px">
-        <span style="font-size:12px;color:var(--text2)">${s.visible ? 'Visibile' : 'Nascosta'}</span>
-        <label class="toggle">
-          <input type="checkbox" ${s.visible ? 'checked' : ''} onchange="toggleSectionVisible(${i}, this.checked)">
-          <span class="slider"></span>
-        </label>
-      </div>
-    </div>
-  `).join('');
+  return icons[type] || '<circle cx="12" cy="12" r="10"/>';
 }
 
-function moveSection(index, direction) {
+function moveHomeBlock(index, direction) {
   const newIndex = index + direction;
-  if (newIndex < 0 || newIndex >= homeSectionsData.length) return;
-  const temp = homeSectionsData[index];
-  homeSectionsData[index] = homeSectionsData[newIndex];
-  homeSectionsData[newIndex] = temp;
-  renderHomeSections();
+  if (newIndex < 0 || newIndex >= homeBlocksData.length) return;
+  const temp = homeBlocksData[index];
+  homeBlocksData[index] = homeBlocksData[newIndex];
+  homeBlocksData[newIndex] = temp;
+  renderHomeBlocks();
 }
 
-function toggleSectionVisible(index, visible) {
-  homeSectionsData[index] = { ...homeSectionsData[index], visible };
-  renderHomeSections();
+function toggleHomeBlockVisible(index, visible) {
+  homeBlocksData[index] = { ...homeBlocksData[index], visible };
+  renderHomeBlocks();
 }
 
-async function saveHomeSections() {
+function deleteHomeBlock(index) {
+  if (!confirm('Eliminare questo blocco custom?')) return;
+  homeBlocksData.splice(index, 1);
+  renderHomeBlocks();
+}
+
+function addCustomPromo() {
+  const newKey = 'custom_promo_' + Date.now();
+  homeBlocksData.push({
+    key: newKey, type: 'custom_promo', label: 'Promo Custom', visible: true, core: false,
+    config: { title: 'Promo Speciale', subtitle: '', cta_text: 'Scopri', link_type: 'sale', link_value: '', gradient_start: '#EE3124', gradient_end: '#CC0000' }
+  });
+  renderHomeBlocks();
+}
+
+async function saveHomeBlocks() {
   try {
-    await api('PUT', '/api/admin/home-sections', homeSectionsData);
-    toast('Sezioni home salvate');
+    await api('PUT', '/api/admin/home-blocks', homeBlocksData);
+    toast('Homepage salvata');
   } catch (e) { toast(e.message, 'error'); }
+}
+
+// ---- Config Modal ----
+function openBlockConfig(index) {
+  hbEditingIndex = index;
+  const block = homeBlocksData[index];
+  const meta = HB_TYPE_META[block.type] || {};
+  const modal = document.getElementById('hb-config-modal');
+  const title = document.getElementById('hb-config-modal-title');
+  const body = document.getElementById('hb-config-modal-body');
+  title.textContent = 'Configura: ' + (block.label || block.type);
+  body.innerHTML = buildBlockConfigForm(block);
+  modal.style.display = 'flex';
+}
+
+function closeBlockConfig() {
+  document.getElementById('hb-config-modal').style.display = 'none';
+  hbEditingIndex = -1;
+}
+
+function buildBlockConfigForm(block) {
+  const cfg = block.config || {};
+  switch (block.type) {
+    case 'usp_strip': {
+      const items = cfg.items || [
+        { icon: 'flash-outline', color: '#FFB300', title: 'Spedizione Rapida', sub: 'Consegna in 24/48h' },
+        { icon: 'refresh-circle-outline', color: '#34C759', title: 'Reso Gratuito', sub: 'Entro 30 giorni' },
+        { icon: 'shield-checkmark-outline', color: '#4A9EFF', title: 'Pagamenti Sicuri', sub: 'Stripe, PayPal & altro' },
+      ];
+      return `<p style="font-size:13px;color:var(--text2);margin-bottom:16px">Modifica le 3 proposte di valore mostrate sotto l'hero.</p>` +
+        items.map((it, i) => `
+          <div style="margin-bottom:16px;padding:14px;border:1px solid var(--border);border-radius:10px">
+            <div style="font-weight:600;font-size:13px;margin-bottom:10px">Voce ${i + 1}</div>
+            <div class="form-row">
+              <label>Titolo</label>
+              <input type="text" id="usp_title_${i}" value="${esc(it.title || '')}" style="width:100%">
+            </div>
+            <div class="form-row">
+              <label>Sottotitolo</label>
+              <input type="text" id="usp_sub_${i}" value="${esc(it.sub || '')}" style="width:100%">
+            </div>
+            <div class="form-row" style="display:flex;gap:12px">
+              <div style="flex:1"><label>Icona (Ionicons)</label><input type="text" id="usp_icon_${i}" value="${esc(it.icon || '')}" style="width:100%"></div>
+              <div><label>Colore</label><input type="color" id="usp_color_${i}" value="${it.color || '#FFB300'}" style="width:52px;height:36px;border-radius:6px;padding:2px"></div>
+            </div>
+          </div>`).join('');
+    }
+    case 'macro_grid': {
+      const tiles = cfg.tiles || [
+        { key: 'console', label: 'Console', icon: 'game-controller-outline', color: '#EE3124', category_key: 'console' },
+        { key: 'accessori', label: 'Accessori', icon: 'headset-outline', color: '#4A9EFF', category_key: 'accessori' },
+        { key: 'merchandising', label: 'Merch', icon: 'gift-outline', color: '#34C759', category_key: 'merchandising' },
+        { key: 'usato', label: 'Usato', icon: 'swap-horizontal-outline', color: '#FFB300', category_key: 'usato' },
+      ];
+      return `<p style="font-size:13px;color:var(--text2);margin-bottom:16px">Modifica le 4 tile della griglia macro-categorie.</p>` +
+        tiles.map((t, i) => `
+          <div style="margin-bottom:14px;padding:14px;border:1px solid var(--border);border-radius:10px">
+            <div style="font-weight:600;font-size:13px;margin-bottom:10px">Tile ${i + 1}</div>
+            <div class="form-row" style="display:flex;gap:12px">
+              <div style="flex:1"><label>Etichetta</label><input type="text" id="mg_label_${i}" value="${esc(t.label || '')}" style="width:100%"></div>
+              <div><label>Colore</label><input type="color" id="mg_color_${i}" value="${t.color || '#EE3124'}" style="width:52px;height:36px;border-radius:6px;padding:2px"></div>
+            </div>
+            <div class="form-row" style="display:flex;gap:12px">
+              <div style="flex:1"><label>Icona (Ionicons)</label><input type="text" id="mg_icon_${i}" value="${esc(t.icon || '')}" style="width:100%"></div>
+              <div style="flex:1"><label>Slug categoria</label><input type="text" id="mg_catkey_${i}" value="${esc(t.category_key || t.key || '')}" style="width:100%"></div>
+            </div>
+          </div>`).join('');
+    }
+    case 'flash_offer': {
+      return `
+        <div class="form-row"><label>Titolo</label><input type="text" id="fo_title" value="${esc(cfg.title || 'Sconti Esclusivi')}" style="width:100%"></div>
+        <div class="form-row"><label>Sottotitolo</label><input type="text" id="fo_subtitle" value="${esc(cfg.subtitle || '')}" style="width:100%"></div>
+        <div class="form-row"><label>Testo CTA</label><input type="text" id="fo_cta" value="${esc(cfg.cta_text || 'Vedi tutte le offerte')}" style="width:100%"></div>
+        <div class="form-row"><label>Tipo link</label>
+          <select id="fo_linktype" style="width:100%">
+            <option value="sale" ${cfg.link_type === 'sale' ? 'selected' : ''}>Saldi (tutti)</option>
+            <option value="category" ${cfg.link_type === 'category' ? 'selected' : ''}>Categoria (ID)</option>
+            <option value="url" ${cfg.link_type === 'url' ? 'selected' : ''}>Ricerca</option>
+          </select>
+        </div>
+        <div class="form-row"><label>Valore link</label><input type="text" id="fo_linkval" value="${esc(cfg.link_value || '')}" placeholder="es. 123 per category, termine per url" style="width:100%"></div>`;
+    }
+    case 'featured_collection': {
+      return `
+        <div class="form-row"><label>Badge</label><input type="text" id="fc_badge" value="${esc(cfg.badge || 'SELEZIONE DEL MESE')}" style="width:100%"></div>
+        <div class="form-row"><label>Titolo</label><input type="text" id="fc_title" value="${esc(cfg.title || 'Gioca al Massimo Livello')}" style="width:100%"></div>
+        <div class="form-row"><label>Sottotitolo</label><input type="text" id="fc_subtitle" value="${esc(cfg.subtitle || 'Console, accessori e giochi premium')}" style="width:100%"></div>
+        <div class="form-row"><label>Testo CTA</label><input type="text" id="fc_cta" value="${esc(cfg.cta_text || 'Esplora ora')}" style="width:100%"></div>
+        <div class="form-row"><label>Tipo link</label>
+          <select id="fc_linktype" style="width:100%">
+            <option value="sale" ${cfg.link_type === 'sale' ? 'selected' : ''}>Saldi (tutti)</option>
+            <option value="category" ${cfg.link_type === 'category' ? 'selected' : ''}>Categoria (ID)</option>
+            <option value="product" ${cfg.link_type === 'product' ? 'selected' : ''}>Prodotto (ID)</option>
+          </select>
+        </div>
+        <div class="form-row"><label>Valore link</label><input type="text" id="fc_linkval" value="${esc(cfg.link_value || '')}" placeholder="es. 123 per category/product" style="width:100%"></div>`;
+    }
+    case 'custom_promo': {
+      return `
+        <div class="form-row"><label>Titolo</label><input type="text" id="cp_title" value="${esc(cfg.title || 'Promo Speciale')}" style="width:100%"></div>
+        <div class="form-row"><label>Sottotitolo</label><input type="text" id="cp_subtitle" value="${esc(cfg.subtitle || '')}" style="width:100%"></div>
+        <div class="form-row"><label>Testo CTA</label><input type="text" id="cp_cta" value="${esc(cfg.cta_text || 'Scopri')}" style="width:100%"></div>
+        <div class="form-row"><label>Tipo link</label>
+          <select id="cp_linktype" style="width:100%">
+            <option value="sale" ${cfg.link_type === 'sale' ? 'selected' : ''}>Saldi (tutti)</option>
+            <option value="category" ${cfg.link_type === 'category' ? 'selected' : ''}>Categoria (ID)</option>
+            <option value="product" ${cfg.link_type === 'product' ? 'selected' : ''}>Prodotto (ID)</option>
+          </select>
+        </div>
+        <div class="form-row"><label>Valore link</label><input type="text" id="cp_linkval" value="${esc(cfg.link_value || '')}" style="width:100%"></div>
+        <div class="form-row" style="display:flex;gap:12px;align-items:center">
+          <div><label>Gradiente inizio</label><input type="color" id="cp_grad_start" value="${cfg.gradient_start || '#EE3124'}" style="width:52px;height:36px;border-radius:6px;padding:2px"></div>
+          <div><label>Gradiente fine</label><input type="color" id="cp_grad_end" value="${cfg.gradient_end || '#CC0000'}" style="width:52px;height:36px;border-radius:6px;padding:2px"></div>
+        </div>`;
+    }
+    default:
+      return `<p style="color:var(--text2);font-size:14px">${HB_TYPE_META[block.type]?.info || 'Nessuna configurazione disponibile per questo blocco.'}</p>`;
+  }
+}
+
+function saveBlockConfig() {
+  if (hbEditingIndex < 0) return;
+  const block = homeBlocksData[hbEditingIndex];
+  const cfg = { ...(block.config || {}) };
+  switch (block.type) {
+    case 'usp_strip': {
+      const items = (cfg.items || [{},{},{}]).map((it, i) => ({
+        ...it,
+        title: document.getElementById(`usp_title_${i}`)?.value || '',
+        sub: document.getElementById(`usp_sub_${i}`)?.value || '',
+        icon: document.getElementById(`usp_icon_${i}`)?.value || '',
+        color: document.getElementById(`usp_color_${i}`)?.value || '#FFB300',
+      }));
+      cfg.items = items;
+      break;
+    }
+    case 'macro_grid': {
+      const tiles = (cfg.tiles || [{},{},{},{}]).map((t, i) => ({
+        ...t,
+        label: document.getElementById(`mg_label_${i}`)?.value || '',
+        icon: document.getElementById(`mg_icon_${i}`)?.value || '',
+        color: document.getElementById(`mg_color_${i}`)?.value || '#EE3124',
+        category_key: document.getElementById(`mg_catkey_${i}`)?.value || '',
+        key: document.getElementById(`mg_catkey_${i}`)?.value || t.key || '',
+      }));
+      cfg.tiles = tiles;
+      break;
+    }
+    case 'flash_offer':
+      cfg.title = document.getElementById('fo_title')?.value || '';
+      cfg.subtitle = document.getElementById('fo_subtitle')?.value || '';
+      cfg.cta_text = document.getElementById('fo_cta')?.value || '';
+      cfg.link_type = document.getElementById('fo_linktype')?.value || 'sale';
+      cfg.link_value = document.getElementById('fo_linkval')?.value || '';
+      break;
+    case 'featured_collection':
+      cfg.badge = document.getElementById('fc_badge')?.value || '';
+      cfg.title = document.getElementById('fc_title')?.value || '';
+      cfg.subtitle = document.getElementById('fc_subtitle')?.value || '';
+      cfg.cta_text = document.getElementById('fc_cta')?.value || '';
+      cfg.link_type = document.getElementById('fc_linktype')?.value || 'sale';
+      cfg.link_value = document.getElementById('fc_linkval')?.value || '';
+      break;
+    case 'custom_promo':
+      cfg.title = document.getElementById('cp_title')?.value || '';
+      cfg.subtitle = document.getElementById('cp_subtitle')?.value || '';
+      cfg.cta_text = document.getElementById('cp_cta')?.value || '';
+      cfg.link_type = document.getElementById('cp_linktype')?.value || 'sale';
+      cfg.link_value = document.getElementById('cp_linkval')?.value || '';
+      cfg.gradient_start = document.getElementById('cp_grad_start')?.value || '#EE3124';
+      cfg.gradient_end = document.getElementById('cp_grad_end')?.value || '#CC0000';
+      break;
+  }
+  homeBlocksData[hbEditingIndex] = { ...block, config: cfg };
+  closeBlockConfig();
+  toast('Configurazione aggiornata. Ricorda di salvare la homepage.');
 }
 
 // ============ FAQ ============
