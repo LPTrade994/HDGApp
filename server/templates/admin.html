@@ -1592,10 +1592,10 @@ function buildBlockConfigForm(block) {
           <select id="fo_linktype" style="width:100%">
             <option value="sale" ${cfg.link_type === 'sale' ? 'selected' : ''}>Saldi (tutti)</option>
             <option value="category" ${cfg.link_type === 'category' ? 'selected' : ''}>Categoria (ID)</option>
-            <option value="url" ${cfg.link_type === 'url' ? 'selected' : ''}>Ricerca</option>
+            <option value="url" ${cfg.link_type === 'url' ? 'selected' : ''}>Ricerca (parola chiave)</option>
           </select>
         </div>
-        <div class="form-row"><label>Valore link</label><input type="text" id="fo_linkval" value="${esc(cfg.link_value || '')}" placeholder="es. 123 per category, termine per url" style="width:100%"></div>`;
+        <div class="form-row"><label>Valore link</label><input type="text" id="fo_linkval" value="${esc(cfg.link_value || '')}" placeholder="es. 123 per categoria, parola chiave per ricerca" style="width:100%"></div>`;
     }
     case 'featured_collection': {
       return `

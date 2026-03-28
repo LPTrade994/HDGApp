@@ -912,16 +912,19 @@ export function registerAdminRoutes(app: Express) {
     try {
       const blocks = req.body;
       if (!Array.isArray(blocks)) return res.status(400).json({ error: 'Array richiesto' });
+      const seenKeys = new Set<string>();
       for (const b of blocks) {
         if (!b.key || typeof b.key !== 'string') return res.status(400).json({ error: 'Ogni blocco deve avere un campo key stringa' });
         if (!b.type || typeof b.type !== 'string') return res.status(400).json({ error: `Blocco "${b.key}": campo type mancante` });
         if (typeof b.visible !== 'boolean') return res.status(400).json({ error: `Blocco "${b.key}": campo visible deve essere boolean` });
+        if (seenKeys.has(b.key)) return res.status(400).json({ error: `Chiave duplicata: "${b.key}"` });
+        seenKeys.add(b.key);
       }
-      const coreKeysFromPayload = blocks.filter((b: any) => b.core).map((b: any) => b.key);
-      const requiredCoreKeys = DEFAULT_HOME_BLOCKS_CONFIG.filter((b: any) => b.core).map((b: any) => b.key);
-      const missingCore = requiredCoreKeys.filter(k => !coreKeysFromPayload.includes(k));
-      if (missingCore.length > 0) {
-        return res.status(400).json({ error: `Blocchi core mancanti: ${missingCore.join(', ')}` });
+      const coreDefMap = new Map(DEFAULT_HOME_BLOCKS_CONFIG.filter((b: any) => b.core).map((b: any) => [b.key, b.type]));
+      for (const [coreKey, coreType] of coreDefMap.entries()) {
+        const found = blocks.find((b: any) => b.key === coreKey);
+        if (!found) return res.status(400).json({ error: `Blocco core mancante: "${coreKey}"` });
+        if (found.type !== coreType) return res.status(400).json({ error: `Blocco core "${coreKey}" ha tipo non valido "${found.type}" (atteso: "${coreType}")` });
       }
       await pool.query(
         `INSERT INTO app_settings (key, value, updated_at) VALUES ('home_blocks', $1, NOW())
