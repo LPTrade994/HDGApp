@@ -884,14 +884,17 @@ export default function HomeScreen() {
     </View>
   );
 
-  const renderShippingStrip = () => (
-    <View style={styles.shippingStrip}>
-      <Ionicons name="car-outline" size={14} color={colors.accent} />
-      <Text style={styles.shippingStripText}>
-        Spedizione gratuita oltre <Text style={styles.shippingStripBold}>{shippingThreshold} €</Text>
-      </Text>
-    </View>
-  );
+  const renderShippingStrip = (cfg?: any) => {
+    const stripText = cfg?.text || 'Spedizione gratuita oltre';
+    return (
+      <View style={styles.shippingStrip}>
+        <Ionicons name="car-outline" size={14} color={colors.accent} />
+        <Text style={styles.shippingStripText}>
+          {stripText} <Text style={styles.shippingStripBold}>{shippingThreshold} €</Text>
+        </Text>
+      </View>
+    );
+  };
 
   const renderCategoryPills = () => (
     <View
@@ -920,7 +923,7 @@ export default function HomeScreen() {
   const renderHomeBlock = (block: any) => {
     switch (block.type) {
       case 'hero': return renderHeroSection();
-      case 'shipping_strip': return renderShippingStrip();
+      case 'shipping_strip': return renderShippingStrip(block.config);
       case 'usp_strip': return renderUSPStrip(block.config);
       case 'category_pills': return renderCategoryPills();
       case 'macro_grid': return renderMacroGrid(block.config);

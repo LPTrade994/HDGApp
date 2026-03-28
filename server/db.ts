@@ -127,6 +127,11 @@ export async function initDatabase() {
       },
     };
 
+    await client.query(
+      `INSERT INTO app_settings (key, value) VALUES ('home_blocks', $1) ON CONFLICT (key) DO NOTHING`,
+      [JSON.stringify([])]
+    );
+
     for (const [key, value] of Object.entries(settingsDefaults)) {
       await client.query(
         `INSERT INTO app_settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO NOTHING`,

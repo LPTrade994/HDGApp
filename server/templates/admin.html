@@ -1387,17 +1387,17 @@ let homeBlocksData = [];
 let hbEditingIndex = -1;
 
 const HB_TYPE_META = {
-  hero:               { label: 'Hero Banner',            color: '#EE3124', configurable: false, info: 'Gestisci i banner dalla sezione "Slider / Banner".' },
-  shipping_strip:     { label: 'Barra Spedizione',       color: '#34C759', configurable: false, info: 'La soglia viene configurata in Impostazioni → Spedizione.' },
-  usp_strip:          { label: 'Proposte di Valore',     color: '#4A9EFF', configurable: true  },
-  category_pills:     { label: 'Categorie',              color: '#9B59B6', configurable: false, info: 'Gestisci le categorie dalla sezione "Categorie in evidenza".' },
-  macro_grid:         { label: 'Griglia Macro-Categorie',color: '#FF9500', configurable: true  },
-  brand_marquee:      { label: 'Brand Marquee',          color: '#FF2D55', configurable: false, info: 'Testo scorrevole fisso con il branding HDGaming.' },
-  product_carousel:   { label: 'Carosello Prodotti',     color: '#EE3124', configurable: false, info: 'Il contenuto viene caricato automaticamente da WooCommerce.' },
-  flash_offer:        { label: 'Banner Offerta Flash',   color: '#FF9500', configurable: true  },
-  mini_product_grid:  { label: 'Mini Griglia Prodotti',  color: '#34C759', configurable: false, info: 'Mostra i 4 prodotti più venduti in stock in una griglia 2×2.' },
-  featured_collection:{ label: 'Collezione in Evidenza', color: '#A78BFF', configurable: true  },
-  custom_promo:       { label: 'Promo Custom',           color: '#FF2D55', configurable: true  },
+  hero:               { label: 'Hero Banner',            color: '#EE3124', info: 'Gestisci i banner dalla sezione "Slider / Banner". Usa il link qui sotto per accedere rapidamente.' },
+  shipping_strip:     { label: 'Barra Spedizione',       color: '#34C759' },
+  usp_strip:          { label: 'Proposte di Valore',     color: '#4A9EFF' },
+  category_pills:     { label: 'Categorie',              color: '#9B59B6', info: 'Le categorie visualizzate si gestiscono dalla sezione "Categorie in evidenza".' },
+  macro_grid:         { label: 'Griglia Macro-Categorie',color: '#FF9500' },
+  brand_marquee:      { label: 'Brand Marquee',          color: '#FF2D55', info: 'Testo scorrevole fisso con il branding HDGaming. Nessuna configurazione disponibile.' },
+  product_carousel:   { label: 'Carosello Prodotti',     color: '#EE3124', info: 'Il contenuto viene caricato automaticamente da WooCommerce in base al tipo di carosello.' },
+  flash_offer:        { label: 'Banner Offerta Flash',   color: '#FF9500' },
+  mini_product_grid:  { label: 'Mini Griglia Prodotti',  color: '#34C759', info: 'Mostra i 4 prodotti più venduti in stock in una griglia 2×2. Nessuna configurazione aggiuntiva.' },
+  featured_collection:{ label: 'Collezione in Evidenza', color: '#A78BFF' },
+  custom_promo:       { label: 'Promo Custom',           color: '#FF2D55' },
 };
 
 const HB_CAROUSEL_LABELS = {
@@ -1442,7 +1442,7 @@ function renderHomeBlocks() {
           <div style="font-size:11px;color:var(--text3)">${esc(typeDisplay)} · Posizione ${i + 1}</div>
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
-          ${meta.configurable ? `<button class="btn-secondary btn-sm" style="font-size:12px;padding:4px 10px" onclick="openBlockConfig(${i})">Configura</button>` : ''}
+          <button class="btn-secondary btn-sm" style="font-size:12px;padding:4px 10px" onclick="openBlockConfig(${i})">Configura</button>
           <label class="toggle" style="margin:0">
             <input type="checkbox" ${b.visible ? 'checked' : ''} onchange="toggleHomeBlockVisible(${i}, this.checked)">
             <span class="slider"></span>
@@ -1572,8 +1572,19 @@ function buildBlockConfigForm(block) {
             </div>
           </div>`).join('');
     }
-    case 'flash_offer': {
+    case 'shipping_strip': {
       return `
+        <p style="font-size:13px;color:var(--text2);margin-bottom:16px">Personalizza il testo della barra di spedizione gratuita. La soglia (€) viene configurata in <b>Impostazioni → Spedizione</b>.</p>
+        <div class="form-row"><label>Testo prefix</label><input type="text" id="ss_text" value="${esc(cfg.text || 'Spedizione gratuita oltre')}" style="width:100%" placeholder="es. Spedizione gratuita oltre"></div>
+        <div style="font-size:12px;color:var(--text3);margin-top:4px">Il valore soglia e "€" vengono aggiunti automaticamente dal sistema.</div>`;
+    }
+    case 'flash_offer': {
+      const foEnabled = cfg.enabled !== false;
+      return `
+        <div class="form-row" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+          <label style="font-weight:600">Banner abilitato</label>
+          <label class="toggle" style="margin:0"><input type="checkbox" id="fo_enabled" ${foEnabled ? 'checked' : ''}><span class="slider"></span></label>
+        </div>
         <div class="form-row"><label>Titolo</label><input type="text" id="fo_title" value="${esc(cfg.title || 'Sconti Esclusivi')}" style="width:100%"></div>
         <div class="form-row"><label>Sottotitolo</label><input type="text" id="fo_subtitle" value="${esc(cfg.subtitle || '')}" style="width:100%"></div>
         <div class="form-row"><label>Testo CTA</label><input type="text" id="fo_cta" value="${esc(cfg.cta_text || 'Vedi tutte le offerte')}" style="width:100%"></div>
@@ -1619,8 +1630,15 @@ function buildBlockConfigForm(block) {
           <div><label>Gradiente fine</label><input type="color" id="cp_grad_end" value="${cfg.gradient_end || '#CC0000'}" style="width:52px;height:36px;border-radius:6px;padding:2px"></div>
         </div>`;
     }
-    default:
-      return `<p style="color:var(--text2);font-size:14px">${HB_TYPE_META[block.type]?.info || 'Nessuna configurazione disponibile per questo blocco.'}</p>`;
+    default: {
+      const infoText = HB_TYPE_META[block.type]?.info || 'Nessuna configurazione aggiuntiva per questo blocco.';
+      const heroLink = block.type === 'hero'
+        ? `<div style="margin-top:14px"><button class="btn-secondary btn-sm" onclick="closeBlockConfig();showPage('banners')">Vai a Slider / Banner →</button></div>`
+        : block.type === 'category_pills'
+        ? `<div style="margin-top:14px"><button class="btn-secondary btn-sm" onclick="closeBlockConfig();showPage('categories')">Vai a Categorie in evidenza →</button></div>`
+        : '';
+      return `<p style="color:var(--text2);font-size:14px">${infoText}</p>${heroLink}`;
+    }
   }
 }
 
@@ -1652,7 +1670,11 @@ function saveBlockConfig() {
       cfg.tiles = tiles;
       break;
     }
+    case 'shipping_strip':
+      cfg.text = document.getElementById('ss_text')?.value || 'Spedizione gratuita oltre';
+      break;
     case 'flash_offer':
+      cfg.enabled = !!document.getElementById('fo_enabled')?.checked;
       cfg.title = document.getElementById('fo_title')?.value || '';
       cfg.subtitle = document.getElementById('fo_subtitle')?.value || '';
       cfg.cta_text = document.getElementById('fo_cta')?.value || '';
