@@ -113,7 +113,6 @@ export default function CheckoutScreen() {
   const [loyaltyDiscount, setLoyaltyDiscount] = useState<{ discount_euro: number; points_used: number } | null>(null);
   const [loyaltyCodeError, setLoyaltyCodeError] = useState('');
   const [validatingCode, setValidatingCode] = useState(false);
-  const [finalOrderTotal, setFinalOrderTotal] = useState(0);
 
   useEffect(() => {
     if (customer && !isGuest) {
@@ -187,6 +186,14 @@ export default function CheckoutScreen() {
   const loyaltyLevel: string = loyaltyCardQuery.data?.level || 'Bronzo';
   const TIER_MULTIPLIERS: Record<string, number> = { Bronzo: 1, Argento: 1.2, Oro: 1.5, Platino: 2 };
   const tierMultiplier = TIER_MULTIPLIERS[loyaltyLevel] || 1;
+
+  const orderPointsQuery = useQuery<{ points: number; status: string | null }>({
+    queryKey: [`/api/loyalty/order-points?order_id=${orderId}&customer_id=${customer?.id}`],
+    queryFn: getQueryFn({ on401: 'returnNull' }),
+    enabled: success && !!orderId && isLoyaltySubscribed && !!customer?.id,
+    retry: 3,
+    retryDelay: 2000,
+  });
 
   const destCountry = sameAsShipping ? (billing.country || 'IT') : (shipping.country || 'IT');
   const destPostcode = sameAsShipping ? billing.postcode : shipping.postcode;
@@ -401,7 +408,6 @@ export default function CheckoutScreen() {
 
       const isOnlinePayment = ['revolut_cc', 'revolut_payment_request', 'ppcp-gateway', 'scalapay', 'klarna_payments'].includes(activePaymentId);
 
-      setFinalOrderTotal(grandTotal);
       clearCart();
       setOrderedProductIds(items.map(item => item.id));
       setOrderId(order.id);
@@ -472,7 +478,6 @@ export default function CheckoutScreen() {
       setPaymentUrl(order.payment_url);
       setOrderStatus(order.status || 'pending');
       setSelectedPayment(gateway.id);
-      setFinalOrderTotal(grandTotal);
       clearCart();
       setSuccess(true);
       if (Platform.OS !== 'web') {
@@ -593,7 +598,6 @@ export default function CheckoutScreen() {
         }
       }
 
-      setFinalOrderTotal(grandTotal);
       clearCart();
       setOrderedProductIds(items.map(item => item.id));
       setOrderId(newOrderId);
@@ -744,8 +748,8 @@ export default function CheckoutScreen() {
               </View>
             )}
             {(() => {
-              if (!isLoyaltySubscribed || !loyaltyProgramActive || loyaltyPointsPerEuro <= 0) return null;
-              const earnedPts = Math.floor(finalOrderTotal * loyaltyPointsPerEuro * tierMultiplier);
+              if (!isLoyaltySubscribed || !loyaltyProgramActive) return null;
+              const earnedPts = orderPointsQuery.data?.points ?? 0;
               if (earnedPts <= 0) return null;
               return (
                 <View style={[styles.paymentNotice, { borderColor: 'rgba(255, 215, 0, 0.35)', backgroundColor: 'rgba(255, 215, 0, 0.07)' }]}>

@@ -335,6 +335,27 @@ export function registerLoyaltyRoutes(app: Express) {
     }
   });
 
+  app.get("/api/loyalty/order-points", async (req: Request, res: Response) => {
+    try {
+      const orderId = parseInt(req.query.order_id as string);
+      const customerId = parseInt(req.query.customer_id as string);
+      if (!orderId || isNaN(orderId) || !customerId || isNaN(customerId)) {
+        return res.status(400).json({ error: "order_id e customer_id richiesti" });
+      }
+      const result = await pool.query(`
+        SELECT points, status FROM loyalty_points
+        WHERE order_id = $1 AND customer_id = $2 AND type = 'earn' AND status != 'cancelled'
+        ORDER BY created_at DESC LIMIT 1
+      `, [orderId, customerId]);
+      if (result.rows.length === 0) {
+        return res.json({ points: 0, status: null });
+      }
+      return res.json({ points: parseInt(result.rows[0].points), status: result.rows[0].status });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   app.post("/api/loyalty/redeem", async (req: Request, res: Response) => {
     try {
       const { customer_id, points_to_redeem } = req.body;
@@ -519,7 +540,18 @@ export async function assignLoyaltyPoints(
       }
     }
 
-    const points = Math.floor(orderTotal * parseFloat(settings.points_per_euro));
+    const tierResult = await client.query(`
+      SELECT COALESCE(SUM(CASE WHEN type = 'earn' AND status != 'cancelled' THEN ABS(points) ELSE 0 END), 0) AS total_ever_earned
+      FROM loyalty_points
+      WHERE customer_id = $1
+    `, [customerId]);
+    const totalEverEarned = parseInt(tierResult.rows[0]?.total_ever_earned || '0');
+    let tierMultiplier = 1.0;
+    if (totalEverEarned >= 5000) tierMultiplier = 2.0;
+    else if (totalEverEarned >= 2000) tierMultiplier = 1.5;
+    else if (totalEverEarned >= 500) tierMultiplier = 1.2;
+
+    const points = Math.floor(orderTotal * parseFloat(settings.points_per_euro) * tierMultiplier);
 
     if (points > 0) {
       await client.query(`
@@ -529,7 +561,7 @@ export async function assignLoyaltyPoints(
     }
 
     await client.query("COMMIT");
-    console.log(`Loyalty: assigned ${points} points for order ${orderId} (customer ${customerId}), status: ${status}`);
+    console.log(`Loyalty: assigned ${points} points for order ${orderId} (customer ${customerId}), status: ${status}, tier multiplier: ${tierMultiplier}x`);
   } catch (err) {
     await client.query("ROLLBACK");
     console.error(`Loyalty: error assigning points for order ${orderId}:`, err);
