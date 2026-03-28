@@ -342,6 +342,13 @@ export function registerLoyaltyRoutes(app: Express) {
       if (!orderId || isNaN(orderId) || !customerId || isNaN(customerId)) {
         return res.status(400).json({ error: "order_id e customer_id richiesti" });
       }
+      const cardCheck = await pool.query(
+        `SELECT 1 FROM loyalty_cards WHERE customer_id = $1 LIMIT 1`,
+        [customerId]
+      );
+      if (cardCheck.rows.length === 0) {
+        return res.json({ points: 0, status: null });
+      }
       const result = await pool.query(`
         SELECT points, status FROM loyalty_points
         WHERE order_id = $1 AND customer_id = $2 AND type = 'earn' AND status != 'cancelled'

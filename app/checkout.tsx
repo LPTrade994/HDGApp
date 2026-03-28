@@ -749,6 +749,16 @@ export default function CheckoutScreen() {
             )}
             {(() => {
               if (!isLoyaltySubscribed || !loyaltyProgramActive) return null;
+              if (orderPointsQuery.isLoading) {
+                return (
+                  <View style={[styles.paymentNotice, { borderColor: 'rgba(255, 215, 0, 0.35)', backgroundColor: 'rgba(255, 215, 0, 0.07)' }]}>
+                    <ActivityIndicator size="small" color="#C8A800" />
+                    <Text style={[styles.paymentNoticeText, { color: colors.textSecondary }]}>
+                      Calcolo punti HDGaming Plus in corso...
+                    </Text>
+                  </View>
+                );
+              }
               const earnedPts = orderPointsQuery.data?.points ?? 0;
               if (earnedPts <= 0) return null;
               const ptStatus = orderPointsQuery.data?.status;
