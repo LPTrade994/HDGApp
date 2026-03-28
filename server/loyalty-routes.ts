@@ -111,7 +111,8 @@ export function registerLoyaltyRoutes(app: Express) {
       // Assign welcome bonus points
       try {
         const settingsRow = await pool.query(`SELECT welcome_bonus FROM loyalty_settings ORDER BY id LIMIT 1`);
-        const welcomeBonus = settingsRow.rows.length > 0 ? (parseInt(settingsRow.rows[0].welcome_bonus) || 100) : 100;
+        const rawBonus = settingsRow.rows[0]?.welcome_bonus;
+        const welcomeBonus = (rawBonus !== null && rawBonus !== undefined) ? parseInt(rawBonus) : 100;
         await pool.query(
           `INSERT INTO loyalty_points (customer_id, type, points, description, status)
            VALUES ($1, 'manual', $2, 'Bonus benvenuto – attivazione carta fedeltà', 'confirmed')`,

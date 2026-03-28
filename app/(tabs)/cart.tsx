@@ -326,10 +326,10 @@ export default function CartScreen() {
   const loyaltyPointsPerEuro: number = loyaltyPublicQuery.data?.points_per_euro ?? 0;
   const loyaltyEuroPerPoint: number = loyaltyPublicQuery.data?.euro_per_point ?? 0;
   const isLoyaltySubscribed: boolean = !!loyaltyCardQuery.data?.subscribed;
-  const loyaltyTier: string = loyaltyCardQuery.data?.tier || 'Bronzo';
+  const loyaltyLevel: string = loyaltyCardQuery.data?.level || 'Bronzo';
 
   const TIER_MULTIPLIERS: Record<string, number> = { Bronzo: 1, Argento: 1.2, Oro: 1.5, Platino: 2 };
-  const tierMultiplier = isLoyaltySubscribed ? (TIER_MULTIPLIERS[loyaltyTier] || 1) : 1;
+  const tierMultiplier = isLoyaltySubscribed ? (TIER_MULTIPLIERS[loyaltyLevel] || 1) : 1;
   const estimatedPoints = loyaltyProgramActive && loyaltyPointsPerEuro > 0
     ? Math.floor(total * loyaltyPointsPerEuro * (isLoyaltySubscribed ? tierMultiplier : 1))
     : 0;
@@ -421,7 +421,7 @@ export default function CartScreen() {
                         +{estimatedPoints.toLocaleString('it-IT')} pt con questo ordine
                       </Text>
                       <Text style={styles.loyaltyBannerSub}>
-                        ≈ €{(estimatedPoints * loyaltyEuroPerPoint).toFixed(2)} di valore · livello {loyaltyTier}
+                        ≈ €{(estimatedPoints * loyaltyEuroPerPoint).toFixed(2)} di valore · livello {loyaltyLevel}
                       </Text>
                     </>
                   ) : (

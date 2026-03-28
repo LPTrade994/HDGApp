@@ -184,9 +184,9 @@ export default function CheckoutScreen() {
   });
   const isLoyaltySubscribed: boolean = !!loyaltyCardQuery.data?.subscribed;
   const loyaltyPoints: number = loyaltyCardQuery.data?.points || 0;
-  const loyaltyTier: string = loyaltyCardQuery.data?.tier || 'Bronzo';
+  const loyaltyLevel: string = loyaltyCardQuery.data?.level || 'Bronzo';
   const TIER_MULTIPLIERS: Record<string, number> = { Bronzo: 1, Argento: 1.2, Oro: 1.5, Platino: 2 };
-  const tierMultiplier = TIER_MULTIPLIERS[loyaltyTier] || 1;
+  const tierMultiplier = TIER_MULTIPLIERS[loyaltyLevel] || 1;
 
   const destCountry = sameAsShipping ? (billing.country || 'IT') : (shipping.country || 'IT');
   const destPostcode = sameAsShipping ? billing.postcode : shipping.postcode;
@@ -1253,10 +1253,25 @@ export default function CheckoutScreen() {
           )}
         </View>
 
-        {isLoggedIn && loyaltyProgramActive && (
+        {loyaltyProgramActive && (
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Punti HDGaming Plus</Text>
-            {loyaltyDiscount ? (
+            {!isLoggedIn ? (
+              <Pressable style={styles.loyaltyPromoCard} onPress={() => router.push('/(auth)/login' as any)}>
+                <View style={styles.loyaltyPromoIcon}>
+                  <Ionicons name="star-outline" size={20} color={colors.accent} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.loyaltyPromoTitle}>Accedi e guadagna punti</Text>
+                  <Text style={styles.loyaltyPromoSub}>
+                    {loyaltyPointsPerEuro > 0 && total > 0
+                      ? `Perdi +${Math.floor(total * loyaltyPointsPerEuro).toLocaleString('it-IT')} pt su questo ordine`
+                      : 'Guadagna punti con HDGaming Plus su ogni acquisto'}
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
+              </Pressable>
+            ) : loyaltyDiscount ? (
               <View style={styles.loyaltyApplied}>
                 <View style={styles.loyaltyAppliedLeft}>
                   <Ionicons name="gift" size={20} color={colors.success} />
@@ -1280,7 +1295,7 @@ export default function CheckoutScreen() {
                           {loyaltyPoints.toLocaleString('it-IT')} pt disponibili
                         </Text>
                         <Text style={styles.loyaltyBalanceSub}>
-                          ≈ €{(loyaltyPoints * loyaltyEuroPerPoint).toFixed(2)} di sconto · livello {loyaltyTier}
+                          ≈ €{(loyaltyPoints * loyaltyEuroPerPoint).toFixed(2)} di sconto · livello {loyaltyLevel}
                         </Text>
                       </View>
                     </View>
@@ -1324,8 +1339,8 @@ export default function CheckoutScreen() {
                 <View style={{ flex: 1 }}>
                   <Text style={styles.loyaltyPromoTitle}>Attiva HDGaming Plus</Text>
                   <Text style={styles.loyaltyPromoSub}>
-                    {loyaltyPointsPerEuro > 0
-                      ? `Guadagna ${loyaltyPointsPerEuro} pt per ogni €1 speso`
+                    {loyaltyPointsPerEuro > 0 && total > 0
+                      ? `Perdi +${Math.floor(total * loyaltyPointsPerEuro).toLocaleString('it-IT')} pt su questo ordine`
                       : 'Guadagna punti su ogni acquisto'}
                   </Text>
                 </View>
