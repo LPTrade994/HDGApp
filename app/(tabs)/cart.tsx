@@ -310,6 +310,30 @@ export default function CartScreen() {
     }
   };
 
+  const loyaltyPublicQuery = useQuery<any>({
+    queryKey: ['/api/loyalty/public-settings'],
+    queryFn: getQueryFn({ on401: 'returnNull' }),
+    enabled: items.length > 0,
+  });
+
+  const loyaltyCardQuery = useQuery<any>({
+    queryKey: [`/api/loyalty/card?customer_id=${customer?.id}`],
+    queryFn: getQueryFn({ on401: 'returnNull' }),
+    enabled: isLoggedIn && !!customer?.id && items.length > 0,
+  });
+
+  const loyaltyProgramActive: boolean = loyaltyPublicQuery.data?.program_active ?? false;
+  const loyaltyPointsPerEuro: number = loyaltyPublicQuery.data?.points_per_euro ?? 0;
+  const loyaltyEuroPerPoint: number = loyaltyPublicQuery.data?.euro_per_point ?? 0;
+  const isLoyaltySubscribed: boolean = !!loyaltyCardQuery.data?.subscribed;
+  const loyaltyTier: string = loyaltyCardQuery.data?.tier || 'Bronzo';
+
+  const TIER_MULTIPLIERS: Record<string, number> = { Bronzo: 1, Argento: 1.2, Oro: 1.5, Platino: 2 };
+  const tierMultiplier = isLoyaltySubscribed ? (TIER_MULTIPLIERS[loyaltyTier] || 1) : 1;
+  const estimatedPoints = loyaltyProgramActive && loyaltyPointsPerEuro > 0
+    ? Math.floor(total * loyaltyPointsPerEuro * (isLoyaltySubscribed ? tierMultiplier : 1))
+    : 0;
+
   const shippingLoading = shippingQuery.isLoading && items.length > 0;
   const shippingMethods = shippingQuery.data || [];
   const freeMethod = shippingMethods.find((m: any) => m.method_id === 'free_shipping');
@@ -375,6 +399,45 @@ export default function CartScreen() {
               <Text style={styles.totalLabel}>Totale</Text>
               <Text style={styles.totalValue}>{grandTotal.toFixed(2)} &euro;</Text>
             </View>
+            {loyaltyProgramActive && estimatedPoints > 0 && (
+              <Pressable
+                style={[
+                  styles.loyaltyBanner,
+                  isLoyaltySubscribed
+                    ? { borderColor: 'rgba(255, 215, 0, 0.35)', backgroundColor: 'rgba(255, 215, 0, 0.07)' }
+                    : { borderColor: 'rgba(238, 49, 36, 0.25)', backgroundColor: 'rgba(238, 49, 36, 0.05)' },
+                ]}
+                onPress={() => router.push('/loyalty-card' as any)}
+              >
+                <Ionicons
+                  name={isLoyaltySubscribed ? 'star' : 'star-outline'}
+                  size={16}
+                  color={isLoyaltySubscribed ? '#FFD700' : colors.accent}
+                />
+                <View style={{ flex: 1 }}>
+                  {isLoyaltySubscribed ? (
+                    <>
+                      <Text style={[styles.loyaltyBannerTitle, { color: '#C8A800' }]}>
+                        +{estimatedPoints.toLocaleString('it-IT')} pt con questo ordine
+                      </Text>
+                      <Text style={styles.loyaltyBannerSub}>
+                        ≈ €{(estimatedPoints * loyaltyEuroPerPoint).toFixed(2)} di valore · livello {loyaltyTier}
+                      </Text>
+                    </>
+                  ) : (
+                    <>
+                      <Text style={[styles.loyaltyBannerTitle, { color: colors.accent }]}>
+                        {isLoggedIn ? 'Attiva HDGaming Plus' : 'Accedi e guadagna punti'}
+                      </Text>
+                      <Text style={styles.loyaltyBannerSub}>
+                        Guadagna +{estimatedPoints.toLocaleString('it-IT')} pt su questo ordine
+                      </Text>
+                    </>
+                  )}
+                </View>
+                <Ionicons name="chevron-forward" size={14} color={colors.textTertiary} />
+              </Pressable>
+            )}
             {isLoggedIn && expressGateways.length > 0 && (
               <View style={styles.expressSection}>
                 <View style={styles.expressDivider}>
@@ -635,6 +698,26 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: 12,
     fontFamily: 'Inter_400Regular',
     color: colors.accent,
+  },
+  loyaltyBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderWidth: 1,
+    marginTop: 4,
+  },
+  loyaltyBannerTitle: {
+    fontSize: 13,
+    fontFamily: 'Inter_600SemiBold',
+    marginBottom: 1,
+  },
+  loyaltyBannerSub: {
+    fontSize: 11,
+    fontFamily: 'Inter_400Regular',
+    color: colors.textSecondary,
   },
   divider: {
     height: 1,

@@ -113,6 +113,7 @@ export default function CheckoutScreen() {
   const [loyaltyDiscount, setLoyaltyDiscount] = useState<{ discount_euro: number; points_used: number } | null>(null);
   const [loyaltyCodeError, setLoyaltyCodeError] = useState('');
   const [validatingCode, setValidatingCode] = useState(false);
+  const [finalOrderTotal, setFinalOrderTotal] = useState(0);
 
   useEffect(() => {
     if (customer && !isGuest) {
@@ -167,6 +168,25 @@ export default function CheckoutScreen() {
   });
 
   const gateways = gatewaysQuery.data || [];
+
+  const loyaltyPublicQuery = useQuery<any>({
+    queryKey: ['/api/loyalty/public-settings'],
+    queryFn: getQueryFn({ on401: 'returnNull' }),
+  });
+  const loyaltyProgramActive: boolean = loyaltyPublicQuery.data?.program_active ?? false;
+  const loyaltyPointsPerEuro: number = loyaltyPublicQuery.data?.points_per_euro ?? 0;
+  const loyaltyEuroPerPoint: number = loyaltyPublicQuery.data?.euro_per_point ?? 0;
+
+  const loyaltyCardQuery = useQuery<any>({
+    queryKey: [`/api/loyalty/card?customer_id=${customer?.id}`],
+    queryFn: getQueryFn({ on401: 'returnNull' }),
+    enabled: isLoggedIn && !!customer?.id,
+  });
+  const isLoyaltySubscribed: boolean = !!loyaltyCardQuery.data?.subscribed;
+  const loyaltyPoints: number = loyaltyCardQuery.data?.points || 0;
+  const loyaltyTier: string = loyaltyCardQuery.data?.tier || 'Bronzo';
+  const TIER_MULTIPLIERS: Record<string, number> = { Bronzo: 1, Argento: 1.2, Oro: 1.5, Platino: 2 };
+  const tierMultiplier = TIER_MULTIPLIERS[loyaltyTier] || 1;
 
   const destCountry = sameAsShipping ? (billing.country || 'IT') : (shipping.country || 'IT');
   const destPostcode = sameAsShipping ? billing.postcode : shipping.postcode;
@@ -381,6 +401,7 @@ export default function CheckoutScreen() {
 
       const isOnlinePayment = ['revolut_cc', 'revolut_payment_request', 'ppcp-gateway', 'scalapay', 'klarna_payments'].includes(activePaymentId);
 
+      setFinalOrderTotal(grandTotal);
       clearCart();
       setOrderedProductIds(items.map(item => item.id));
       setOrderId(order.id);
@@ -451,6 +472,7 @@ export default function CheckoutScreen() {
       setPaymentUrl(order.payment_url);
       setOrderStatus(order.status || 'pending');
       setSelectedPayment(gateway.id);
+      setFinalOrderTotal(grandTotal);
       clearCart();
       setSuccess(true);
       if (Platform.OS !== 'web') {
@@ -571,6 +593,7 @@ export default function CheckoutScreen() {
         }
       }
 
+      setFinalOrderTotal(grandTotal);
       clearCart();
       setOrderedProductIds(items.map(item => item.id));
       setOrderId(newOrderId);
@@ -720,6 +743,22 @@ export default function CheckoutScreen() {
                 </Text>
               </View>
             )}
+            {(() => {
+              if (!isLoyaltySubscribed || !loyaltyProgramActive || loyaltyPointsPerEuro <= 0) return null;
+              const earnedPts = Math.floor(finalOrderTotal * loyaltyPointsPerEuro * tierMultiplier);
+              if (earnedPts <= 0) return null;
+              return (
+                <View style={[styles.paymentNotice, { borderColor: 'rgba(255, 215, 0, 0.35)', backgroundColor: 'rgba(255, 215, 0, 0.07)' }]}>
+                  <Ionicons name="star" size={20} color="#C8A800" />
+                  <Text style={[styles.paymentNoticeText, { color: '#C8A800' }]}>
+                    +{earnedPts.toLocaleString('it-IT')} pt{' '}
+                    <Text style={{ fontFamily: 'Inter_400Regular', color: colors.textSecondary }}>
+                      in arrivo sul tuo account HDGaming Plus. Saranno confermati entro 24h.
+                    </Text>
+                  </Text>
+                </View>
+              );
+            })()}
             {suggestedProducts.length > 0 && (
               <View style={styles.suggestionsSection}>
                 <Text style={styles.suggestionsSectionTitle}>Ti potrebbe piacere</Text>
@@ -1214,7 +1253,7 @@ export default function CheckoutScreen() {
           )}
         </View>
 
-        {isLoggedIn && (
+        {isLoggedIn && loyaltyProgramActive && (
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Punti HDGaming Plus</Text>
             {loyaltyDiscount ? (
@@ -1230,37 +1269,69 @@ export default function CheckoutScreen() {
                   <Ionicons name="close-circle" size={20} color={colors.error} />
                 </Pressable>
               </View>
-            ) : (
-              <View style={styles.loyaltyInputRow}>
-                <TextInput
-                  style={[styles.loyaltyInput, loyaltyCodeError ? styles.loyaltyInputError : null]}
-                  value={loyaltyCodeInput}
-                  onChangeText={setLoyaltyCodeInput}
-                  placeholder="Codice sconto punti"
-                  placeholderTextColor={colors.textTertiary}
-                  autoCapitalize="characters"
-                  editable={!validatingCode}
-                />
-                <Pressable
-                  style={[styles.loyaltyApplyBtn, validatingCode && { opacity: 0.6 }]}
-                  onPress={validateLoyaltyCode}
-                  disabled={validatingCode || !loyaltyCodeInput.trim()}
-                >
-                  {validatingCode ? (
-                    <ActivityIndicator size="small" color="#fff" />
-                  ) : (
-                    <Text style={styles.loyaltyApplyBtnText}>Applica</Text>
-                  )}
+            ) : isLoyaltySubscribed ? (
+              <>
+                {loyaltyPoints > 0 && loyaltyEuroPerPoint > 0 && (
+                  <View style={styles.loyaltyBalanceCard}>
+                    <View style={styles.loyaltyBalanceLeft}>
+                      <Ionicons name="star" size={18} color="#C8A800" />
+                      <View>
+                        <Text style={styles.loyaltyBalanceTitle}>
+                          {loyaltyPoints.toLocaleString('it-IT')} pt disponibili
+                        </Text>
+                        <Text style={styles.loyaltyBalanceSub}>
+                          ≈ €{(loyaltyPoints * loyaltyEuroPerPoint).toFixed(2)} di sconto · livello {loyaltyTier}
+                        </Text>
+                      </View>
+                    </View>
+                  </View>
+                )}
+                <View style={styles.loyaltyInputRow}>
+                  <TextInput
+                    style={[styles.loyaltyInput, loyaltyCodeError ? styles.loyaltyInputError : null]}
+                    value={loyaltyCodeInput}
+                    onChangeText={setLoyaltyCodeInput}
+                    placeholder="Codice sconto punti"
+                    placeholderTextColor={colors.textTertiary}
+                    autoCapitalize="characters"
+                    editable={!validatingCode}
+                  />
+                  <Pressable
+                    style={[styles.loyaltyApplyBtn, validatingCode && { opacity: 0.6 }]}
+                    onPress={validateLoyaltyCode}
+                    disabled={validatingCode || !loyaltyCodeInput.trim()}
+                  >
+                    {validatingCode ? (
+                      <ActivityIndicator size="small" color="#fff" />
+                    ) : (
+                      <Text style={styles.loyaltyApplyBtnText}>Applica</Text>
+                    )}
+                  </Pressable>
+                </View>
+                {loyaltyCodeError ? (
+                  <Text style={styles.loyaltyCodeError}>{loyaltyCodeError}</Text>
+                ) : null}
+                <Pressable onPress={() => router.push('/loyalty-card' as any)} style={styles.loyaltyCardLink}>
+                  <Ionicons name="star-outline" size={14} color={colors.accent} />
+                  <Text style={styles.loyaltyCardLinkText}>Vai a HDGaming Plus per generare un codice</Text>
                 </Pressable>
-              </View>
+              </>
+            ) : (
+              <Pressable style={styles.loyaltyPromoCard} onPress={() => router.push('/loyalty-card' as any)}>
+                <View style={styles.loyaltyPromoIcon}>
+                  <Ionicons name="star-outline" size={20} color={colors.accent} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.loyaltyPromoTitle}>Attiva HDGaming Plus</Text>
+                  <Text style={styles.loyaltyPromoSub}>
+                    {loyaltyPointsPerEuro > 0
+                      ? `Guadagna ${loyaltyPointsPerEuro} pt per ogni €1 speso`
+                      : 'Guadagna punti su ogni acquisto'}
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
+              </Pressable>
             )}
-            {loyaltyCodeError ? (
-              <Text style={styles.loyaltyCodeError}>{loyaltyCodeError}</Text>
-            ) : null}
-            <Pressable onPress={() => router.push('/loyalty-card' as any)} style={styles.loyaltyCardLink}>
-              <Ionicons name="star-outline" size={14} color={colors.accent} />
-              <Text style={styles.loyaltyCardLinkText}>Vai a HDGaming Plus per generare un codice</Text>
-            </Pressable>
           </View>
         )}
 
@@ -1979,5 +2050,59 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     fontSize: 12,
     fontFamily: 'Inter_400Regular',
     color: colors.accent,
+  },
+  loyaltyBalanceCard: {
+    backgroundColor: 'rgba(255, 215, 0, 0.07)',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 215, 0, 0.3)',
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  loyaltyBalanceLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  loyaltyBalanceTitle: {
+    fontSize: 14,
+    fontFamily: 'Inter_600SemiBold',
+    color: '#C8A800',
+    marginBottom: 2,
+  },
+  loyaltyBalanceSub: {
+    fontSize: 12,
+    fontFamily: 'Inter_400Regular',
+    color: colors.textSecondary,
+  },
+  loyaltyPromoCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: colors.card,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+  },
+  loyaltyPromoIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    backgroundColor: 'rgba(238, 49, 36, 0.1)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  loyaltyPromoTitle: {
+    fontSize: 14,
+    fontFamily: 'Inter_600SemiBold',
+    color: colors.text,
+    marginBottom: 2,
+  },
+  loyaltyPromoSub: {
+    fontSize: 12,
+    fontFamily: 'Inter_400Regular',
+    color: colors.textSecondary,
   },
 });

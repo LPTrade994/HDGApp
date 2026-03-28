@@ -41,7 +41,7 @@ export default function ProductDetailScreen() {
   const bottomPadding = Platform.OS === 'web' ? 34 : insets.bottom;
   const { addItem, isInCart } = useCart();
   const { isInWishlist, toggleItem, addItem: addToWishlist, toggleNotifyBackInStock, items: wishlistItems } = useWishlist();
-  const { isLoggedIn } = useAuth();
+  const { isLoggedIn, customer } = useAuth();
   const { addViewed } = useRecentlyViewed();
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [quantity, setQuantity] = useState(1);
@@ -51,9 +51,9 @@ export default function ProductDetailScreen() {
   const addToCartScale = useScaleAnimation();
 
   const loyaltyCardQuery = useQuery<any>({
-    queryKey: ['/api/loyalty/card'],
+    queryKey: [`/api/loyalty/card?customer_id=${customer?.id}`],
     queryFn: getQueryFn({ on401: 'returnNull' }),
-    enabled: isLoggedIn,
+    enabled: isLoggedIn && !!customer?.id,
   });
   const isLoyaltySubscribed = !!loyaltyCardQuery.data?.subscribed;
 
