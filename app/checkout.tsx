@@ -751,13 +751,17 @@ export default function CheckoutScreen() {
               if (!isLoyaltySubscribed || !loyaltyProgramActive) return null;
               const earnedPts = orderPointsQuery.data?.points ?? 0;
               if (earnedPts <= 0) return null;
+              const ptStatus = orderPointsQuery.data?.status;
+              const isConfirmed = ptStatus === 'confirmed';
               return (
-                <View style={[styles.paymentNotice, { borderColor: 'rgba(255, 215, 0, 0.35)', backgroundColor: 'rgba(255, 215, 0, 0.07)' }]}>
-                  <Ionicons name="star" size={20} color="#C8A800" />
-                  <Text style={[styles.paymentNoticeText, { color: '#C8A800' }]}>
+                <View style={[styles.paymentNotice, { borderColor: isConfirmed ? 'rgba(0, 200, 100, 0.35)' : 'rgba(255, 215, 0, 0.35)', backgroundColor: isConfirmed ? 'rgba(0, 200, 100, 0.07)' : 'rgba(255, 215, 0, 0.07)' }]}>
+                  <Ionicons name={isConfirmed ? 'checkmark-circle' : 'star'} size={20} color={isConfirmed ? colors.success : '#C8A800'} />
+                  <Text style={[styles.paymentNoticeText, { color: isConfirmed ? colors.success : '#C8A800' }]}>
                     +{earnedPts.toLocaleString('it-IT')} pt{' '}
                     <Text style={{ fontFamily: 'Inter_400Regular', color: colors.textSecondary }}>
-                      in arrivo sul tuo account HDGaming Plus. Saranno confermati entro 24h.
+                      {isConfirmed
+                        ? 'aggiunti al tuo account HDGaming Plus.'
+                        : 'in arrivo sul tuo account HDGaming Plus. Saranno confermati entro 24h.'}
                     </Text>
                   </Text>
                 </View>
@@ -1290,21 +1294,21 @@ export default function CheckoutScreen() {
               </View>
             ) : isLoyaltySubscribed ? (
               <>
-                {loyaltyPoints > 0 && loyaltyEuroPerPoint > 0 && (
-                  <View style={styles.loyaltyBalanceCard}>
-                    <View style={styles.loyaltyBalanceLeft}>
-                      <Ionicons name="star" size={18} color="#C8A800" />
-                      <View>
-                        <Text style={styles.loyaltyBalanceTitle}>
-                          {loyaltyPoints.toLocaleString('it-IT')} pt disponibili
-                        </Text>
-                        <Text style={styles.loyaltyBalanceSub}>
-                          ≈ €{(loyaltyPoints * loyaltyEuroPerPoint).toFixed(2)} di sconto · livello {loyaltyLevel}
-                        </Text>
-                      </View>
+                <View style={styles.loyaltyBalanceCard}>
+                  <View style={styles.loyaltyBalanceLeft}>
+                    <Ionicons name="star" size={18} color="#C8A800" />
+                    <View>
+                      <Text style={styles.loyaltyBalanceTitle}>
+                        {loyaltyPoints.toLocaleString('it-IT')} pt disponibili
+                      </Text>
+                      <Text style={styles.loyaltyBalanceSub}>
+                        {loyaltyEuroPerPoint > 0 && loyaltyPoints > 0
+                          ? `≈ €${(loyaltyPoints * loyaltyEuroPerPoint).toFixed(2)} di sconto · livello ${loyaltyLevel}`
+                          : `Livello ${loyaltyLevel}`}
+                      </Text>
                     </View>
                   </View>
-                )}
+                </View>
                 <View style={styles.loyaltyInputRow}>
                   <TextInput
                     style={[styles.loyaltyInput, loyaltyCodeError ? styles.loyaltyInputError : null]}
