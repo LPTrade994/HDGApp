@@ -808,21 +808,13 @@ export function registerAdminRoutes(app: Express) {
     { key: 'recent', label: 'Visti di recente', visible: true },
   ];
 
-  async function getHomeSections(): Promise<typeof DEFAULT_HOME_SECTIONS> {
-    try {
-      const result = await pool.query("SELECT value FROM app_settings WHERE key = 'home_sections'");
-      if (result.rows.length > 0) {
-        const val = result.rows[0].value;
-        const parsed = typeof val === 'string' ? JSON.parse(val) : val;
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      }
-    } catch {}
-    return DEFAULT_HOME_SECTIONS;
-  }
-
   app.get('/api/admin/home-sections', requireAdmin, async (_req: Request, res: Response) => {
     try {
-      res.json(await getHomeSections());
+      const blocks = await getHomeBlocks();
+      const sections = blocks
+        .filter((b: any) => b.type === 'product_carousel')
+        .map((b: any) => ({ key: b.key, label: b.label, visible: b.visible }));
+      res.json(sections.length > 0 ? sections : DEFAULT_HOME_SECTIONS);
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }
