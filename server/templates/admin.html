@@ -940,7 +940,18 @@ function showApp() {
   loadTicketStats();
 }
 
+function navigateTo(page) {
+  const navEl = document.querySelector(`.nav-item[onclick*="'${page}'"]`);
+  if (navEl) { navEl.dispatchEvent(new MouseEvent('click', { bubbles: false })); return; }
+  showPageInternal(page);
+}
+
 function showPage(page) {
+  event.currentTarget.classList.add('active');
+  showPageInternal(page);
+}
+
+function showPageInternal(page) {
   if (page !== 'tickets' && ticketsAutoRefreshInterval) {
     clearInterval(ticketsAutoRefreshInterval);
     ticketsAutoRefreshInterval = null;
@@ -948,7 +959,8 @@ function showPage(page) {
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
   document.getElementById('page-' + page).classList.add('active');
-  event.currentTarget.classList.add('active');
+  const navEl = document.querySelector(`.nav-item[onclick*="'${page}'"]`);
+  if (navEl) navEl.classList.add('active');
   if (page === 'dashboard') loadDashboard();
   if (page === 'banners') loadBanners();
   if (page === 'categories') loadCategories();
@@ -1633,9 +1645,9 @@ function buildBlockConfigForm(block) {
     default: {
       const infoText = HB_TYPE_META[block.type]?.info || 'Nessuna configurazione aggiuntiva per questo blocco.';
       const heroLink = block.type === 'hero'
-        ? `<div style="margin-top:14px"><button class="btn-secondary btn-sm" onclick="closeBlockConfig();showPage('banners')">Vai a Slider / Banner →</button></div>`
+        ? `<div style="margin-top:14px"><button class="btn-secondary btn-sm" onclick="closeBlockConfig();navigateTo('banners')">Vai a Slider / Banner →</button></div>`
         : block.type === 'category_pills'
-        ? `<div style="margin-top:14px"><button class="btn-secondary btn-sm" onclick="closeBlockConfig();showPage('categories')">Vai a Categorie in evidenza →</button></div>`
+        ? `<div style="margin-top:14px"><button class="btn-secondary btn-sm" onclick="closeBlockConfig();navigateTo('categories')">Vai a Categorie in evidenza →</button></div>`
         : '';
       return `<p style="color:var(--text2);font-size:14px">${infoText}</p>${heroLink}`;
     }
