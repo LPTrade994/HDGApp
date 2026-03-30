@@ -1772,6 +1772,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   startBackInStockChecker();
   startCacheStatsLogger();
+  warmServerCache();
 
   return httpServer;
 }
@@ -1883,4 +1884,28 @@ function startCacheStatsLogger() {
     wcCacheHits = 0;
     wcCacheMisses = 0;
   }, 5 * 60 * 1000);
+}
+
+function warmServerCache() {
+  setTimeout(async () => {
+    const base = { page: "1", status: "publish", _fields: PRODUCT_LIST_FIELDS };
+    const productQueries: Array<Record<string, string>> = [
+      { ...base, per_page: "10", orderby: "date", order: "desc" },
+      { ...base, per_page: "10", on_sale: "true" },
+      { ...base, per_page: "10", orderby: "popularity", order: "desc" },
+      { ...base, per_page: "20", stock_status: "onbackorder", orderby: "date", order: "desc" },
+    ];
+
+    for (const params of productQueries) {
+      try {
+        const key = wcCacheKey("/products", params);
+        if (!wcCacheGet(key)) {
+          const result = await wcFetch("/products", params);
+          wcCacheSet(key, result, PRODUCT_LIST_TTL);
+        }
+      } catch {}
+    }
+
+    console.log(`[WC Cache] Server cache warmed (${wcCache.size} entries)`);
+  }, 3000);
 }

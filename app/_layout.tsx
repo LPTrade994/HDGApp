@@ -227,7 +227,7 @@ export default function RootLayout() {
   const appStateRef = useRef<AppStateStatus>(AppState.currentState);
 
   useEffect(() => {
-    const prefetchRoutes = [
+    const coldStartRoutes = [
       "/api/app-config",
       "/api/categories",
       "/api/products?per_page=10&orderby=date&order=desc",
@@ -238,18 +238,12 @@ export default function RootLayout() {
 
     (async () => {
       await restoreQueryCache();
-      await queryClient.invalidateQueries({
-        predicate: (q) => isCacheableKey(q.queryKey[0] as string),
-      });
-      const total = prefetchRoutes.length;
-      let resolved = 0;
-      prefetchRoutes.forEach((route) => {
-        queryClient
-          .prefetchQuery({ queryKey: [route] })
-          .finally(() => {
-            resolved += 1;
-            setLoadProgress(resolved / total);
-          });
+      setLoadProgress(1);
+      const uncached = coldStartRoutes.filter(
+        (route) => queryClient.getQueryData([route]) === undefined
+      );
+      uncached.forEach((route) => {
+        queryClient.prefetchQuery({ queryKey: [route] }).catch(() => {});
       });
     })();
 
