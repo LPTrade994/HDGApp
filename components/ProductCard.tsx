@@ -9,6 +9,7 @@ import { useCart } from '@/contexts/CartContext';
 import { useWishlist } from '@/contexts/WishlistContext';
 import { decodeHtml } from '@/lib/utils';
 import { useTheme } from '@/contexts/ThemeContext';
+import { queryClient, getQueryFn } from '@/lib/query-client';
 
 interface ProductCardProps {
   product: any;
@@ -48,6 +49,11 @@ export default function ProductCard({ product, size = 'medium' }: ProductCardPro
 
   const onCardPressIn = () => {
     Animated.timing(cardScale, { toValue: 0.97, duration: 150, useNativeDriver: true }).start();
+    queryClient.prefetchQuery({
+      queryKey: [`/api/products/${product.id}`],
+      queryFn: getQueryFn({ on401: 'throw' }),
+      staleTime: 10 * 60 * 1000,
+    });
   };
   const onCardPressOut = () => {
     Animated.timing(cardScale, { toValue: 1, duration: 200, useNativeDriver: true }).start();

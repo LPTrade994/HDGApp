@@ -20,6 +20,31 @@ const GOOGLE_PLACES_API_KEY = process.env.GOOGLE_PLACES_API_KEY || "";
 const GOOGLE_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID || "205844685621-2lfaghlneggtfsa1tb0abdolkkr87ofv.apps.googleusercontent.com";
 const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET || "";
 
+interface WcCacheEntry { data: any; expires: number; }
+const wcCache = new Map<string, WcCacheEntry>();
+
+function wcCacheGet(key: string): any | null {
+  const entry = wcCache.get(key);
+  if (!entry) return null;
+  if (Date.now() > entry.expires) { wcCache.delete(key); return null; }
+  return entry.data;
+}
+
+function wcCacheSet(key: string, data: any, ttlMs: number): void {
+  wcCache.set(key, { data, expires: Date.now() + ttlMs });
+}
+
+function wcCacheKey(endpoint: string, params: Record<string, string>): string {
+  const sorted = Object.keys(params).sort().map(k => `${k}=${params[k]}`).join('&');
+  return `${endpoint}|${sorted}`;
+}
+
+const PRODUCT_LIST_TTL = 5 * 60 * 1000;
+const PRODUCT_DETAIL_TTL = 10 * 60 * 1000;
+const CATEGORIES_TTL = 10 * 60 * 1000;
+
+const PRODUCT_LIST_FIELDS = "id,name,slug,price,regular_price,sale_price,on_sale,images,stock_status,meta_data,categories";
+
 async function wcFetch(endpoint: string, params: Record<string, string> = {}) {
   const url = new URL(`${WC_BASE_URL}${endpoint}`);
   url.searchParams.set("consumer_key", WC_KEY);
@@ -81,6 +106,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         per_page: (req.query.per_page as string) || "20",
         page: (req.query.page as string) || "1",
         status: "publish",
+        _fields: PRODUCT_LIST_FIELDS,
       };
       if (req.query.search) params.search = req.query.search as string;
       if (req.query.category) params.category = req.query.category as string;
@@ -99,7 +125,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const catIds = categoriesParam.split(',').map(s => s.trim()).filter(Boolean).slice(0, 3);
         const perCat = Math.ceil(parseInt(params.per_page) / catIds.length);
         const results = await Promise.all(
-          catIds.map(catId => wcFetch("/products", { ...params, category: catId, per_page: String(perCat) }))
+          catIds.map(catId => {
+            const catParams = { ...params, category: catId, per_page: String(perCat) };
+            const cacheKey = wcCacheKey("/products", catParams);
+            const cached = wcCacheGet(cacheKey);
+            if (cached) return Promise.resolve(cached);
+            return wcFetch("/products", catParams).then(result => {
+              wcCacheSet(cacheKey, result, PRODUCT_LIST_TTL);
+              return result;
+            });
+          })
         );
         const seen = new Set<number>();
         const merged: any[] = [];
@@ -114,7 +149,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
         return res.json({ products: merged, totalPages: 1, total: merged.length });
       }
+      const cacheKey = wcCacheKey("/products", params);
+      const cached = wcCacheGet(cacheKey);
+      if (cached) {
+        let products = cached.data;
+        if (stockFilter && stockFilter.includes(',')) {
+          const allowedStatuses = stockFilter.split(',');
+          products = products.filter((p: any) => allowedStatuses.includes(p.stock_status));
+        }
+        return res.json({ products, totalPages: cached.totalPages, total: cached.total });
+      }
       const result = await wcFetch("/products", params);
+      wcCacheSet(cacheKey, result, PRODUCT_LIST_TTL);
       let products = result.data;
       if (stockFilter && stockFilter.includes(',')) {
         const allowedStatuses = stockFilter.split(',');
@@ -131,7 +177,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const ids = (req.query.ids as string) || '';
       if (!ids) return res.json([]);
-      const { data } = await wcFetch("/products", { include: ids, per_page: "50" });
+      const batchParams = { include: ids, per_page: "50", _fields: PRODUCT_LIST_FIELDS };
+      const cacheKey = wcCacheKey("/products", batchParams);
+      const cached = wcCacheGet(cacheKey);
+      if (cached) return res.json(cached);
+      const { data } = await wcFetch("/products", batchParams);
+      wcCacheSet(cacheKey, data, PRODUCT_LIST_TTL);
       res.json(data);
     } catch (error: any) {
       console.error("Products batch error:", error.message);
@@ -141,7 +192,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/products/:id", async (req: Request, res: Response) => {
     try {
+      const cacheKey = `product_detail|${req.params.id}`;
+      const cached = wcCacheGet(cacheKey);
+      if (cached) return res.json(cached);
       const { data } = await wcFetch(`/products/${req.params.id}`);
+      wcCacheSet(cacheKey, data, PRODUCT_DETAIL_TTL);
       res.json(data);
     } catch (error: any) {
       console.error("Product detail error:", error.message);
@@ -158,11 +213,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         order: "desc",
       };
       if (req.query.parent) params.parent = req.query.parent as string;
+
+      const includeHidden = req.query.include_hidden === '1';
+      const catCacheKey = wcCacheKey("/products/categories", { ...params, include_hidden: String(includeHidden) });
+      const cachedCats = wcCacheGet(catCacheKey);
+      if (cachedCats) return res.json(cachedCats);
+
       const { data } = await wcFetch("/products/categories", params);
 
-      if (req.query.include_hidden === '1') {
-        res.json(data);
-        return;
+      if (includeHidden) {
+        wcCacheSet(catCacheKey, data, CATEGORIES_TTL);
+        return res.json(data);
       }
 
       let hiddenIds: number[] = [];
@@ -179,6 +240,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         ? data.filter((c: any) => !hiddenIds.includes(c.id))
         : data;
 
+      wcCacheSet(catCacheKey, filtered, CATEGORIES_TTL);
       res.json(filtered);
     } catch (error: any) {
       console.error("Categories error:", error.message);
