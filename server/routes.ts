@@ -35,6 +35,15 @@ function wcCacheGet(key: string): any | null {
 }
 
 function wcCacheSet(key: string, data: any, ttlMs: number): void {
+  if (wcCache.size >= WC_CACHE_MAX_SIZE) {
+    const now = Date.now();
+    for (const [k, v] of wcCache) {
+      if (v.expires <= now) { wcCache.delete(k); break; }
+    }
+    if (wcCache.size >= WC_CACHE_MAX_SIZE) {
+      wcCache.delete(wcCache.keys().next().value!);
+    }
+  }
   wcCache.set(key, { data, expires: Date.now() + ttlMs });
 }
 
@@ -48,6 +57,9 @@ const PRODUCT_DETAIL_TTL = parseInt(process.env.WC_PRODUCT_DETAIL_CACHE_TTL_S ||
 const CATEGORIES_TTL = parseInt(process.env.WC_CATEGORIES_CACHE_TTL_S || "600") * 1000;
 
 const PRODUCT_LIST_FIELDS = "id,name,slug,price,regular_price,sale_price,on_sale,images,stock_status,meta_data,categories";
+const PRODUCT_DETAIL_FIELDS = "id,name,slug,price,regular_price,sale_price,on_sale,images,stock_status,meta_data,categories,related_ids,upsell_ids,cross_sell_ids,description,short_description";
+const CATEGORY_FIELDS = "id,name,slug,parent,count,image";
+const WC_CACHE_MAX_SIZE = parseInt(process.env.WC_CACHE_MAX_SIZE || "200");
 
 async function wcFetch(endpoint: string, params: Record<string, string> = {}) {
   const url = new URL(`${WC_BASE_URL}${endpoint}`);
@@ -199,7 +211,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const cacheKey = `product_detail|${req.params.id}`;
       const cached = wcCacheGet(cacheKey);
       if (cached) return res.json(cached);
-      const { data } = await wcFetch(`/products/${req.params.id}`);
+      const { data } = await wcFetch(`/products/${req.params.id}`, { _fields: PRODUCT_DETAIL_FIELDS });
       wcCacheSet(cacheKey, data, PRODUCT_DETAIL_TTL);
       res.json(data);
     } catch (error: any) {
@@ -223,7 +235,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const cachedCats = wcCacheGet(catCacheKey);
       if (cachedCats) return res.json(cachedCats);
 
-      const { data } = await wcFetch("/products/categories", params);
+      const { data } = await wcFetch("/products/categories", { ...params, _fields: CATEGORY_FIELDS });
 
       if (includeHidden) {
         wcCacheSet(catCacheKey, data, CATEGORIES_TTL);
