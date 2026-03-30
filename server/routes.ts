@@ -1906,6 +1906,25 @@ function warmServerCache() {
       } catch {}
     }
 
+    try {
+      const catParams = { per_page: "100", hide_empty: "true", orderby: "count", order: "desc" };
+      const catCacheKey = wcCacheKey("/products/categories", { ...catParams, include_hidden: "false" });
+      if (!wcCacheGet(catCacheKey)) {
+        const { data } = await wcFetch("/products/categories", { ...catParams, _fields: CATEGORY_FIELDS });
+        let hiddenIds: number[] = [];
+        try {
+          const result = await pool.query("SELECT value FROM app_settings WHERE key = 'hidden_categories'");
+          if (result.rows.length > 0) {
+            const val = result.rows[0].value;
+            const parsed = Array.isArray(val) ? val : (typeof val === "string" ? JSON.parse(val) : []);
+            hiddenIds = Array.isArray(parsed) ? parsed.map(Number) : [];
+          }
+        } catch {}
+        const filtered = hiddenIds.length > 0 ? data.filter((c: any) => !hiddenIds.includes(c.id)) : data;
+        wcCacheSet(catCacheKey, filtered, CATEGORIES_TTL);
+      }
+    } catch {}
+
     console.log(`[WC Cache] Server cache warmed (${wcCache.size} entries)`);
   }, 3000);
 }
