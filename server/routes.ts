@@ -57,6 +57,7 @@ const PRODUCT_DETAIL_TTL = parseInt(process.env.WC_PRODUCT_DETAIL_CACHE_TTL_S ||
 const CATEGORIES_TTL = parseInt(process.env.WC_CATEGORIES_CACHE_TTL_S || "600") * 1000;
 
 const PRODUCT_LIST_FIELDS = "id,name,slug,price,regular_price,sale_price,on_sale,images,stock_status,meta_data,categories";
+const PRODUCT_BATCH_FIELDS = "id,name,slug,price,regular_price,sale_price,on_sale,images,stock_status,meta_data,categories,cross_sell_ids,related_ids,upsell_ids";
 const PRODUCT_DETAIL_FIELDS = "id,name,slug,price,regular_price,sale_price,on_sale,images,stock_status,meta_data,categories,related_ids,upsell_ids,cross_sell_ids,description,short_description";
 const CATEGORY_FIELDS = "id,name,slug,parent,count,image";
 const WC_CACHE_MAX_SIZE = parseInt(process.env.WC_CACHE_MAX_SIZE || "200");
@@ -193,7 +194,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const ids = (req.query.ids as string) || '';
       if (!ids) return res.json([]);
-      const batchParams = { include: ids, per_page: "50", _fields: PRODUCT_LIST_FIELDS };
+      const batchParams = { include: ids, per_page: "50", _fields: PRODUCT_BATCH_FIELDS };
       const cacheKey = wcCacheKey("/products", batchParams);
       const cached = wcCacheGet(cacheKey);
       if (cached) return res.json(cached);
