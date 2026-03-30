@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import { pool } from "./db";
 import { Expo, type ExpoPushMessage } from "expo-server-sdk";
 import { DEFAULT_HOME_BLOCKS_CONFIG } from "./home-blocks-defaults";
+import { wcCacheInvalidatePrefix } from "./routes";
 
 const WC_BASE_URL = (process.env.WC_STORE_URL || "https://hdgaming.it") + "/wp-json/wc/v3";
 const WC_KEY = process.env.WC_CONSUMER_KEY || "";
@@ -664,6 +665,7 @@ export function registerAdminRoutes(app: Express) {
          ON CONFLICT (key) DO UPDATE SET value = $1, updated_at = NOW() RETURNING *`,
         [JSON.stringify(hidden_ids)]
       );
+      wcCacheInvalidatePrefix("/products/categories");
       res.json(result.rows[0]);
     } catch (error: any) {
       res.status(500).json({ error: error.message });

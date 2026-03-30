@@ -52,6 +52,12 @@ function wcCacheKey(endpoint: string, params: Record<string, string>): string {
   return `${endpoint}|${sorted}`;
 }
 
+export function wcCacheInvalidatePrefix(prefix: string): void {
+  for (const key of wcCache.keys()) {
+    if (key.startsWith(prefix)) wcCache.delete(key);
+  }
+}
+
 const PRODUCT_LIST_TTL = parseInt(process.env.WC_PRODUCT_LIST_CACHE_TTL_S || "300") * 1000;
 const PRODUCT_DETAIL_TTL = parseInt(process.env.WC_PRODUCT_DETAIL_CACHE_TTL_S || "600") * 1000;
 const CATEGORIES_TTL = parseInt(process.env.WC_CATEGORIES_CACHE_TTL_S || "600") * 1000;
