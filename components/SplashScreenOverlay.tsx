@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef } from "react";
 import { View, Text, Image, StyleSheet, Dimensions } from "react-native";
 import Animated, {
   useSharedValue,
@@ -11,14 +11,13 @@ import Animated, {
 } from "react-native-reanimated";
 import { LinearGradient } from "expo-linear-gradient";
 
-const { width, height } = Dimensions.get("window");
+const { width } = Dimensions.get("window");
 
 const CORNER_SIZE = 22;
 const CORNER_THICKNESS = 2;
-const MIN_DISPLAY_MS = 800;
+const DISMISS_AFTER_MS = 1700;
 
 interface SplashScreenOverlayProps {
-  progress: number;
   onFinish: () => void;
 }
 
@@ -52,7 +51,7 @@ function CornerDecor({ position }: { position: "tl" | "tr" | "bl" | "br" }) {
   );
 }
 
-export default function SplashScreenOverlay({ progress, onFinish }: SplashScreenOverlayProps) {
+export default function SplashScreenOverlay({ onFinish }: SplashScreenOverlayProps) {
   const logoOpacity = useSharedValue(0);
   const logoScale = useSharedValue(0.80);
   const overlayOpacity = useSharedValue(1);
@@ -61,15 +60,10 @@ export default function SplashScreenOverlay({ progress, onFinish }: SplashScreen
   const taglineOpacity = useSharedValue(0);
   const taglineTranslateY = useSharedValue(10);
   const cornersOpacity = useSharedValue(0);
-  const loadBarWidth = useSharedValue(0);
-
-  const minTimeReached = useRef(false);
-  const loadComplete = useRef(false);
   const finishing = useRef(false);
 
   const triggerFinish = () => {
     if (finishing.current) return;
-    if (!minTimeReached.current || !loadComplete.current) return;
     finishing.current = true;
     overlayOpacity.value = withTiming(
       0,
@@ -102,25 +96,11 @@ export default function SplashScreenOverlay({ progress, onFinish }: SplashScreen
     cornersOpacity.value = withDelay(500, withTiming(1, { duration: 500 }));
 
     const timer = setTimeout(() => {
-      minTimeReached.current = true;
       triggerFinish();
-    }, MIN_DISPLAY_MS);
+    }, DISMISS_AFTER_MS);
 
     return () => clearTimeout(timer);
   }, []);
-
-  useEffect(() => {
-    const targetWidth = width * 0.72 * Math.min(progress, 1);
-    loadBarWidth.value = withTiming(targetWidth, {
-      duration: 300,
-      easing: Easing.out(Easing.quad),
-    });
-
-    if (progress >= 1) {
-      loadComplete.current = true;
-      triggerFinish();
-    }
-  }, [progress]);
 
   const logoAnimatedStyle = useAnimatedStyle(() => ({
     opacity: logoOpacity.value,
@@ -143,10 +123,6 @@ export default function SplashScreenOverlay({ progress, onFinish }: SplashScreen
 
   const cornersAnimatedStyle = useAnimatedStyle(() => ({
     opacity: cornersOpacity.value,
-  }));
-
-  const loadBarAnimatedStyle = useAnimatedStyle(() => ({
-    width: loadBarWidth.value,
   }));
 
   return (
@@ -178,12 +154,6 @@ export default function SplashScreenOverlay({ progress, onFinish }: SplashScreen
         <Animated.View style={[styles.taglineContainer, taglineAnimatedStyle]}>
           <Text style={styles.tagline}>IL TUO STORE GAMING</Text>
         </Animated.View>
-      </View>
-
-      <View style={styles.loadBarContainer}>
-        <View style={styles.loadBarTrack}>
-          <Animated.View style={[styles.loadBarFill, loadBarAnimatedStyle]} />
-        </View>
       </View>
     </Animated.View>
   );
@@ -247,22 +217,5 @@ const styles = StyleSheet.create({
     fontSize: 11,
     letterSpacing: 4,
     fontFamily: "Inter_400Regular",
-  },
-  loadBarContainer: {
-    position: "absolute",
-    bottom: height * 0.10,
-    alignItems: "center",
-  },
-  loadBarTrack: {
-    width: width * 0.72,
-    height: 2,
-    backgroundColor: "#1c1c1c",
-    borderRadius: 1,
-    overflow: "hidden",
-  },
-  loadBarFill: {
-    height: 2,
-    backgroundColor: "#CC0000",
-    borderRadius: 1,
   },
 });

@@ -223,7 +223,6 @@ export default function RootLayout() {
   });
   const [showSplash, setShowSplash] = useState(true);
   const [stripeKey, setStripeKey] = useState<string>("");
-  const [loadProgress, setLoadProgress] = useState(0);
   const appStateRef = useRef<AppStateStatus>(AppState.currentState);
 
   useEffect(() => {
@@ -238,7 +237,6 @@ export default function RootLayout() {
 
     (async () => {
       await restoreQueryCache();
-      setLoadProgress(1);
       const uncached = coldStartRoutes.filter(
         (route) => queryClient.getQueryData([route]) === undefined
       );
@@ -289,7 +287,6 @@ export default function RootLayout() {
                           <CartToast />
                           {showSplash && (
                             <SplashScreenOverlay
-                              progress={loadProgress}
                               onFinish={() => setShowSplash(false)}
                             />
                           )}
