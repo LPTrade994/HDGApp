@@ -23,10 +23,14 @@ const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET || "";
 interface WcCacheEntry { data: any; expires: number; }
 const wcCache = new Map<string, WcCacheEntry>();
 
+let wcCacheHits = 0;
+let wcCacheMisses = 0;
+
 function wcCacheGet(key: string): any | null {
   const entry = wcCache.get(key);
-  if (!entry) return null;
-  if (Date.now() > entry.expires) { wcCache.delete(key); return null; }
+  if (!entry) { wcCacheMisses++; return null; }
+  if (Date.now() > entry.expires) { wcCache.delete(key); wcCacheMisses++; return null; }
+  wcCacheHits++;
   return entry.data;
 }
 
@@ -1748,6 +1752,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   const httpServer = createServer(app);
 
   startBackInStockChecker();
+  startCacheStatsLogger();
 
   return httpServer;
 }
@@ -1848,4 +1853,13 @@ function startBackInStockChecker() {
   setTimeout(() => checkBackInStock(), 60000);
   setInterval(() => checkBackInStock(), 30 * 60 * 1000);
   console.log("Back-in-stock checker started (runs every 30 minutes)");
+}
+
+function startCacheStatsLogger() {
+  setInterval(() => {
+    const total = wcCacheHits + wcCacheMisses;
+    if (total === 0) return;
+    const hitRate = ((wcCacheHits / total) * 100).toFixed(1);
+    console.log(`[WC Cache] hits=${wcCacheHits} misses=${wcCacheMisses} rate=${hitRate}% entries=${wcCache.size}`);
+  }, 5 * 60 * 1000);
 }
