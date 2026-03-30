@@ -1874,5 +1874,7 @@ function startCacheStatsLogger() {
     if (total === 0) return;
     const hitRate = ((wcCacheHits / total) * 100).toFixed(1);
     console.log(`[WC Cache] hits=${wcCacheHits} misses=${wcCacheMisses} rate=${hitRate}% entries=${wcCache.size}`);
+    wcCacheHits = 0;
+    wcCacheMisses = 0;
   }, 5 * 60 * 1000);
 }
