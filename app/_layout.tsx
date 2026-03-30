@@ -227,7 +227,32 @@ export default function RootLayout() {
   const appStateRef = useRef<AppStateStatus>(AppState.currentState);
 
   useEffect(() => {
-    restoreQueryCache();
+    const prefetchRoutes = [
+      "/api/app-config",
+      "/api/categories",
+      "/api/products?per_page=10&orderby=date&order=desc",
+      "/api/products?per_page=10&on_sale=true",
+      "/api/products?per_page=10&orderby=popularity&order=desc",
+      "/api/products?per_page=20&stock_status=onbackorder&orderby=date&order=desc",
+    ];
+
+    (async () => {
+      await restoreQueryCache();
+      await queryClient.invalidateQueries({
+        predicate: (q) => isCacheableKey(q.queryKey[0] as string),
+      });
+      const total = prefetchRoutes.length;
+      let resolved = 0;
+      prefetchRoutes.forEach((route) => {
+        queryClient
+          .prefetchQuery({ queryKey: [route] })
+          .finally(() => {
+            resolved += 1;
+            setLoadProgress(resolved / total);
+          });
+      });
+    })();
+
     const subscription = AppState.addEventListener("change", (nextState: AppStateStatus) => {
       if (appStateRef.current === "active" && nextState.match(/inactive|background/)) {
         saveQueryCache();
@@ -240,27 +265,6 @@ export default function RootLayout() {
   useEffect(() => {
     if (fontsLoaded) SplashScreen.hideAsync();
   }, [fontsLoaded]);
-
-  useEffect(() => {
-    const prefetchRoutes = [
-      "/api/app-config",
-      "/api/categories",
-      "/api/products?per_page=10&orderby=date&order=desc",
-      "/api/products?per_page=10&on_sale=true",
-      "/api/products?per_page=10&orderby=popularity&order=desc",
-      "/api/products?per_page=20&stock_status=onbackorder&orderby=date&order=desc",
-    ];
-    const total = prefetchRoutes.length;
-    let resolved = 0;
-    prefetchRoutes.forEach((route) => {
-      queryClient
-        .prefetchQuery({ queryKey: [route] })
-        .finally(() => {
-          resolved += 1;
-          setLoadProgress(resolved / total);
-        });
-    });
-  }, []);
 
   useEffect(() => {
     fetch("/api/stripe/config")

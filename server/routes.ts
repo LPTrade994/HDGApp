@@ -39,9 +39,9 @@ function wcCacheKey(endpoint: string, params: Record<string, string>): string {
   return `${endpoint}|${sorted}`;
 }
 
-const PRODUCT_LIST_TTL = 5 * 60 * 1000;
-const PRODUCT_DETAIL_TTL = 10 * 60 * 1000;
-const CATEGORIES_TTL = 10 * 60 * 1000;
+const PRODUCT_LIST_TTL = parseInt(process.env.WC_PRODUCT_LIST_CACHE_TTL_S || "300") * 1000;
+const PRODUCT_DETAIL_TTL = parseInt(process.env.WC_PRODUCT_DETAIL_CACHE_TTL_S || "600") * 1000;
+const CATEGORIES_TTL = parseInt(process.env.WC_CATEGORIES_CACHE_TTL_S || "600") * 1000;
 
 const PRODUCT_LIST_FIELDS = "id,name,slug,price,regular_price,sale_price,on_sale,images,stock_status,meta_data,categories";
 
