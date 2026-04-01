@@ -1,0 +1,32 @@
+Task #22: Splash screen — animazione premium senza barra
+
+Replaced the progress-bar-dependent splash screen with a self-contained
+premium animation that dismisses after a fixed internal timer.
+
+Changes:
+
+components/SplashScreenOverlay.tsx:
+- Removed progress prop entirely (interface now only has onFinish)
+- Removed loadBarWidth shared value and loadBarAnimatedStyle
+- Removed the two-condition dismiss logic (minTimeReached && loadComplete refs)
+- Removed the loadBarContainer/loadBarTrack/loadBarFill JSX elements
+- Removed all loadBar-related styles from StyleSheet
+- Replaced with single internal timer: DISMISS_AFTER_MS = 1700ms
+  → all animations complete by ~1300ms (tagline last at 850+450)
+  → brand visible for ~400ms after final animation
+  → fade-out starts at 1700ms (500ms duration) → total ~2200ms visible
+- Component is now fully self-contained, no external data dependency
+- Removed unused `useState` import (was not needed after removing refs)
+
+app/_layout.tsx:
+- Removed `loadProgress` state (useState(0)) entirely
+- Removed `setLoadProgress(1)` call from the async startup sequence
+- Removed `progress={loadProgress}` prop from SplashScreenOverlay usage
+- Background prefetch logic unchanged: restoreQueryCache() → filter uncached
+  routes → prefetchQuery fire-and-forget (all happens while animation plays)
+- AppState save/restore logic unchanged
+
+Result: app opens with logo spring animation, red accent line expanding,
+tagline sliding in, corner decorations — all playing for ~2.2 seconds total
+while product data loads silently in background. No loading bar, no network
+dependency, no possibility of the splash "hanging" if a WooCommerce call is slow.

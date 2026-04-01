@@ -1,0 +1,33 @@
+VERDICT: REJECTED
+The diff fixes the client startup regressions, but it misses a core server requirement: the startup warm-up does not include categories, so the “5 most common WooCommerce queries” objective is not fully implemented.
+
+Critical findiVERDICT: REJECTED
+ngs:
+- `app/_layout.tsx`: Correctly removes `invalidateQueries`, sets splash progress to completeThe diff fixes the client startup regressions, but it misses a core server requirement: the startup warm-up does not include categories, so the “5 most common WooCommerce queries” objective is not fully implemented.
+ immediately after cache restore, and only prefetches uncached route
+s. This decouples splash dismissal from network completion as requiCritical findings:
+red.
+- `lib/query-client.ts`: Correctly changes `staleTime`- `app/_layout.tsx`: Correctly removes `invalidateQueries`, sets splash progress to complete immediately after cache restore, and only prefetches uncached routes. This decouples splash dismissal from network completion as required.
+ from `Infinity` to `5 * 60 * 1000`, enabling built-in background refresh behavior.
+- `server/routes.ts`: `warmServerCache()` is invoked at startup and preloads 4 product list queries (new, on-sale, popular, backorder). However, the required 5th warm query (categories) is missing. The task explicitly requires warming categories too.
+
+Why this is blocking:
+- The task’s server-side acceptance criteria explicitly includes prewarming categories so first-user category requests hit memory cache after backend restart. With the current diff, category requests still incur cold-path work on first hit.
+
+Security: none observed.
+
+Next actions:
+1) Extend `warmServerCache()` to warm categories cache as well, using the same cache key convention as `/api/categories` (`/products/categories` with params including `include_hidden`), and store with `CATEGORIES_TTL`.
+2) Ensure the warmed categories entry matches the default client path (`include_hidden=false`) so first app open benefits immediately.
+3) Keep warm-up fire-and-forget (non-blocking) and log success/failure without affecting server readiness.- `lib/query-client.ts`: Correctly changes `staleTime` from `Infinity` to `5 * 60 * 1000`, enabling built-in background refresh behavior.
+- `server/routes.ts`: `warmServerCache()` is invoked at startup and preloads 4 product list queries (new, on-sale, popular, backorder). However, the required 5th warm query (categories) is missing. The task explicitly requires warming categories too.
+
+Why this is blocking:
+- The task’s server-side acceptance criteria explicitly includes prewarming categories so first-user category requests hit memory cache after backend restart. With the current diff, category requests still incur cold-path work on first hit.
+
+Security: none observed.
+
+Next actions:
+1) Extend `warmServerCache()` to warm categories cache as well, using the same cache key convention as `/api/categories` (`/products/categories` with params including `include_hidden`), and store with `CATEGORIES_TTL`.
+2) Ensure the warmed categories entry matches the default client path (`include_hidden=false`) so first app open benefits immediately.
+3) Keep warm-up fire-and-forget (non-blocking) and log success/failure without affecting server readiness.

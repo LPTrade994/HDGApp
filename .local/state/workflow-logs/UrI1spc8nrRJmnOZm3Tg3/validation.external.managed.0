@@ -1,0 +1,31 @@
+VERDICT: APPROVED
+The diff correctly implements the startup-speed task requirements and does not introduce blocking functional regressions.
+
+Critical findings / analysis:
+- `app/_layout.tsx`: The blocking invalidation step is removed (`invalidateQuVERDICT: APPROVED
+eries` gone), which fixes the immediate stale/refetch storm after cache restore. SThe diff correctly implements the startup-speed task requirements and does not introduce blocking functional regressions.
+tartup progress is now decoupled from network prefetch by se
+tting `loadProgress` to `1` immediately after `restoreQueryCache()`Critical findings / analysis:
+, allowing splash dismissal based on restore completion + minimum display time rather than 6 network completions.
+- `_layout.tsx` also now prefetches only uncached routes (`queryClient.getQueryData([route]) === undefined`), which aligns with “cold start only” prefetch behavior and avoids redundant warm-start fetches.
+- `lib/query-client.ts`: `staleTime` changed from `Infinity` to `5 * 60 * 1000` exactly as required, enabling normal background refresh behavior and eliminating reliance on manual invalidate/prefetch choreography.
+- `server/routes.ts`: `warmServerCache()` is invoked during startup and pre-warms the key WooCommerce-backed caches (new arrivals, on-sale, popular, backorder, categories). Cache keys/params match existing route cache semantics (`/products` params with defaults and `/products/categories` with `include_hidden=false`), so first-user reads can hit memory cache.
+
+Security:
+- None observed (no new authz, injection, secret-handling, or SSRF concerns introduced by this diff).
+
+Next actions:
+1. Merge as-is.
+2. Validate with quick runtime check: warm start splash dismisses in ~≤1s and home renders with cached content while background refresh occurs after 5 minutes.
+3. Observe server logs after restart to confirm cache warm log appears and initial product/category requests show cache-hit behavior.- `app/_layout.tsx`: The blocking invalidation step is removed (`invalidateQueries` gone), which fixes the immediate stale/refetch storm after cache restore. Startup progress is now decoupled from network prefetch by setting `loadProgress` to `1` immediately after `restoreQueryCache()`, allowing splash dismissal based on restore completion + minimum display time rather than 6 network completions.
+- `_layout.tsx` also now prefetches only uncached routes (`queryClient.getQueryData([route]) === undefined`), which aligns with “cold start only” prefetch behavior and avoids redundant warm-start fetches.
+- `lib/query-client.ts`: `staleTime` changed from `Infinity` to `5 * 60 * 1000` exactly as required, enabling normal background refresh behavior and eliminating reliance on manual invalidate/prefetch choreography.
+- `server/routes.ts`: `warmServerCache()` is invoked during startup and pre-warms the key WooCommerce-backed caches (new arrivals, on-sale, popular, backorder, categories). Cache keys/params match existing route cache semantics (`/products` params with defaults and `/products/categories` with `include_hidden=false`), so first-user reads can hit memory cache.
+
+Security:
+- None observed (no new authz, injection, secret-handling, or SSRF concerns introduced by this diff).
+
+Next actions:
+1. Merge as-is.
+2. Validate with quick runtime check: warm start splash dismisses in ~≤1s and home renders with cached content while background refresh occurs after 5 minutes.
+3. Observe server logs after restart to confirm cache warm log appears and initial product/category requests show cache-hit behavior.
